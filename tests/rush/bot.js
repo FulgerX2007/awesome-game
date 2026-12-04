@@ -1,7 +1,8 @@
 'use strict';
 // Balance bots for «Числовой забег». They play only through the public core.js API, like a player with a finger
 // on the screen: every tick they look at the run and pass a target x to step(). They never edit the run.
-//   smart: looks one gate ahead and takes the side with the larger resulting strength (count·power), steers to
+//   smart: looks one gate ahead and takes the side with the larger resulting strength (count·power, after the
+//          fight with a guard on that side), steers to
 //          the spot where the next obstacle takes the fewest soldiers (where a moving saw will be by then),
 //          picks up the recruits and rides the moving platforms;
 //   dumb:  steers the same way but always takes the worse side of a gate.
@@ -17,9 +18,9 @@ const SAMPLES = 40; // candidate positions tried when dodging an obstacle
 // The first item of a z-sorted list that is still ahead of the crowd.
 const ahead = (list, z, key = 'z') => list.find((it) => it[key] > z) || null;
 
-// Strength after taking a gate op.
-function after(run, op) {
-  const r = R.applyOp(run.count, run.power, op);
+// Strength after taking one side of a gate (the fight with its guard included).
+function after(run, gate, side) {
+  const r = R.sideOutcome(run, gate, side);
   return r.count * r.power;
 }
 
@@ -59,8 +60,8 @@ function target(run, mode) {
     return best;
   }
   if (!gate) return run.target;
-  const sl = after(run, gate.left);
-  const sr = after(run, gate.right);
+  const sl = after(run, gate, 'left');
+  const sr = after(run, gate, 'right');
   const goLeft = mode === 'dumb' ? sl < sr : sl > sr;
   return goLeft ? -1 : 1;
 }
@@ -91,7 +92,7 @@ function casualTarget(run, mem) {
     const [x0, x1] = R.obstacleSpan(obst, t);
     x = (x0 + x1) / 2 > 0 ? -0.75 : 0.75;
   }
-  else if (gate) x = after(run, gate.left) >= after(run, gate.right) ? -0.6 : 0.6;
+  else if (gate) x = after(run, gate, 'left') >= after(run, gate, 'right') ? -0.6 : 0.6;
   else x = mem.x;
   mem.x = Math.max(-1, Math.min(1, x + jitter));
   return mem.x;

@@ -543,6 +543,10 @@
   const CAMPAIGN = 30;       // levels past this are the endless mode: the margin shrinks
   const MAX_ATTEMPTS = 40;
   const TIE = 1.15;          // at every gate pair the better side beats the worse one by at least this much
+  // First levels of the track content added after the campaign was balanced. Every rnd() these draw is behind an
+  // n >= FIRST_* check, so the levels before keep their exact layout (tests/rush/fixtures/levels-1-10.json).
+  const FIRST_SQUAD = 11;    // guards: an enemy squad in front of one side of a gate pair
+  const GUARD_WORTH = 0.55;  // share of guards worth fighting through
 
   const op = (o, n) => (n === undefined ? { op: o } : { op: o, n });
   const HAND = [
@@ -645,7 +649,7 @@
       return Math.abs(run.x - a) <= Math.abs(run.x - b) ? a : b;
     }
     if (rz === first) return mode === 'worst' ? (rc.x < 0 ? 1 : -1) : rc.x;
-    const s = (side) => { const r = applyOp(run.count, run.power, g[side]); return r.count * r.power; };
+    const s = (side) => { const r = sideOutcome(run, g, side); return r.count * r.power; };
     const sl = s('left');
     const sr = s('right');
     const left = mode === 'worst' ? sl <= sr : sl >= sr;
@@ -691,8 +695,8 @@
       for (let i = gi; i < run.gateIdx; i++) {
         const g = run.level.gates[i];
         if (g.full) continue;
-        const a = applyOp(c, pw, g.left);
-        const b = applyOp(c, pw, g.right);
+        const a = sideOutcome({ count: c, power: pw }, g, 'left');
+        const b = sideOutcome({ count: c, power: pw }, g, 'right');
         const sa = a.count * a.power;
         const sb = b.count * b.power;
         if (Math.min(sa, sb) > 0 && Math.max(sa, sb) < TIE * Math.min(sa, sb)) ties++;
@@ -718,6 +722,7 @@
     const pTwoGood = 0.35;
     const pRecruit = n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0;
     const pMoving = n >= 8 ? Math.min(0.55, 0.3 + 0.01 * n) : 0;
+    const pGuard = Math.min(0.3, 0.12 + 0.006 * n); // drawn only from FIRST_SQUAD on, so earlier levels keep their rng
     const shield = shieldMul(u);
     let c = BASE_COUNT + START_PER_LEVEL * u.start;
     let pw = BASE_POWER + WEAPON_PER_LEVEL * u.weapon;
@@ -739,6 +744,40 @@
       ? op('div', c >= 30 && rnd() < 0.35 ? 3 : 2)
       : op('sub', Math.max(2, nice(c * (0.3 + 0.4 * rnd())))));
     const strengthOf = (g) => { const a = applyOp(c, pw, g); return a.count * a.power; };
+    const sideStrength = (gate, side) => { const r = sideOutcome({ count: c, power: pw }, gate, side); return r.count * r.power; };
+    // A guard always stands on the side with the better op. It is sized against the gap between the two sides,
+    // so the fight is a real choice: in GUARD_WORTH of the cases fighting through still beats the free side, else
+    // it loses to it, either way by a ratio in [TIE + 0.05, TIE + 0.4] (never a near tie). The guard is the largest
+    // squad that leaves the guarded side at least that strong (the side's strength only falls as the guard grows).
+    const guardGate = (gate) => {
+      const best = strengthOf(gate.left) >= strengthOf(gate.right) ? 'left' : 'right';
+      const free = strengthOf(gate[best === 'left' ? 'right' : 'left']);
+      const k = TIE + 0.05 + 0.35 * rnd();
+      const goal = rnd() < GUARD_WORTH ? free * k : free / k;
+      if (!(free > 0)) return; // the free side wipes the crowd out: nothing to weigh the fight against
+      const power = enemyPower(n);
+      gate.guard = { side: best, count: 1, power };
+      if (sideStrength(gate, best) < goal) { delete gate.guard; return; }
+      let lo = 1;
+      let hi = Math.max(1, Math.floor((c * pw) / power));
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        gate.guard.count = mid;
+        if (sideStrength(gate, best) >= goal) lo = mid; else hi = mid - 1;
+      }
+      gate.guard.count = lo;
+      const l = sideStrength(gate, 'left');
+      const r = sideStrength(gate, 'right');
+      if (!(Math.min(l, r) > 0) || Math.max(l, r) < TIE * Math.min(l, r)) delete gate.guard;
+    };
+    // Takes the side of a guarded gate the smart autopilot would take.
+    const takeSide = (gate) => {
+      const side = sideStrength(gate, 'left') >= sideStrength(gate, 'right') ? 'left' : 'right';
+      const r = sideOutcome({ count: c, power: pw }, gate, side);
+      c = Math.max(1, r.count);
+      pw = r.power;
+      if (gate[side].op === 'pow') pows++;
+    };
     const take = (g) => {
       const a = applyOp(c, pw, g);
       c = Math.max(1, a.count);
@@ -816,8 +855,10 @@
             sb = strengthOf(b);
           }
           const better = sa >= sb ? a : b;
-          if (rnd() < 0.5) gates.push({ z, left: a, right: b }); else gates.push({ z, left: b, right: a });
-          take(better);
+          const gate = rnd() < 0.5 ? { z, left: a, right: b } : { z, left: b, right: a };
+          gates.push(gate);
+          if (n >= FIRST_SQUAD && rnd() < pGuard) guardGate(gate);
+          if (gate.guard) takeSide(gate); else take(better);
         }
         sinceGate = 0;
       } else {
@@ -885,7 +926,7 @@
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,
     levelStars, totalStars, STAR_SHARES, par, starsFor,
-    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, rng, expectedUpgrades, pilotTarget, autoplay,
+    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, rng, expectedUpgrades, pilotTarget, autoplay,
     enemyPower, levelDef, isBossLevel, RECRUIT_REACH, obstacleSpan, crossTime, reaches,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

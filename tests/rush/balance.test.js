@@ -126,9 +126,52 @@ test('the smart bot meets every kind of gate, obstacle and recruits along the ca
   for (const n of CAMPAIGN) {
     for (const e of smartRun(n).events) seen.add(e.type === 'gate' ? `${e.op}` : e.type === 'hit' ? e.kind : e.type);
   }
-  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit']) assert.ok(seen.has(k), `no ${k} met`);
+  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard']) assert.ok(seen.has(k), `no ${k} met`);
   const taken = CAMPAIGN.flatMap((n) => smartRun(n).events.filter((e) => e.type === 'recruit'));
   assert.ok(taken.length >= 20 && taken.every((e) => e.taken), 'the smart bot picks up every band of recruits');
+});
+
+test('guards: none before FIRST_SQUAD, several later, and the smart bot both fights and goes around them', () => {
+  const guardsOn = (n) => R.levelDef(n).gates.filter((g) => g.guard);
+  for (let n = 1; n < R.FIRST_SQUAD; n++) assert.equal(guardsOn(n).length, 0, `level ${n}`);
+  assert.ok(guardsOn(R.FIRST_SQUAD).length > 0, 'the first guard level has a guard (its tip is shown there)');
+  const later = CAMPAIGN.filter((n) => n >= R.FIRST_SQUAD);
+  const guards = later.reduce((k, n) => k + guardsOn(n).length, 0);
+  assert.ok(guards >= 12, `${guards} guards on levels ${R.FIRST_SQUAD}–30`);
+  // Every guard stands on the side with the better op and sits on a real choice: the bot fights some, skips others.
+  let fought = 0;
+  for (const n of later) {
+    fought += smartRun(n).events.filter((e) => e.type === 'guard').length;
+    for (const g of guardsOn(n)) {
+      assert.ok(g.guard.count >= 1 && g.guard.power === R.enemyPower(n), `level ${n} guard`);
+    }
+  }
+  assert.ok(fought >= guards * 0.3 && fought <= guards * 0.7, `the smart bot fought ${fought} of ${guards} guards`);
+  for (const n of later) {
+    for (const e of smartRun(n).events.filter((x) => x.type === 'guard')) assert.ok(e.won, `level ${n}: the smart bot wins its fights`);
+  }
+});
+
+test('the worst choice at a guard really is worse: going in against a guard the smart bot skips costs strength', () => {
+  // On each guarded gate the smart bot crossed, the side it did not take is at least TIE weaker for its crowd.
+  for (const n of CAMPAIGN.filter((k) => k >= R.FIRST_SQUAD)) {
+    const L = R.parseLevel(R.levelDef(n));
+    const run = R.newRun(L, R.expectedUpgrades(n));
+    while (run.status === 'running') {
+      const gi = run.gateIdx;
+      const crowd = { count: run.count, power: run.power };
+      R.step(run, R.TICK, R.pilotTarget(run, 'best'));
+      for (let i = gi; i < run.gateIdx; i++) {
+        const g = L.gates[i];
+        if (!g.guard) continue;
+        const s = (side) => { const r = R.sideOutcome(crowd, g, side); return r.count * r.power; };
+        const hi = Math.max(s('left'), s('right'));
+        const lo = Math.min(s('left'), s('right'));
+        assert.ok(hi >= R.TIE * lo - 1e-9, `level ${n} gate ${i}: ${hi} vs ${lo}`);
+      }
+      run.events.length = 0;
+    }
+  }
 });
 
 test('difficulty grows: more on the track and a stronger enemy weapon', () => {
@@ -163,7 +206,7 @@ test('endless mode: levels past 30 keep coming and stay winnable with smaller ma
 });
 
 test('the generator autopilot agrees with the bot', () => {
-  for (const n of [4, 13, 27]) {
+  for (const n of [4, 13, 27, R.FIRST_SQUAD]) {
     const u = R.expectedUpgrades(n);
     const auto = R.autoplay(R.levelDef(n), u, 'best').run;
     assert.equal(R.strength(auto), smartRun(n).result.strength, `level ${n}`);
