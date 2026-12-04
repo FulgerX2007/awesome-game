@@ -61,6 +61,7 @@
     { tip: 'Красный отряд охраняет ворота: пробейся, если за ним выгодное число', has: (L) => L.gates.some((g) => g.guard) },
     { tip: 'Число на этих воротах растёт, пока ты бежишь на их стороне', has: (L) => L.gates.some((g) => g.counter) },
     { tip: 'Пушка бьёт туда, где ты сейчас: увидел метку — сдвинься', has: (L) => (L.cannons || []).length > 0 },
+    { tip: 'Развилка: выбирай дорожку целиком — посчитай все ворота до конца', has: (L) => (L.forks || []).length > 0 },
   ];
   const firstLevels = new Map(); // FIRST_TIPS entry → the first level that has it (looked up once, campaign only)
   function firstLevel(entry) {
@@ -659,6 +660,53 @@
     for (let z = c.from + ((time * (live ? 9 : 4)) % step); z < g.z - 0.5; z += step) {
       if (z < z0 || z > z1) continue;
       if (quad([P(xm - 0.3, z, camZ), P(xm, z + 1, camZ), P(xm + 0.3, z, camZ), P(xm, z + 0.45, camZ)])) ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Forks ──
+  // A fork: arrows on the track before it pointing into both lanes, then a low red and white divider down the
+  // middle with a striped nose at the start, and the lane the crowd took tinted while it is in there. Drawn with
+  // the track, so the gates stand over it and the crowd runs over it.
+  const FORK_ARROWS = 10; // m before a fork where its arrows start
+  const DIVIDER_SEG = 2;  // m of one colour on the divider
+  function drawFork(f, camZ) {
+    const zNear = camZ + V.NEAR + 0.5;
+    const zFar = camZ + V.FAR;
+    if (f.z1 < zNear || f.z0 - FORK_ARROWS > zFar) return;
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 2; i++) { // two pairs of arrows, each bending out into its lane
+      const z = f.z0 - FORK_ARROWS + 4 * i;
+      if (z < zNear || z > zFar) continue;
+      ctx.globalAlpha = fade(z - camZ) * 0.7;
+      for (const sg of [-1, 1]) {
+        const xm = sg * 0.42;
+        const tip = xm + sg * 0.12;
+        if (quad([P(xm - 0.26, z, camZ), P(tip, z + 1.4, camZ), P(xm + 0.26, z, camZ), P(xm + sg * 0.05, z + 0.6, camZ)])) ctx.fill();
+      }
+    }
+    const z0 = Math.max(f.z0, zNear);
+    const z1 = Math.min(f.z1, zFar);
+    if (z1 <= z0) { ctx.globalAlpha = 1; return; }
+    if (run.fork === f) {
+      const [x0, x1] = run.lane === 'left' ? [-0.94, -0.05] : [0.05, 0.94];
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = GOOD;
+      if (quad([P(x0, z0, camZ), P(x1, z0, camZ), P(x1, z1, camZ), P(x0, z1, camZ)])) ctx.fill();
+    }
+    // From far to near, so a nearer piece covers the one behind it.
+    const first = Math.floor((z1 - f.z0) / DIVIDER_SEG);
+    for (let i = first; i >= 0; i--) {
+      const a = Math.max(z0, f.z0 + i * DIVIDER_SEG);
+      const b = Math.min(z1, f.z0 + (i + 1) * DIVIDER_SEG);
+      if (b <= a) continue;
+      ctx.globalAlpha = fade(a - camZ);
+      box(-0.04, 0.04, a, b, 0, 0.3, camZ, i % 2 ? '#e9edf5' : '#d23a33');
+    }
+    if (f.z0 >= zNear) { // the nose: a taller striped post where the lanes part
+      ctx.globalAlpha = fade(f.z0 - camZ);
+      box(-0.07, 0.07, f.z0 - 0.3, f.z0 + 0.3, 0, 0.75, camZ, '#ffd34d');
+      box(-0.075, 0.075, f.z0 - 0.31, f.z0 + 0.31, 0.3, 0.45, camZ, '#20262f');
     }
     ctx.globalAlpha = 1;
   }
@@ -1627,6 +1675,7 @@
     drawWater(camZ);
     drawTrack(L, camZ);
     for (const g of L.gates) if (g.counter) drawRunUp(g, camZ);
+    for (const f of L.forks) drawFork(f, camZ);
     for (const sh of run.shells) drawShellMark(sh, camZ);
     if (endT >= 0) { // golden rays behind the winners
       const head = P(crowdX, crowdZ, camZ, 1.2);
@@ -1761,6 +1810,9 @@
             burst(run.x, run.z, Math.min(16, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
           }
         }
+      } else if (e.type === 'fork') {
+        sfx('fork');
+        buzz(15);
       } else if (e.type === 'charge') {
         const k = ticks.get(e.z);
         ticks.set(e.z, { t: 0, k: k ? k.k + 1 : 1 });
@@ -1899,6 +1951,9 @@
     const L = run.level;
     if (mode === 'play' || (mode === 'menu' && run.status === 'running')) {
       if (mode === 'menu') target = C.pilotTarget(run, 'best'); else steer();
+      // In a fork the finger, the mouse or the keys aim no further than the divider: the crowd can't go past it,
+      // and coming out of the fork it goes on from where it is rather than darting to a target across the track.
+      if (run.fork) target = run.lane === 'left' ? Math.min(target, 0) : Math.max(target, 0);
       C.step(run, dt, target);
       handleEvents();
       crowdZ = run.z;

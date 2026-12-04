@@ -93,7 +93,7 @@ test('the interface game.js relies on, and every sound it plays exists', () => {
   assert.equal(typeof A.enabled, 'boolean');
   for (const fn of ['setEnabled', 'unlock', 'play']) assert.equal(typeof A[fn], 'function', fn);
   const used = new Set([...GAME.matchAll(/sfx\('([a-z]+)'/g)].map((m) => m[1]));
-  for (const n of ['gate', 'hit', 'fall', 'recruit', 'guard', 'charge', 'shot', 'blast', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
+  for (const n of ['gate', 'hit', 'fall', 'recruit', 'guard', 'charge', 'shot', 'blast', 'fork', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
   for (const n of used) assert.ok(A.SOUND_NAMES.includes(n), `audio.js has ${n}`);
   assert.match(GAME, /sfx\('gate', \{ good: e\.good \}\)/, 'the gate sound gets the good flag');
 });
@@ -160,6 +160,15 @@ test('a blast that catches the crowd adds a crunch; shot and blast take junk opt
     assert.doesNotThrow(() => p.A.play('shot', opts));
     assert.doesNotThrow(() => p.A.play('blast', opts));
   }
+});
+
+test('a fork clicks and plays a rising two-note sign; it takes junk opts', () => {
+  const p = pitchProbe();
+  p.A.play('fork');
+  assert.equal(p.freqs.length, 2);
+  assert.ok(p.freqs[0] < p.freqs[1], 'rising');
+  for (const opts of [undefined, null, 42, 'x', {}]) assert.doesNotThrow(() => pitchProbe().A.play('fork', opts));
+  assert.match(GAME, /e\.type === 'fork'[^]*?sfx\('fork'\)/, 'game.js plays it on the fork event');
 });
 
 test('the rate limit is per sound: a second gate in the same frame is dropped, other sounds still play', () => {

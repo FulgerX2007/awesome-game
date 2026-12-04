@@ -78,6 +78,7 @@ I18n.add({ ro: {
     'Un detașament roșu păzește poarta: luptă-te, dacă în spatele lui e un număr bun',
   'Число на этих воротах растёт, пока ты бежишь на их стороне': 'Numărul de pe această poartă crește cât timp alergi pe partea ei',
   'Пушка бьёт туда, где ты сейчас: увидел метку — сдвинься': 'Tunul trage unde ești acum: când vezi ținta, mută-te',
+  'Развилка: выбирай дорожку целиком — посчитай все ворота до конца': 'Bifurcație: alege culoarul întreg — socotește toate porțile până la capăt',
   'ОРУЖИЕ': 'ARMĂ',
   'Босс': 'Șef',
 

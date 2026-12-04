@@ -142,6 +142,11 @@
       const f = vary(1300, 0.06);
       tone(f, { at: 0.05, d: 0.4, vol: 0.025, to: f * 0.6 });
     },
+    fork() { // into a fork: the click of a switch and a short two-note sign
+      noise({ d: 0.05, vol: 0.12, f: 2600, q: 2 });
+      tone(freq(74), { at: 0.03, d: 0.1, vol: 0.05, type: 'triangle' });
+      tone(freq(79), { at: 0.11, d: 0.14, vol: 0.05, type: 'triangle' });
+    },
     blast({ hit = false } = {}) { // the shell comes down: a burst; a crunch on top if it caught the crowd
       noise({ d: 0.35, vol: 0.22, f: 900, q: 0.6, sweep: 120 });
       tone(vary(90), { d: 0.3, vol: 0.1, type: 'triangle', to: 40 });
@@ -184,7 +189,7 @@
       tone(freq(43), { at: 0.6, d: 0.8, vol: 0.06, type: 'sawtooth', to: freq(38) });
     },
   };
-  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, guard: 120, charge: 60, shot: 120, blast: 120, battle: 500, clash: 110, coin: 90 };
+  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, guard: 120, charge: 60, shot: 120, blast: 120, fork: 300, battle: 500, clash: 110, coin: 90 };
 
   function play(name, opts) {
     if (!state.enabled || !Object.prototype.hasOwnProperty.call(SOUNDS, name) || !ensure()) return;
