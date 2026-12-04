@@ -646,7 +646,7 @@
     if (z1 <= z0 || g.z <= run.z) return;
     const [x0, x1] = c.side === 'left' ? [-0.94, -0.06] : [0.06, 0.94];
     const live = run.gateIdx < run.level.gates.length && run.level.gates[run.gateIdx] === g && run.z >= c.from
-      && C.gateSide(g, run.x) === c.side;
+      && C.runSide(run, g) === c.side;
     const a = fade((z0 + z1) / 2 - camZ);
     if (a <= 0.01) return;
     ctx.globalAlpha = a * (live ? 0.34 : 0.2);

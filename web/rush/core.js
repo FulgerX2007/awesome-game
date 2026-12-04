@@ -48,7 +48,11 @@
   // cannons: [{z0, z1, side, every, delay, w}] (optional, filled in empty): while the crowd is on [z0, z1) a cannon
   // on that side of the track fires every `every` s at where the crowd's centre is in its free room
   // (u = x / (1 − r)); the shell lands `delay` s later and takes CANNON_SHARE of the crowd (times the shield) if the
-  // centre is still within w/2 of that u. Zones — platforms and cannons — never overlap.
+  // centre is still within w/2 of that u.
+  // forks: [{z0, z1}] (optional, filled in empty): a divider splits the track on [z0, z1). The crowd keeps to the
+  // lane its centre was in at z0 (x < 0 left, else right): inside, its centre cannot cross 0, and every gate there
+  // takes the lane's side. A fork holds only gate pairs (no guard, counter or full gate), no obstacles or recruits.
+  // Zones — platforms, cannons and forks — never overlap.
   // A gate op is {op: 'add'|'sub'|'mul'|'div'|'pow', n}: add/sub take n ≥ 1, mul/div 2–3, pow is always +1.
   // A gate pair may have a guard {side, count, power}: an enemy squad in front of that side. The crowd that takes
   // the side first fights it (losing guard strength / its weapon level, no shield), then takes the side's op.
@@ -163,8 +167,20 @@
       if (!isNum(c.w) || c.w <= 0 || c.w > 1) throw new Error(`${what}: bad w`);
       return { z0: c.z0, z1: c.z1, side: c.side, every: c.every, delay: c.delay, w: c.w };
     }).sort((a, b) => a.z0 - b.z0);
-    // Zones (platforms, cannons) never overlap: the track does one thing at a time.
-    const zones = [...byZ0, ...cannons].sort((a, b) => a.z0 - b.z0);
+    const forks = list(def.forks, 'forks').map((f, i) => {
+      const what = `fork ${i}`;
+      if (!f || !isNum(f.z0) || !isNum(f.z1) || f.z0 <= 0 || f.z1 - f.z0 < 1 || f.z1 >= length) throw new Error(`${what}: bad z0/z1`);
+      const inside = (z) => z >= f.z0 && z < f.z1;
+      for (const g of gates) {
+        if (!inside(g.z)) continue;
+        if (g.full || g.guard || g.counter) throw new Error(`${what}: only plain gate pairs inside`);
+      }
+      if (obstacles.some((o) => inside(o.z))) throw new Error(`${what}: an obstacle inside`);
+      if (recruits.some((rc) => inside(rc.z))) throw new Error(`${what}: recruits inside`);
+      return { z0: f.z0, z1: f.z1 };
+    }).sort((a, b) => a.z0 - b.z0);
+    // Zones (platforms, cannons, forks) never overlap: the track does one thing at a time.
+    const zones = [...byZ0, ...cannons, ...forks].sort((a, b) => a.z0 - b.z0);
     for (let i = 1; i < zones.length; i++) {
       if (zones[i].z0 < zones[i - 1].z1) throw new Error('level: zones overlap');
     }
@@ -191,6 +207,7 @@
       platforms: byZ0,
       recruits: recruits.sort((a, b) => a.z - b.z),
       cannons,
+      forks,
       enemy: { count: e.count, power: e.power },
       boss,
     };
@@ -231,6 +248,8 @@
       charge: 0,     // what the counter of the next gate has counted up (soldiers, fractional)
       shells: [],    // cannon shells in the air: { u, x, w, fired, land } (the ticks it was fired and comes down)
       blastAcc: 0,   // fractional soldiers already taken by shells
+      fork: null,    // the fork the crowd is in, and its lane there ('left' | 'right')
+      lane: null,
       status: 'running', // 'running' → 'battle' at the finish line → 'won' | 'lost' (finishBattle), or 'lost'
       reason: null,      // why it was lost: 'crowd' | 'army' | 'boss'
       result: null,      // set by finishBattle
@@ -252,6 +271,8 @@
 
   // The op the crowd takes at a gate: the side its centre is on (x < 0 is left, x ≥ 0 right).
   const gateSide = (g, x) => (g.full ? 'full' : x < 0 ? 'left' : 'right');
+  // The side a run takes at a gate: inside a fork the lane decides, elsewhere the centre.
+  const runSide = (run, g) => (run.fork && !g.full && g.z >= run.fork.z0 && g.z < run.fork.z1 ? run.lane : gateSide(g, run.x));
 
   function lose(run) {
     run.count = 0;
@@ -290,7 +311,7 @@
   const chargeOf = (run, g, side) => opOf(g, side, run.level.gates[run.gateIdx] === g ? run.charge : 0).n;
 
   function crossGate(run, g) {
-    const side = gateSide(g, run.x);
+    const side = runSide(run, g);
     const op = opOf(g, side, run.charge);
     const res = sideOutcome(run, g, side);
     run.charge = 0;
@@ -371,7 +392,17 @@
     const r = radius(run.count);
     const d = run.target - run.x;
     const max = STEER * TICK;
-    run.x = clamp(run.x + clamp(d, -max, max), -(1 - r), 1 - r);
+    run.x = clamp(run.x + clamp(d, -max, max), run.lane === 'right' ? 0 : -(1 - r), run.lane === 'left' ? 0 : 1 - r);
+
+    // Into a fork: the lane is the side the centre is on as the crowd reaches z0 (before the gates at z0).
+    if (!run.fork) {
+      const f = forkAt(L, run.z);
+      if (f) {
+        run.fork = f;
+        run.lane = run.x < 0 ? 'left' : 'right';
+        run.events.push({ type: 'fork', z: f.z0, lane: run.lane });
+      }
+    }
 
     // Gates, obstacles and recruits in (prevZ, z], in order of z (at the same z: gate, obstacle, recruits).
     const due = (it) => (it && it.z <= run.z && it.z > prevZ ? it.z : Infinity);
@@ -390,11 +421,18 @@
     }
     if (run.status !== 'running') return;
 
+    // Out of a fork once past z1 (after the gates this tick, so one at the very end still goes by the lane).
+    if (run.fork && run.z >= run.fork.z1) {
+      run.events.push({ type: 'merge', z: run.fork.z1 });
+      run.fork = null;
+      run.lane = null;
+    }
+
     if (!cannonTick(run)) return;
 
     // A counter ahead counts up while the crowd's centre is on its side inside the run-up.
     const cg = L.gates[run.gateIdx];
-    if (cg && cg.counter && run.z >= cg.counter.from && gateSide(cg, run.x) === cg.counter.side) {
+    if (cg && cg.counter && run.z >= cg.counter.from && runSide(run, cg) === cg.counter.side) {
       const was = Math.floor(run.charge + EPS);
       run.charge = Math.min(MAX_COUNT - cg[cg.counter.side].n, run.charge + cg.counter.rate * TICK);
       const now = Math.floor(run.charge + EPS);
@@ -422,6 +460,10 @@
   // Returns false when the crowd is lost.
   const ticksOf = (s) => Math.max(1, Math.round(s * HZ));
   const roomU = (x, count) => x / (1 - radius(count)); // −1 … 1 across the room the crowd's centre has
+  const forkAt = (level, z) => {
+    for (const f of level.forks) if (z >= f.z0 && z < f.z1) return f;
+    return null;
+  };
   const cannonAt = (level, z) => {
     for (const c of level.cannons) if (z >= c.z0 && z < c.z1) return c;
     return null;
@@ -1154,7 +1196,7 @@
   const api = {
     HZ, TICK, MAX_DT, SPEED, STEER, BASE_COUNT, BASE_POWER, MAX_COUNT, FALL_RATE, EPS,
     UPGRADES, MAX_UPGRADE, START_PER_LEVEL, WEAPON_PER_LEVEL, SHIELD_PER_LEVEL, OPS, KINDS, KIND_RATE,
-    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, sideOutcome, guardLoss, opOf, chargeOf,
+    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, runSide, forkAt, sideOutcome, guardLoss, opOf, chargeOf,
     CANNON_SHARE, cannonAt, roomU,
     obstacleLoss, platformX, platformAt, uncovered, step, progress, strength,
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,

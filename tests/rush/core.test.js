@@ -391,6 +391,107 @@ test('parseLevel fills in missing cannons, keeps valid ones and rejects bad ones
   assert.equal(R.parseLevel(after).platforms.length, 1, 'touching is fine');
 });
 
+// ── Forks: the crowd keeps to the lane it entered, every gate inside goes by that lane ──
+// A fork on [20, 50) with two gate pairs inside: left ×2 then +1, right +10 then +1.
+const forkLevel = (extra = {}) => level({
+  gates: [
+    { z: 30, left: { op: 'mul', n: 2 }, right: { op: 'add', n: 10 } },
+    { z: 40, left: { op: 'add', n: 1 }, right: { op: 'add', n: 1 } },
+  ],
+  forks: [{ z0: 20, z1: 50 }],
+  ...extra,
+});
+
+test('a crowd keeps to the lane its centre was in at the fork', () => {
+  const run = runAt(forkLevel(), -0.3, 20);
+  driveTo(run, 25, 0.8); // asked to cross to the right: before the fork it gets past 0
+  assert.ok(run.x > 0, `${run.x}`);
+  assert.equal(run.lane, 'right');
+  const left = runAt(forkLevel(), -0.5, 20);
+  driveTo(left, 21, -0.5);
+  assert.equal(left.lane, 'left');
+  // Inside, it cannot cross 0 however hard it steers; the gates go by the lane.
+  let max = -Infinity;
+  driveTo(left, 49.5, (r) => { max = Math.max(max, r.x); return 0.9; });
+  assert.equal(max, 0, 'pressed against the divider, never past it');
+  const gates = left.events.filter((e) => e.type === 'gate');
+  assert.deepEqual(gates.map((e) => e.side), ['left', 'left'], 'x = 0 on the left lane is still the left');
+  assert.equal(left.count, 20 * 2 + 1);
+  const fork = left.events.find((e) => e.type === 'fork');
+  assert.deepEqual(fork, { type: 'fork', z: 20, lane: 'left' });
+});
+
+test('past the fork the crowd moves freely from where it was, with no jump', () => {
+  const run = runAt(forkLevel(), -0.5, 20);
+  driveTo(run, 49.5, (r) => (r.z < 20 ? -0.5 : 0.9));
+  assert.equal(run.lane, 'left');
+  assert.equal(run.x, 0);
+  let prev = run.x;
+  let jump = 0;
+  driveTo(run, 60, (r) => { jump = Math.max(jump, Math.abs(r.x - prev)); prev = r.x; return 0.9; });
+  assert.ok(jump <= STEER * TICK + 1e-12, `${jump}`);
+  assert.equal(run.x, 1 - R.radius(run.count), 'free to cross after z1, up to the edge');
+  assert.equal(run.lane, null);
+  assert.equal(run.fork, null);
+  assert.equal(run.events.filter((e) => e.type === 'merge').length, 1);
+});
+
+test('a centre on 0 at the fork takes the right lane; the right lane holds x ≥ 0', () => {
+  const run = runAt(forkLevel(), 0, 20);
+  let min = Infinity;
+  driveTo(run, 49.5, (r) => { if (r.z >= 20) min = Math.min(min, r.x); return r.z < 20 ? 0 : -0.9; });
+  assert.equal(run.lane, 'right');
+  assert.equal(min, 0);
+  assert.equal(run.count, 20 + 10 + 1);
+});
+
+test('forks are deterministic however the steps are cut', () => {
+  const a = runAt(forkLevel(), 0.05, 30);
+  const b = runAt(forkLevel(), 0.05, 30);
+  while (a.z < 60) R.step(a, TICK, -0.6);
+  let i = 0;
+  while (b.z < 60) R.step(b, [0.001, 0.05, 0.2, 0.013][i++ % 4], -0.6);
+  assert.equal(a.count, b.count);
+  assert.equal(a.x, b.x);
+});
+
+test('parseLevel fills in missing forks, keeps valid ones and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(level()).forks, []);
+  const L = R.parseLevel(forkLevel());
+  assert.deepEqual(L.forks, [{ z0: 20, z1: 50 }]);
+  assert.equal(R.forkAt(L, 20).z0, 20);
+  assert.equal(R.forkAt(L, 49.9).z0, 20);
+  assert.equal(R.forkAt(L, 50), null);
+  assert.equal(R.forkAt(L, 19.9), null);
+  for (const f of [{ z0: 50, z1: 20 }, { z0: 0, z1: 20 }, { z0: 20, z1: 100 }, { z0: 20, z1: 20.5 }, { z0: 'a', z1: 30 }]) {
+    assert.throws(() => R.parseLevel(forkLevel({ forks: [f] })), /fork 0/, JSON.stringify(f));
+  }
+  assert.throws(() => R.parseLevel(level({ forks: {} })), /forks/);
+  // Only plain gate pairs inside.
+  const inside = (gate) => forkLevel({ gates: [{ z: 30, left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 }, ...gate }] });
+  assert.throws(() => R.parseLevel(inside({ guard: { side: 'left', count: 3, power: 1 } })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(inside({ counter: { side: 'left', rate: 5, from: 22 } })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(forkLevel({ gates: [{ z: 30, full: { op: 'add', n: 1 } }] })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(forkLevel({ obstacles: [{ z: 25, x0: -0.2, x1: 0.2, kind: 'wall' }] })), /obstacle inside/);
+  assert.throws(() => R.parseLevel(forkLevel({ recruits: [{ z: 25, x: 0.5, n: 3 }] })), /recruits inside/);
+  // Just outside is fine.
+  assert.equal(R.parseLevel(forkLevel({ obstacles: [{ z: 50, x0: -0.2, x1: 0.2, kind: 'wall' }] })).obstacles.length, 1);
+  // No overlap with a platform, a cannon or another fork.
+  assert.throws(() => R.parseLevel(forkLevel({ platforms: [{ z0: 45, z1: 55, w: 1, A: 0, omega: 0, phi: 0 }] })), /zones overlap/);
+  assert.throws(() => R.parseLevel(forkLevel({ cannons: [{ z0: 10, z1: 21, side: 1, every: 0.5, delay: 0.5, w: 0.8 }] })), /zones overlap/);
+  assert.throws(() => R.parseLevel(forkLevel({ forks: [{ z0: 20, z1: 50 }, { z0: 49, z1: 60 }] })), /zones overlap/);
+});
+
+test('runSide: the lane inside the fork, the centre elsewhere', () => {
+  const run = runAt(forkLevel({ gates: [{ z: 60, left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 } }] }), -0.5, 20);
+  driveTo(run, 21, -0.5);
+  const g = { z: 30, left: {}, right: {} };
+  assert.equal(R.runSide(run, g), 'left');
+  run.x = 0.3; // not reachable in play, but the lane still decides
+  assert.equal(R.runSide(run, g), 'left');
+  assert.equal(R.runSide(run, { z: 60, left: {}, right: {} }), 'right', 'a gate past the fork goes by the centre');
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);
