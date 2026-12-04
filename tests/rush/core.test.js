@@ -133,6 +133,80 @@ test('gate events say whether the gate was good', () => {
   assert.equal(ev({ op: 'div', n: 2 }).good, false);
 });
 
+// ── Guards: an enemy squad in front of one side of a gate pair ──
+const guarded = (guard, left = { op: 'add', n: 5 }, right = { op: 'mul', n: 2 }) => gateLevel({ left, right, guard });
+
+test('a guard fights the crowd that takes its side, then the side op applies', () => {
+  // 10 soldiers at weapon 1 beat 4 guards of power 1: lose 4, then ×2.
+  const run = driveTo(runAt(guarded({ side: 'right', count: 4, power: 1 }), 0.5), 20);
+  assert.equal(run.count, 12);
+  assert.deepEqual(run.events.map((e) => e.type), ['guard', 'gate']);
+  assert.deepEqual(run.events[0], { type: 'guard', z: 10, side: 'right', lost: 4, won: true });
+  assert.equal(run.events[1].before, 6, 'the gate sees the crowd after the fight');
+  assert.equal(run.events[1].after, 12);
+});
+
+test('the other side of a guarded gate is free', () => {
+  const run = driveTo(runAt(guarded({ side: 'right', count: 4, power: 1 }), -0.5), 20);
+  assert.equal(run.count, 15);
+  assert.deepEqual(run.events.map((e) => e.type), ['gate']);
+});
+
+test('the fight costs guard strength over our weapon level, rounded up; the shield does not help', () => {
+  const gd = { side: 'left', count: 6, power: 1.5 }; // strength 9
+  assert.equal(R.guardLoss(gd, 1), 9);
+  assert.equal(R.guardLoss(gd, 2), 5, '4.5 rounds up');
+  assert.equal(R.guardLoss(gd, 3), 3, 'a whole result is not rounded up by float noise');
+  const shielded = R.newRun(guarded(gd), { shield: 10 });
+  shielded.count = 20;
+  shielded.x = shielded.target = -0.5;
+  driveTo(shielded, 20);
+  assert.equal(shielded.count, 20 - 9 + 5);
+});
+
+test('a guard as strong as the crowd or stronger wipes it out', () => {
+  for (const count of [10, 11, 50]) {
+    const run = driveTo(runAt(guarded({ side: 'left', count, power: 1 }), -0.5), 20);
+    assert.equal(run.status, 'lost', `guard ${count}`);
+    assert.equal(run.reason, 'crowd');
+    assert.equal(run.count, 0);
+    assert.deepEqual(run.events, [{ type: 'guard', z: 10, side: 'left', lost: 10, won: false }]);
+  }
+  const close = driveTo(runAt(guarded({ side: 'left', count: 9, power: 1 }), -0.5), 20);
+  assert.equal(close.count, 1 + 5, 'one survivor still takes the op');
+});
+
+test('sideOutcome agrees with the crossing and does not touch its crowd', () => {
+  const lv = R.parseLevel(guarded({ side: 'left', count: 3, power: 2 }, { op: 'mul', n: 3 }, { op: 'pow' }));
+  const g = lv.gates[0];
+  const crowd = { count: 12, power: 2 };
+  assert.deepEqual(R.sideOutcome(crowd, g, 'left'), { count: 27, power: 2, fight: 3 });
+  assert.deepEqual(R.sideOutcome(crowd, g, 'right'), { count: 12, power: 3, fight: 0 });
+  assert.deepEqual(crowd, { count: 12, power: 2 });
+  assert.deepEqual(R.sideOutcome({ count: 3, power: 1 }, g, 'left'), { count: 0, power: 1, fight: 3 });
+  // A gate without a guard is plain applyOp.
+  const plain = { left: { op: 'sub', n: 4 }, right: { op: 'add', n: 1 } };
+  assert.deepEqual(R.sideOutcome(crowd, plain, 'left'), { count: 8, power: 2, fight: 0 });
+});
+
+test('parseLevel keeps a valid guard and rejects bad ones', () => {
+  const lv = R.parseLevel(guarded({ side: 'left', count: 3, power: 1.2 }));
+  assert.deepEqual(lv.gates[0].guard, { side: 'left', count: 3, power: 1.2 });
+  assert.equal('guard' in R.parseLevel(gateLevel({ left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 } })).gates[0], false);
+  const bad = [
+    { side: 'middle', count: 3, power: 1 },
+    { side: 'left', count: 0, power: 1 },
+    { side: 'left', count: 2.5, power: 1 },
+    { side: 'left', count: 3, power: 0 },
+    { side: 'left', count: 3, power: NaN },
+    { side: 'left', count: 3 },
+    null,
+    'left',
+  ];
+  for (const gd of bad) assert.throws(() => R.parseLevel(guarded(gd)), /guard/, JSON.stringify(gd));
+  assert.throws(() => R.parseLevel(gateLevel({ full: { op: 'add', n: 1 }, guard: { side: 'left', count: 1, power: 1 } })), /no guard/);
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);

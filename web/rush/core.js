@@ -38,12 +38,14 @@
   }
 
   // ── Level format ──
-  // { num, length, gates: [{z, left, right} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
+  // { num, length, gates: [{z, left, right, guard?} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
   //   platforms: [{z0, z1, w, A, omega, phi}], recruits: [{z, x, n}], enemy: {count, power}, boss: null | {hp} }
   // num is the level number (1-based, default 1): it sets the coin bonus.
   // A saw with A > 0 slides across the track: its span is shifted by A·sin(omega·t + phi) and stays on the track.
   // Recruits are n soldiers waiting at x: the crowd takes them in if its edge comes within RECRUIT_REACH.
   // A gate op is {op: 'add'|'sub'|'mul'|'div'|'pow', n}: add/sub take n ≥ 1, mul/div 2–3, pow is always +1.
+  // A gate pair may have a guard {side, count, power}: an enemy squad in front of that side. The crowd that takes
+  // the side first fights it (losing guard strength / its weapon level, no shield), then takes the side's op.
   function checkOp(g, what) {
     if (!g || typeof g !== 'object') throw new Error(`${what}: not a gate op`);
     if (!OPS.includes(g.op)) throw new Error(`${what}: unknown op ${g.op}`);
@@ -55,6 +57,15 @@
     if ((g.op === 'add' || g.op === 'sub') && (g.n < 1 || g.n > MAX_COUNT)) throw new Error(`${what}: n out of range`);
     if ((g.op === 'mul' || g.op === 'div') && (g.n < 2 || g.n > 3)) throw new Error(`${what}: n must be 2 or 3`);
     return { op: g.op, n: g.n };
+  }
+
+  // A guard is an enemy squad standing in front of one side of a gate pair: { side, count, power }.
+  function checkGuard(gd, what) {
+    if (!gd || typeof gd !== 'object') throw new Error(`${what}: not an object`);
+    if (gd.side !== 'left' && gd.side !== 'right') throw new Error(`${what}: side must be left or right`);
+    if (!Number.isInteger(gd.count) || gd.count < 1 || gd.count > MAX_COUNT) throw new Error(`${what}: bad count`);
+    if (!isNum(gd.power) || gd.power <= 0) throw new Error(`${what}: bad power`);
+    return { side: gd.side, count: gd.count, power: gd.power };
   }
 
   const list = (v, what) => {
@@ -75,9 +86,12 @@
       if (!g || !inTrack(g.z)) throw new Error(`${what}: bad z`);
       if (g.full !== undefined) {
         if (g.left !== undefined || g.right !== undefined) throw new Error(`${what}: full and sides together`);
+        if (g.guard !== undefined) throw new Error(`${what}: a full gate has no guard`);
         return { z: g.z, full: checkOp(g.full, what) };
       }
-      return { z: g.z, left: checkOp(g.left, `${what} left`), right: checkOp(g.right, `${what} right`) };
+      const out = { z: g.z, left: checkOp(g.left, `${what} left`), right: checkOp(g.right, `${what} right`) };
+      if (g.guard !== undefined) out.guard = checkGuard(g.guard, `${what} guard`);
+      return out;
     });
 
     const obstacles = list(def.obstacles, 'obstacles').map((o, i) => {
@@ -200,16 +214,42 @@
     run.reason = 'crowd';
   }
 
+  // Soldiers a crowd of the given weapon level loses beating a guard: its strength over ours, rounded up.
+  // A tie or worse takes the whole crowd (the guard must be strictly weaker, as at the finish).
+  const guardLoss = (gd, power) => Math.ceil((gd.count * gd.power) / power - EPS);
+
+  // What taking one side of a gate does to a crowd { count, power }: the fight with the guard on that side, if any
+  // (no shield: it is a battle), then the side's op. Returns { count, power, fight } where fight is the soldiers
+  // the guard took. The gate crossing, the autopilot, the tie check and the bots all go through here.
+  function sideOutcome(crowd, g, side) {
+    let count = crowd.count;
+    let fight = 0;
+    const gd = g.guard;
+    if (gd && gd.side === side) {
+      fight = Math.min(count, guardLoss(gd, crowd.power));
+      count -= fight;
+      if (count <= 0) return { count: 0, power: crowd.power, fight };
+    }
+    const after = applyOp(count, crowd.power, g[side]);
+    return { count: after.count, power: after.power, fight };
+  }
+
   function crossGate(run, g) {
     const side = gateSide(g, run.x);
     const op = g[side];
+    const res = sideOutcome(run, g, side);
+    if (res.fight > 0) {
+      const won = res.fight < run.count;
+      run.events.push({ type: 'guard', z: g.z, side, lost: res.fight, won });
+      run.count -= res.fight;
+      if (!won) { lose(run); return; }
+    }
     const before = { count: run.count, power: run.power };
-    const after = applyOp(run.count, run.power, op);
-    run.count = after.count;
-    run.power = after.power;
+    run.count = res.count;
+    run.power = res.power;
     run.events.push({
-      type: 'gate', z: g.z, side, op: op.op, n: op.n, before: before.count, after: Math.max(0, after.count),
-      good: after.count * after.power > before.count * before.power,
+      type: 'gate', z: g.z, side, op: op.op, n: op.n, before: before.count, after: Math.max(0, res.count),
+      good: res.count * res.power > before.count * before.power,
     });
     if (run.count <= 0) lose(run);
   }
@@ -840,7 +880,7 @@
   const api = {
     HZ, TICK, MAX_DT, SPEED, STEER, BASE_COUNT, BASE_POWER, MAX_COUNT, FALL_RATE, EPS,
     UPGRADES, MAX_UPGRADE, START_PER_LEVEL, WEAPON_PER_LEVEL, SHIELD_PER_LEVEL, OPS, KINDS, KIND_RATE,
-    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide,
+    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, sideOutcome, guardLoss,
     obstacleLoss, platformX, platformAt, uncovered, step, progress, strength,
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,
