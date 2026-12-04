@@ -25,6 +25,7 @@
   const OPS = ['add', 'sub', 'mul', 'div', 'pow'];
   const KINDS = ['saw', 'wall'];
   const KIND_RATE = { saw: 0.5, wall: 1 };
+  const CANNON_SHARE = 0.035; // share of the crowd a shell takes (tools/rush/cannon-tune.cjs)
 
   const radius = (count) => Math.min(0.9, 0.08 * Math.sqrt(Math.max(0, count)));
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -43,6 +44,10 @@
   // num is the level number (1-based, default 1): it sets the coin bonus.
   // A saw with A > 0 slides across the track: its span is shifted by A·sin(omega·t + phi) and stays on the track.
   // Recruits are n soldiers waiting at x: the crowd takes them in if its edge comes within RECRUIT_REACH.
+  // cannons: [{z0, z1, side, every, delay, w}] (optional, filled in empty): while the crowd is on [z0, z1) a cannon
+  // on that side of the track fires every `every` s at where the crowd's centre is in its free room
+  // (u = x / (1 − r)); the shell lands `delay` s later and takes CANNON_SHARE of the crowd (times the shield) if the
+  // centre is still within w/2 of that u. Zones — platforms and cannons — never overlap.
   // A gate op is {op: 'add'|'sub'|'mul'|'div'|'pow', n}: add/sub take n ≥ 1, mul/div 2–3, pow is always +1.
   // A gate pair may have a guard {side, count, power}: an enemy squad in front of that side. The crowd that takes
   // the side first fights it (losing guard strength / its weapon level, no shield), then takes the side's op.
@@ -148,6 +153,21 @@
       if (byZ0[i].z0 < byZ0[i - 1].z1) throw new Error('level: platforms overlap');
     }
 
+    const cannons = list(def.cannons, 'cannons').map((c, i) => {
+      const what = `cannon ${i}`;
+      if (!c || !isNum(c.z0) || !isNum(c.z1) || c.z0 <= 0 || c.z1 <= c.z0 || c.z1 >= length) throw new Error(`${what}: bad z0/z1`);
+      if (c.side !== -1 && c.side !== 1) throw new Error(`${what}: side must be -1 or 1`);
+      if (!isNum(c.every) || c.every <= 0) throw new Error(`${what}: bad every`);
+      if (!isNum(c.delay) || c.delay <= 0) throw new Error(`${what}: bad delay`);
+      if (!isNum(c.w) || c.w <= 0 || c.w > 1) throw new Error(`${what}: bad w`);
+      return { z0: c.z0, z1: c.z1, side: c.side, every: c.every, delay: c.delay, w: c.w };
+    }).sort((a, b) => a.z0 - b.z0);
+    // Zones (platforms, cannons) never overlap: the track does one thing at a time.
+    const zones = [...byZ0, ...cannons].sort((a, b) => a.z0 - b.z0);
+    for (let i = 1; i < zones.length; i++) {
+      if (zones[i].z0 < zones[i - 1].z1) throw new Error('level: zones overlap');
+    }
+
     const e = def.enemy;
     if (!e || !Number.isInteger(e.count) || e.count < 0 || !isNum(e.power) || e.power <= 0) throw new Error('level: bad enemy');
     let boss = null;
@@ -169,6 +189,7 @@
       obstacles: obstacles.sort((a, b) => a.z - b.z),
       platforms: byZ0,
       recruits: recruits.sort((a, b) => a.z - b.z),
+      cannons,
       enemy: { count: e.count, power: e.power },
       boss,
     };
@@ -207,6 +228,8 @@
       obstIdx: 0,
       recruitIdx: 0,
       charge: 0,     // what the counter of the next gate has counted up (soldiers, fractional)
+      shells: [],    // cannon shells in the air: { u, x, land } (land: the tick it comes down)
+      blastAcc: 0,   // fractional soldiers already taken by shells
       status: 'running', // 'running' → 'battle' at the finish line → 'won' | 'lost' (finishBattle), or 'lost'
       reason: null,      // why it was lost: 'crowd' | 'army' | 'boss'
       result: null,      // set by finishBattle
@@ -366,6 +389,8 @@
     }
     if (run.status !== 'running') return;
 
+    if (!cannonTick(run)) return;
+
     // A counter ahead counts up while the crowd's centre is on its side inside the run-up.
     const cg = L.gates[run.gateIdx];
     if (cg && cg.counter && run.z >= cg.counter.from && gateSide(cg, run.x) === cg.counter.side) {
@@ -390,6 +415,44 @@
     }
 
     if (run.z >= L.length) run.status = 'battle';
+  }
+
+  // Cannons, once a tick: shells due now come down, then a cannon whose zone the crowd is in may fire.
+  // Returns false when the crowd is lost.
+  const ticksOf = (s) => Math.max(1, Math.round(s * HZ));
+  const roomU = (x, count) => x / (1 - radius(count)); // −1 … 1 across the room the crowd's centre has
+  const cannonAt = (level, z) => {
+    for (const c of level.cannons) if (z >= c.z0 && z < c.z1) return c;
+    return null;
+  };
+  function cannonTick(run) {
+    if (run.shells.length) {
+      const keep = [];
+      for (const sh of run.shells) {
+        if (sh.land !== run.ticks) { keep.push(sh); continue; }
+        const hit = Math.abs(roomU(run.x, run.count) - sh.u) < sh.w / 2;
+        let lost = 0;
+        if (hit) {
+          run.blastAcc += run.count * CANNON_SHARE * run.shield;
+          lost = Math.min(run.count, Math.floor(run.blastAcc + EPS));
+          run.blastAcc -= lost;
+          run.count -= lost;
+        }
+        run.events.push({ type: 'blast', u: sh.u, x: sh.x, hit, lost });
+        if (run.count <= 0) { run.shells = keep; lose(run); return false; }
+      }
+      run.shells = keep;
+    }
+    const c = cannonAt(run.level, run.z);
+    if (c) {
+      const t0 = Math.ceil((c.z0 * HZ) / SPEED - EPS); // the tick the crowd enters the zone
+      if ((run.ticks - t0) % ticksOf(c.every) === 0) {
+        const sh = { u: roomU(run.x, run.count), x: run.x, w: c.w, land: run.ticks + ticksOf(c.delay) };
+        run.shells.push(sh);
+        run.events.push({ type: 'shot', u: sh.u, x: sh.x, side: c.side, land: sh.land });
+      }
+    }
+    return true;
   }
 
   // Advances the run by dt seconds while the crowd steers towards targetX. dt ≤ 0, NaN or ±Infinity is ignored;
@@ -1038,6 +1101,7 @@
     HZ, TICK, MAX_DT, SPEED, STEER, BASE_COUNT, BASE_POWER, MAX_COUNT, FALL_RATE, EPS,
     UPGRADES, MAX_UPGRADE, START_PER_LEVEL, WEAPON_PER_LEVEL, SHIELD_PER_LEVEL, OPS, KINDS, KIND_RATE,
     radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, sideOutcome, guardLoss, opOf, chargeOf,
+    CANNON_SHARE, cannonAt, roomU,
     obstacleLoss, platformX, platformAt, uncovered, step, progress, strength,
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,

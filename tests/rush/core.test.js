@@ -296,6 +296,101 @@ test('parseLevel keeps a valid counter and rejects bad ones', () => {
   assert.equal(R.parseLevel(ok).gates.length, 2);
 });
 
+// ── Cannons: shots at where the crowd's centre is in its free room ──
+// A zone of 24 m (2 s) from z 12: a shot every 0.5 s (30 ticks) that lands 0.5 s later, hitting within 0.4 of u.
+const cannonLevel = (extra = {}) => level({ cannons: [{ z0: 12, z1: 36, side: 1, every: 0.5, delay: 0.5, w: 0.8, ...extra }] });
+const shots = (run) => run.events.filter((e) => e.type === 'shot');
+const blasts = (run) => run.events.filter((e) => e.type === 'blast');
+
+test('a crowd that stands still is hit by every shell', () => {
+  const run = runAt(cannonLevel(), 0, 100);
+  driveTo(run, 60);
+  assert.equal(shots(run).length, 4, 'one shot on entering, then every 0.5 s while in the zone');
+  assert.equal(blasts(run).length, 4, 'every shell comes down, the last ones after the zone');
+  assert.ok(blasts(run).every((e) => e.hit));
+  // 100 · 0.035 = 3.5 a shell, whole soldiers with the fractions carried over: 3, 4, 3, 3 → 13 in all
+  // (96.5·.035 = 3.38 → 3.88, …); whatever the split, it is CANNON_SHARE of what is left, four times.
+  const lost = blasts(run).reduce((k, e) => k + e.lost, 0);
+  assert.equal(run.count, 100 - lost);
+  assert.ok(Math.abs(lost - 100 * (1 - (1 - R.CANNON_SHARE) ** 4)) < 1.5, `${lost}`);
+  assert.equal(run.shells.length, 0);
+  // The first shot comes on the tick the crowd enters the zone and lands delay later.
+  assert.equal(shots(run)[0].land - (Math.ceil(12 * R.HZ / R.SPEED)), 30);
+});
+
+test('a crowd that moves away from the mark takes no damage', () => {
+  const run = runAt(cannonLevel(), 0, 100);
+  // Dodge like the autopilot: when a shell is in the air, run to the side farther from its mark.
+  while (run.status === 'running' && run.z < 60) {
+    const next = run.shells.slice().sort((a, b) => a.land - b.land)[0];
+    const room = 1 - R.radius(run.count);
+    const to = next ? (next.u > 0 ? -room : room) : run.target;
+    R.step(run, TICK, to);
+  }
+  assert.equal(blasts(run).length, 4);
+  assert.ok(blasts(run).every((e) => !e.hit && e.lost === 0));
+  assert.equal(run.count, 100);
+});
+
+test('the hit is judged by the centre in the free room: a big crowd can dodge too', () => {
+  // 400 soldiers: radius 0.9, the centre moves only ±0.1, yet ±0.1 is the whole room (u = ±1).
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  near(R.roomU(0.1, 400), 1);
+  near(R.roomU(-0.05, 400), -0.5);
+  const run = runAt(cannonLevel({ w: 0.8 }), -0.1, 400);
+  run.x = -0.1;
+  driveTo(run, 14, -0.1); // the first shell is aimed at u = −1
+  near(shots(run)[0].u, -1);
+  driveTo(run, 60, 0.1); // a 0.2 move takes 0.08 s
+  assert.equal(blasts(run)[0].hit, false);
+});
+
+test('the shield cuts what a shell takes; a lone soldier is lost in the end', () => {
+  const plain = driveTo(runAt(cannonLevel(), 0, 200), 60);
+  const shielded = R.newRun(cannonLevel(), { shield: 10 });
+  shielded.count = 200;
+  driveTo(shielded, 60);
+  assert.ok(200 - shielded.count < (200 - plain.count) * 0.5, `${200 - shielded.count} vs ${200 - plain.count}`);
+  // Long zone, shells every tick: a single soldier survives a while on the carried fractions, then falls.
+  const long = level({ length: 400, cannons: [{ z0: 10, z1: 390, side: -1, every: 1 / 60, delay: 0.1, w: 1 }] });
+  const lone = driveTo(runAt(long, 0, 1), 395);
+  assert.equal(lone.status, 'lost');
+  assert.equal(lone.reason, 'crowd');
+});
+
+test('cannons are deterministic however the steps are cut', () => {
+  const a = runAt(cannonLevel(), 0, 77);
+  const b = runAt(cannonLevel(), 0, 77);
+  while (a.z < 60) R.step(a, TICK, 0.3);
+  let i = 0;
+  while (b.z < 60) R.step(b, [0.001, 0.05, 0.2, 0.013][i++ % 4], 0.3);
+  assert.equal(a.count, b.count);
+  assert.deepEqual(blasts(a), blasts(b));
+});
+
+test('parseLevel fills in missing cannons, keeps valid ones and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(level()).cannons, []);
+  assert.deepEqual(R.parseLevel(cannonLevel()).cannons, [{ z0: 12, z1: 36, side: 1, every: 0.5, delay: 0.5, w: 0.8 }]);
+  assert.equal(R.cannonAt(R.parseLevel(cannonLevel()), 20).z0, 12);
+  assert.equal(R.cannonAt(R.parseLevel(cannonLevel()), 36), null);
+  const bad = [
+    { z0: 36, z1: 12 }, { z0: 0 }, { z1: 100 }, { side: 0 }, { side: 'left' }, { every: 0 }, { delay: -1 },
+    { w: 0 }, { w: 1.5 }, { every: NaN },
+  ];
+  for (const extra of bad) assert.throws(() => R.parseLevel(cannonLevel(extra)), /cannon/, JSON.stringify(extra));
+  assert.throws(() => R.parseLevel(level({ cannons: {} })), /cannons/);
+  // A cannon zone may not overlap a platform or another cannon.
+  const over = cannonLevel();
+  over.platforms = [{ z0: 30, z1: 40, w: 1, A: 0, omega: 0, phi: 0 }];
+  assert.throws(() => R.parseLevel(over), /zones overlap/);
+  const two = cannonLevel();
+  two.cannons.push({ z0: 20, z1: 50, side: -1, every: 1, delay: 1, w: 0.5 });
+  assert.throws(() => R.parseLevel(two), /zones overlap/);
+  const after = cannonLevel();
+  after.platforms = [{ z0: 36, z1: 40, w: 1, A: 0, omega: 0, phi: 0 }];
+  assert.equal(R.parseLevel(after).platforms.length, 1, 'touching is fine');
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);
