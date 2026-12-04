@@ -382,3 +382,10 @@ test('a moving saw is a real hazard: standing still in the middle loses soldiers
   }
   assert.ok(total >= 20 && hits >= total * 0.4, `${hits} of ${total} moving saws pass through the middle`);
 });
+
+test('zones end well before the finish: the crowd is out of a fork and a cannon zone 25 m before the line', () => {
+  for (let n = 1; n <= 100; n++) {
+    const L = R.parseLevel(R.levelDef(n));
+    for (const z of [...L.cannons, ...L.forks]) assert.ok(z.z1 <= L.length - 25, `level ${n}: a zone ends at ${z.z1} of ${L.length}`);
+  }
+});

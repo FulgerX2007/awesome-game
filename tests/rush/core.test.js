@@ -538,6 +538,20 @@ test('dodgeTarget keeps the way to the next thing clear of a shell still in the 
   assert.equal(R.dodgeTarget(run, 0.05), -(1 - R.radius(537)));
 });
 
+test('a shell still in the air when the crowd reaches the finish never lands: the battle goes on as usual', () => {
+  // The zone runs to 2 m short of the 40 m finish; shells take a whole second to come down.
+  const def = level({ length: 40, cannons: [{ z0: 20, z1: 38, side: 1, every: 0.25, delay: 1, w: 1 }] });
+  const run = driveTo(runAt(def, 0, 100), 100);
+  assert.equal(run.status, 'battle');
+  assert.ok(run.shells.length > 0, 'shells were in the air at the finish');
+  const landed = run.events.filter((e) => e.type === 'blast').length;
+  const count = run.count;
+  R.step(run, 1, 0); // nothing moves once the run is at the finish
+  assert.equal(run.count, count);
+  assert.equal(run.events.filter((e) => e.type === 'blast').length, landed);
+  assert.equal(R.finishBattle(run).won, true);
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);
