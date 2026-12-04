@@ -132,6 +132,11 @@
       [72, 76, 79].forEach((m, k) => tone(freq(m), { at: k * 0.05, d: 0.14, vol: 0.06, type: 'triangle' }));
       noise({ d: 0.12, vol: 0.06, f: 3000, q: 1.5, sweep: 6000 });
     },
+    charge({ k = 1 } = {}) { // a counter steps up: a short tick that climbs with every step
+      const step = Math.max(0, Math.min(24, Math.round(Number(k) || 0)));
+      tone(freq(72 + step), { d: 0.06, vol: 0.04, type: 'square' });
+      noise({ d: 0.03, vol: 0.04, f: 5000, q: 3 });
+    },
     guard({ won = true } = {}) { // a skirmish with a guard: a thump and a quick run of clangs; a lost one ends low
       noise({ d: 0.12, vol: 0.22, f: 180, q: 0.7, type: 'lowpass' });
       for (let i = 0; i < 3; i++) {
@@ -169,7 +174,7 @@
       tone(freq(43), { at: 0.6, d: 0.8, vol: 0.06, type: 'sawtooth', to: freq(38) });
     },
   };
-  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, guard: 120, battle: 500, clash: 110, coin: 90 };
+  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, guard: 120, charge: 60, battle: 500, clash: 110, coin: 90 };
 
   function play(name, opts) {
     if (!state.enabled || !Object.prototype.hasOwnProperty.call(SOUNDS, name) || !ensure()) return;

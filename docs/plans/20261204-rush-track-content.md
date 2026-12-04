@@ -307,11 +307,11 @@ forks:   [{ z0, z1 }]                                 // развилка на �
 - Modify: `web/rush/lang.js`
 - Modify: `tests/rush/audio.test.js`
 
-- [ ] `drawGate`: у стороны-счётчика бегущее число из `chargeOf`, пульс при росте; светящаяся полоса зоны разгона на трассе
-- [ ] звук `charge`, вызов из `handleEvents`
-- [ ] `FIRST_TIPS`: «Число на этих воротах растёт, пока ты бежишь на их стороне» + RO
-- [ ] тест звука; `build.test.js` зелёный
-- [ ] run tests - must pass before next task
+- [x] `drawGate`: у стороны-счётчика бегущее число из `chargeOf`, пульс при росте, ➕ значок-шеврон над числом (счётчик виден до разгона, без слов); светящаяся полоса зоны разгона с бегущими шевронами (ярче, пока толпа считает) — проверено скриншотами уровней 15 и 16
+- [x] звук `charge`, вызов из `handleEvents`
+- [x] `FIRST_TIPS`: «Число на этих воротах растёт, пока ты бежишь на их стороне» + RO
+- [x] тест звука; `build.test.js` зелёный
+- [x] run tests - must pass before next task
 
 ### Task 8: Side cannons — numbers, then rules
 **Files:**

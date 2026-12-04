@@ -59,6 +59,7 @@
     { tip: 'Подбирай новобранцев: проведи толпу рядом с ними', has: (L) => L.recruits.length > 0 },
     { tip: 'Эта пила ездит по трассе: проходи там, где её не будет', has: (L) => L.obstacles.some((o) => o.A > 0) },
     { tip: 'Красный отряд охраняет ворота: пробейся, если за ним выгодное число', has: (L) => L.gates.some((g) => g.guard) },
+    { tip: 'Число на этих воротах растёт, пока ты бежишь на их стороне', has: (L) => L.gates.some((g) => g.counter) },
   ];
   const firstLevels = new Map(); // FIRST_TIPS entry → the first level that has it (looked up once, campaign only)
   function firstLevel(entry) {
@@ -102,6 +103,7 @@
   let pops = new Map();     // gate z → { side, t }: the panel the crowd went through bursts
   let joined = new Map();   // recruits z → { taken, t }: recruits the crowd has passed
   let fights = new Map();   // guarded gate z → { t, won }: guards the crowd has fought
+  let ticks = new Map();    // counter gate z → { t, k }: when its number last went up, and how many steps so far
   let soldiers = [];        // eased positions of the drawn soldiers { dx, dy }
   let layoutKey = '';
   let layout = [];
@@ -518,10 +520,12 @@
     const sides = g.full ? [['full', -1, 1]] : [['left', -1, 0], ['right', 0, 1]];
     let postA = 0;
     const panels = [];
+    const tick = g.counter ? ticks.get(g.z) : null;
     for (const [side, x0, x1] of sides) {
-      const op = g[side];
+      const counter = g.counter && g.counter.side === side;
+      const op = counter ? { op: 'add', n: C.chargeOf(run, g, side) } : g[side];
       let al = a;
-      let grow = 0;
+      let grow = counter && tick && !crossed ? 0.12 * clamp(1 - tick.t / 0.18, 0, 1) : 0; // a beat on every step
       if (crossed) {
         // Passed gates get out of the way at once: the chosen panel bursts, the other one fades.
         const k = pop && pop.side === side ? clamp(pop.t / 0.2, 0, 1) : clamp((run.z - g.z) / 1.2, 0, 1);
@@ -529,7 +533,7 @@
         if (pop && pop.side === side) grow = k * 0.25;
       }
       postA = Math.max(postA, al);
-      panels.push({ side, x0, x1, op, al, grow });
+      panels.push({ side, x0, x1, op, al, grow, counter });
     }
     if (postA <= 0.01) return;
     // Coloured light spilling on the track in front of each panel
@@ -586,6 +590,27 @@
         drawGunIcon(cx - size * 0.95, top.sy + h * 0.62, size * 0.5);
         ty = top.sy + h * 0.62;
       }
+      if (p.counter && !crossed) { // a counter: an up chevron over the number, bobbing while it counts
+        const live = tick && tick.t < 0.6;
+        const cs = size * 0.42;
+        const cy = top.sy + h * 0.2 - (live ? Math.abs(Math.sin(time * 9)) * cs * 0.25 : 0);
+        ctx.fillStyle = face;
+        ctx.strokeStyle = deep;
+        ctx.lineWidth = Math.max(1, cs * 0.16);
+        for (const dy of [0, cs * 0.45]) {
+          ctx.beginPath();
+          ctx.moveTo(cx - cs * 0.7, cy + dy + cs * 0.35);
+          ctx.lineTo(cx, cy + dy - cs * 0.3);
+          ctx.lineTo(cx + cs * 0.7, cy + dy + cs * 0.35);
+          ctx.lineTo(cx + cs * 0.45, cy + dy + cs * 0.5);
+          ctx.lineTo(cx, cy + dy);
+          ctx.lineTo(cx - cs * 0.45, cy + dy + cs * 0.5);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.fill();
+        }
+        ty = top.sy + h * 0.66;
+      }
       chunky(label, p.op.op === 'pow' ? cx + size * 0.25 : cx, ty, size, deep, face);
     }
     // Posts and the coloured beams on top: dimensional frames
@@ -607,6 +632,32 @@
         ctx.fillStyle = 'rgba(255, 255, 255, .5)';
         ctx.fillRect(f.x + f.w * 0.2, f.y + f.h * 0.04, f.w * 0.18, f.h * 0.9);
       }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // A counter's run-up: a glowing lane on its side with chevrons running to the gate; it lights up while the
+  // crowd's centre is on that side inside it (the number is counting).
+  function drawRunUp(g, camZ) {
+    const c = g.counter;
+    const z0 = Math.max(c.from, camZ + V.NEAR + 0.5);
+    const z1 = Math.min(g.z - 0.3, camZ + V.FAR);
+    if (z1 <= z0 || g.z <= run.z) return;
+    const [x0, x1] = c.side === 'left' ? [-0.94, -0.06] : [0.06, 0.94];
+    const live = run.gateIdx < run.level.gates.length && run.level.gates[run.gateIdx] === g && run.z >= c.from
+      && C.gateSide(g, run.x) === c.side;
+    const a = fade((z0 + z1) / 2 - camZ);
+    if (a <= 0.01) return;
+    ctx.globalAlpha = a * (live ? 0.34 : 0.2);
+    ctx.fillStyle = GOOD;
+    if (quad([P(x0, z0, camZ), P(x1, z0, camZ), P(x1, z1, camZ), P(x0, z1, camZ)])) ctx.fill();
+    ctx.globalAlpha = a * (live ? 0.75 : 0.4);
+    ctx.fillStyle = '#e9fff0';
+    const xm = (x0 + x1) / 2;
+    const step = 3;
+    for (let z = c.from + ((time * (live ? 9 : 4)) % step); z < g.z - 0.5; z += step) {
+      if (z < z0 || z > z1) continue;
+      if (quad([P(xm - 0.3, z, camZ), P(xm, z + 1, camZ), P(xm + 0.3, z, camZ), P(xm, z + 0.45, camZ)])) ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
@@ -1511,6 +1562,7 @@
     ctx.translate(-anchor.sx, -anchor.sy);
     drawWater(camZ);
     drawTrack(L, camZ);
+    for (const g of L.gates) if (g.counter) drawRunUp(g, camZ);
     if (endT >= 0) { // golden rays behind the winners
       const head = P(crowdX, crowdZ, camZ, 1.2);
       if (head) {
@@ -1617,6 +1669,10 @@
         burst(gx, e.z - GUARD_GAP, 14, 'spark', { color: '#ffd34d', vh: 5, spread: 0.7, life: 0.5 });
         burst(gx, e.z - GUARD_GAP, 10, 'man', { color: TEAM.enemy.body, spread: 0.6, vh: 6, vz: 3 });
         burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
+      } else if (e.type === 'charge') {
+        const k = ticks.get(e.z);
+        ticks.set(e.z, { t: 0, k: k ? k.k + 1 : 1 });
+        sfx('charge', { k: k ? k.k + 1 : 1 });
       } else if (e.type === 'recruit') {
         joined.set(e.z, { taken: e.taken, t: 0 });
         if (e.taken) {
@@ -1653,6 +1709,7 @@
     pops = new Map();
     joined = new Map();
     fights = new Map();
+    ticks = new Map();
     soldiers = [];
     layoutKey = '';
     target = 0;
@@ -1746,6 +1803,7 @@
     for (const p of pops.values()) p.t += dt;
     for (const j of joined.values()) j.t += dt;
     for (const f of fights.values()) f.t += dt;
+    for (const k of ticks.values()) k.t += dt;
     const L = run.level;
     if (mode === 'play' || (mode === 'menu' && run.status === 'running')) {
       if (mode === 'menu') target = C.pilotTarget(run, 'best'); else steer();

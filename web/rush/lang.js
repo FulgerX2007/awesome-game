@@ -76,6 +76,7 @@ I18n.add({ ro: {
   'Эта пила ездит по трассе: проходи там, где её не будет': 'Acest fierăstrău se mișcă: treci pe unde nu va fi el',
   'Красный отряд охраняет ворота: пробейся, если за ним выгодное число':
     'Un detașament roșu păzește poarta: luptă-te, dacă în spatele lui e un număr bun',
+  'Число на этих воротах растёт, пока ты бежишь на их стороне': 'Numărul de pe această poartă crește cât timp alergi pe partea ei',
   'ОРУЖИЕ': 'ARMĂ',
   'Босс': 'Șef',
 
