@@ -38,7 +38,7 @@
   }
 
   // ── Level format ──
-  // { num, length, gates: [{z, left, right, guard?} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
+  // { num, length, gates: [{z, left, right, guard?, counter?} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
   //   platforms: [{z0, z1, w, A, omega, phi}], recruits: [{z, x, n}], enemy: {count, power}, boss: null | {hp} }
   // num is the level number (1-based, default 1): it sets the coin bonus.
   // A saw with A > 0 slides across the track: its span is shifted by A·sin(omega·t + phi) and stays on the track.
@@ -46,6 +46,8 @@
   // A gate op is {op: 'add'|'sub'|'mul'|'div'|'pow', n}: add/sub take n ≥ 1, mul/div 2–3, pow is always +1.
   // A gate pair may have a guard {side, count, power}: an enemy squad in front of that side. The crowd that takes
   // the side first fights it (losing guard strength / its weapon level, no shield), then takes the side's op.
+  // A gate pair may have a counter {side, rate, from} on an add side: while the crowd's centre is on that side on
+  // [from, z), its n grows by rate a second. No other gate may stand in the run-up [from, z).
   function checkOp(g, what) {
     if (!g || typeof g !== 'object') throw new Error(`${what}: not a gate op`);
     if (!OPS.includes(g.op)) throw new Error(`${what}: unknown op ${g.op}`);
@@ -68,6 +70,17 @@
     return { side: gd.side, count: gd.count, power: gd.power };
   }
 
+  // A counter makes one side of a gate pair grow while the crowd runs on that side towards it:
+  // { side, rate, from } — the side's op must be add; its n grows by rate per second on [from, z).
+  function checkCounter(c, gate, what) {
+    if (!c || typeof c !== 'object') throw new Error(`${what}: not an object`);
+    if (c.side !== 'left' && c.side !== 'right') throw new Error(`${what}: side must be left or right`);
+    if (gate[c.side].op !== 'add') throw new Error(`${what}: only an add side counts up`);
+    if (!isNum(c.rate) || c.rate <= 0) throw new Error(`${what}: bad rate`);
+    if (!isNum(c.from) || c.from <= 0 || c.from >= gate.z) throw new Error(`${what}: from must be in (0, z)`);
+    return { side: c.side, rate: c.rate, from: c.from };
+  }
+
   const list = (v, what) => {
     if (v === undefined) return [];
     if (!Array.isArray(v)) throw new Error(`level: ${what} must be an array`);
@@ -87,12 +100,19 @@
       if (g.full !== undefined) {
         if (g.left !== undefined || g.right !== undefined) throw new Error(`${what}: full and sides together`);
         if (g.guard !== undefined) throw new Error(`${what}: a full gate has no guard`);
+        if (g.counter !== undefined) throw new Error(`${what}: a full gate has no counter`);
         return { z: g.z, full: checkOp(g.full, what) };
       }
       const out = { z: g.z, left: checkOp(g.left, `${what} left`), right: checkOp(g.right, `${what} right`) };
       if (g.guard !== undefined) out.guard = checkGuard(g.guard, `${what} guard`);
+      if (g.counter !== undefined) out.counter = checkCounter(g.counter, out, `${what} counter`);
       return out;
     });
+    gates.sort((a, b) => a.z - b.z);
+    // A counter's run-up holds no other gate: the gate it charges is always the next one.
+    for (let i = 1; i < gates.length; i++) {
+      if (gates[i].counter && gates[i - 1].z >= gates[i].counter.from) throw new Error(`gate at ${gates[i].z}: another gate in its counter's run-up`);
+    }
 
     const obstacles = list(def.obstacles, 'obstacles').map((o, i) => {
       const what = `obstacle ${i}`;
@@ -145,7 +165,7 @@
     return {
       num,
       length,
-      gates: gates.sort((a, b) => a.z - b.z),
+      gates,
       obstacles: obstacles.sort((a, b) => a.z - b.z),
       platforms: byZ0,
       recruits: recruits.sort((a, b) => a.z - b.z),
@@ -186,6 +206,7 @@
       gateIdx: 0,    // next gate / obstacle to cross: each one is crossed at most once
       obstIdx: 0,
       recruitIdx: 0,
+      charge: 0,     // what the counter of the next gate has counted up (soldiers, fractional)
       status: 'running', // 'running' → 'battle' at the finish line → 'won' | 'lost' (finishBattle), or 'lost'
       reason: null,      // why it was lost: 'crowd' | 'army' | 'boss'
       result: null,      // set by finishBattle
@@ -230,14 +251,25 @@
       count -= fight;
       if (count <= 0) return { count: 0, power: crowd.power, fight };
     }
-    const after = applyOp(count, crowd.power, g[side]);
+    const after = applyOp(count, crowd.power, opOf(g, side, crowd.charge));
     return { count: after.count, power: after.power, fight };
   }
 
+  // The op a side applies: a counter's side adds what it has counted up so far (charge, whole soldiers only).
+  function opOf(g, side, charge = 0) {
+    const op = g[side];
+    if (!g.counter || g.counter.side !== side || !(charge > 0)) return op;
+    return { op: op.op, n: Math.min(MAX_COUNT, op.n + Math.floor(charge + EPS)) };
+  }
+
+  // The number shown on a side right now: a counter's side counts up while the run charges it.
+  const chargeOf = (run, g, side) => opOf(g, side, run.level.gates[run.gateIdx] === g ? run.charge : 0).n;
+
   function crossGate(run, g) {
     const side = gateSide(g, run.x);
-    const op = g[side];
+    const op = opOf(g, side, run.charge);
     const res = sideOutcome(run, g, side);
+    run.charge = 0;
     if (res.fight > 0) {
       const won = res.fight < run.count;
       run.events.push({ type: 'guard', z: g.z, side, lost: res.fight, won });
@@ -333,6 +365,15 @@
       else { run.recruitIdx++; crossRecruits(run, rc); }
     }
     if (run.status !== 'running') return;
+
+    // A counter ahead counts up while the crowd's centre is on its side inside the run-up.
+    const cg = L.gates[run.gateIdx];
+    if (cg && cg.counter && run.z >= cg.counter.from && gateSide(cg, run.x) === cg.counter.side) {
+      const was = Math.floor(run.charge + EPS);
+      run.charge = Math.min(MAX_COUNT - cg[cg.counter.side].n, run.charge + cg.counter.rate * TICK);
+      const now = Math.floor(run.charge + EPS);
+      if (now > was) run.events.push({ type: 'charge', z: cg.z, n: cg[cg.counter.side].n + now });
+    }
 
     const p = platformAt(L, run.z);
     if (p) {
@@ -921,7 +962,7 @@
   const api = {
     HZ, TICK, MAX_DT, SPEED, STEER, BASE_COUNT, BASE_POWER, MAX_COUNT, FALL_RATE, EPS,
     UPGRADES, MAX_UPGRADE, START_PER_LEVEL, WEAPON_PER_LEVEL, SHIELD_PER_LEVEL, OPS, KINDS, KIND_RATE,
-    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, sideOutcome, guardLoss,
+    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, sideOutcome, guardLoss, opOf, chargeOf,
     obstacleLoss, platformX, platformAt, uncovered, step, progress, strength,
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,

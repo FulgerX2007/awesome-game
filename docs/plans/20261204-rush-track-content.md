@@ -275,12 +275,12 @@ forks:   [{ z0, z1 }]                                 // развилка на �
 - Modify: `web/rush/core.js`
 - Modify: `tests/rush/core.test.js`
 
-- [ ] `parseLevel`: поле `counter = {side, rate, from}` с валидацией (сторона — `add`, `0 < from < z`, `rate > 0`)
-- [ ] `run.charge` и прирост в `tick` в зоне разгона на стороне счётчика; обнуление после ворот; событие `charge`
-- [ ] `sideOutcome` берёт `n + floor(charge)`; экспорт `chargeOf(run, gate)` для отрисовки
-- [ ] тесты успеха: полный разгон = `n0 + rate · время`, частичный — пропорционально, уход со стороны замораживает, другая сторона не меняется
-- [ ] тесты ошибок и граней: `counter` у `mul`-стороны и у `full`-ворот отклоняется, `from ≥ z` отклоняется, кап `MAX_COUNT`, счётчик вместе со стражем на одной стороне работает (бой, потом разогнанное число)
-- [ ] run tests - must pass before next task
+- [x] `parseLevel`: поле `counter = {side, rate, from}` с валидацией (сторона — `add`, `0 < from < z`, `rate > 0`); ➕ в зоне разгона `[from, z)` нет других ворот — заряжаемые ворота всегда `gates[gateIdx]`
+- [x] `run.charge` и прирост в `tick` в зоне разгона на стороне счётчика; обнуление после ворот; событие `charge`
+- [x] `sideOutcome` берёт `n + floor(charge)` через `opOf(gate, side, charge)`; экспорт `chargeOf(run, gate, side)` для отрисовки
+- [x] тесты успеха: полный разгон = `n0 + rate · время`, частичный — пропорционально, уход со стороны замораживает, другая сторона не меняется
+- [x] тесты ошибок и граней: `counter` у `mul`-стороны и у `full`-ворот отклоняется, `from ≥ z` отклоняется, кап `MAX_COUNT`, счётчик вместе со стражем на одной стороне работает (бой, потом разогнанное число)
+- [x] run tests - must pass before next task
 
 ### Task 6: Counter gates — generator, autopilot, bots
 **Files:**

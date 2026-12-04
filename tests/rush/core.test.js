@@ -207,6 +207,95 @@ test('parseLevel keeps a valid guard and rejects bad ones', () => {
   assert.throws(() => R.parseLevel(gateLevel({ full: { op: 'add', n: 1 }, guard: { side: 'left', count: 1, power: 1 } })), /no guard/);
 });
 
+// ── Counters: a side whose number counts up while the crowd runs on it ──
+// Gate at z 60, run-up from z 24 (3 s at 12 m/s), +2 a second on the left: a full charge adds 6.
+const counted = (extra = {}) => level({
+  gates: [{ z: 60, left: { op: 'add', n: 5 }, right: { op: 'add', n: 8 }, counter: { side: 'left', rate: 2, from: 24, ...extra } }],
+});
+
+test('a counter adds rate · seconds on its side in the run-up', () => {
+  const full = driveTo(runAt(counted(), -0.5), 70);
+  assert.equal(full.count, 10 + 5 + 6);
+  const ev = full.events.filter((e) => e.type === 'gate')[0];
+  assert.equal(ev.n, 11, 'the gate event reports the counted number');
+  assert.equal(full.charge, 0, 'the charge is spent at the gate');
+  const charges = full.events.filter((e) => e.type === 'charge');
+  assert.deepEqual(charges.map((e) => e.n), [6, 7, 8, 9, 10, 11], 'one event per whole step');
+});
+
+test('the counter grows only on its side and keeps what it counted', () => {
+  // Right of the line for the first half of the run-up, then left: half a charge.
+  const half = runAt(counted(), 0.5);
+  driveTo(half, 42, 0.5);
+  assert.equal(half.charge, 0, 'nothing counted on the other side');
+  driveTo(half, 70, -0.5);
+  assert.ok(half.count >= 10 + 5 + 2 && half.count <= 10 + 5 + 3, `${half.count}`);
+  // Left for the first half, then over to the right: the right side (+8) applies, the counted left is lost.
+  const away = runAt(counted(), -0.5);
+  driveTo(away, 42, -0.5);
+  driveTo(away, 48, 0.5); // the crowd needs 0.2 s to reach the line, and still counts until then
+  const kept = away.charge;
+  assert.ok(kept > 3 && kept < 4, `${kept}`);
+  assert.ok(away.x >= 0);
+  driveTo(away, 59, 0.5);
+  assert.equal(away.charge, kept, 'leaving the side freezes the count, it does not drain');
+  driveTo(away, 70, 0.5);
+  assert.equal(away.count, 18);
+  // Before the run-up nothing counts.
+  const early = driveTo(runAt(counted(), -0.5), 23);
+  assert.equal(early.charge, 0);
+});
+
+test('chargeOf shows the counted number on the next gate only; opOf leaves other sides alone', () => {
+  const run = runAt(counted(), -0.5);
+  const g = run.level.gates[0];
+  assert.equal(R.chargeOf(run, g, 'left'), 5);
+  driveTo(run, 48);
+  assert.equal(R.chargeOf(run, g, 'left'), 5 + 4);
+  assert.equal(R.chargeOf(run, g, 'right'), 8);
+  assert.deepEqual(R.opOf(g, 'right', 4), { op: 'add', n: 8 });
+  assert.deepEqual(R.opOf(g, 'left', 4.999999999999), { op: 'add', n: 10 }, 'float noise does not lose a soldier');
+  assert.deepEqual(R.opOf(g, 'left', 0), g.left);
+  // sideOutcome takes the charge from the crowd it is given.
+  assert.equal(R.sideOutcome({ count: 10, power: 1, charge: 6 }, g, 'left').count, 21);
+  assert.equal(R.sideOutcome({ count: 10, power: 1 }, g, 'left').count, 15);
+});
+
+test('a counter and a guard on one side: the fight first, then the counted number', () => {
+  const def = counted();
+  def.gates[0].guard = { side: 'left', count: 4, power: 1 };
+  const run = driveTo(runAt(def, -0.5), 70);
+  assert.equal(run.count, 10 - 4 + 5 + 6);
+});
+
+test('the counted number is capped at MAX_COUNT', () => {
+  const def = level({ length: 200, gates: [{ z: 150, left: { op: 'add', n: R.MAX_COUNT - 3 }, right: { op: 'add', n: 1 }, counter: { side: 'left', rate: 50, from: 10 } }] });
+  const run = driveTo(runAt(def, -0.5), 140);
+  assert.equal(R.chargeOf(run, run.level.gates[0], 'left'), R.MAX_COUNT);
+  assert.equal(driveTo(run, 160).count, R.MAX_COUNT);
+});
+
+test('parseLevel keeps a valid counter and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(counted()).gates[0].counter, { side: 'left', rate: 2, from: 24 });
+  for (const extra of [{ side: 'up' }, { rate: 0 }, { rate: -1 }, { rate: NaN }, { from: 0 }, { from: 60 }, { from: 61 }, { from: undefined }]) {
+    assert.throws(() => R.parseLevel(counted(extra)), /counter/, JSON.stringify(extra));
+  }
+  const mul = counted();
+  mul.gates[0].left = { op: 'mul', n: 2 };
+  assert.throws(() => R.parseLevel(mul), /only an add side/);
+  assert.throws(() => R.parseLevel(gateLevel({ full: { op: 'add', n: 1 }, counter: { side: 'left', rate: 1, from: 5 } })), /no counter/);
+  // No other gate inside the run-up, wherever it is listed.
+  const crowded = counted();
+  crowded.gates.unshift({ z: 30, full: { op: 'add', n: 1 } });
+  assert.throws(() => R.parseLevel(crowded), /run-up/);
+  const before = counted();
+  before.gates.push({ z: 24, full: { op: 'add', n: 1 } });
+  assert.throws(() => R.parseLevel(before), /run-up/, 'a gate right at from is inside');
+  const ok = counted();
+  ok.gates.push({ z: 20, full: { op: 'add', n: 1 } });
+  assert.equal(R.parseLevel(ok).gates.length, 2);
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);
