@@ -126,7 +126,7 @@ test('the smart bot meets every kind of gate, obstacle and recruits along the ca
   for (const n of CAMPAIGN) {
     for (const e of smartRun(n).events) seen.add(e.type === 'gate' ? `${e.op}` : e.type === 'hit' ? e.kind : e.type);
   }
-  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard']) assert.ok(seen.has(k), `no ${k} met`);
+  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard', 'charge', 'shot']) assert.ok(seen.has(k), `no ${k} met`);
   // Recruits in a counter's run-up are the price of holding the counter's side: those are a choice, the rest the
   // smart bot always picks up.
   const inRunUp = (n, z) => R.levelDef(n).gates.some((g) => g.counter && z >= g.counter.from && z < g.z);
@@ -220,6 +220,47 @@ test('a counter is worth holding: the smart bot ends stronger than a bot that ne
     if (smartRun(n).result.strength > never(n)) better++;
   }
   assert.ok(levels >= 5 && better === levels, `holding paid off on ${better} of ${levels} levels`);
+});
+
+test('the generator\'s chances stay sane on every level: the roll\'s thresholds sum under 1, zones get at most 15%', () => {
+  for (let n = 1; n <= R.MAX_LEVEL; n += n < 100 ? 1 : 97) {
+    const p = R.layoutShares(n);
+    assert.ok(p.plat + p.obst + p.recruit < 1, `level ${n}: ${p.plat + p.obst + p.recruit}`);
+    assert.ok(p.zone <= 0.15 && p.guard <= 0.3 && p.counter <= 0.2, `level ${n}`);
+    if (n < R.FIRST_CANNON) assert.equal(p.zone, 0);
+    if (n < R.FIRST_SQUAD) assert.equal(p.guard, 0);
+    if (n < R.FIRST_COUNTER) assert.equal(p.counter, 0);
+  }
+});
+
+test('cannons: none before FIRST_CANNON, several later; standing still costs, the smart bot gets away', () => {
+  for (let n = 1; n < R.FIRST_CANNON; n++) assert.equal(R.parseLevel(R.levelDef(n)).cannons.length, 0, `level ${n}`);
+  const later = CAMPAIGN.filter((n) => n >= R.FIRST_CANNON);
+  const zones = later.reduce((k, n) => k + R.parseLevel(R.levelDef(n)).cannons.length, 0);
+  assert.ok(zones >= 8, `${zones} cannon zones on levels ${R.FIRST_CANNON}–30`);
+  let standLost = 0;
+  let smartLost = 0;
+  let costly = 0;
+  for (const n of later) {
+    const L = R.parseLevel(R.levelDef(n));
+    smartLost += smartRun(n).events.filter((e) => e.type === 'blast').reduce((k, e) => k + e.lost, 0);
+    for (const c of L.cannons) {
+      // The smart bot up to the zone, then a crowd that stands still through it.
+      const run = R.newRun(L, R.expectedUpgrades(n));
+      while (run.status === 'running' && run.z < c.z0 - 1) R.step(run, R.TICK, R.pilotTarget(run, 'best'));
+      const before = run.count;
+      let lost = 0;
+      while (run.status === 'running' && run.z < c.z1 + 12) {
+        R.step(run, R.TICK, run.x);
+        for (const e of run.events) if (e.type === 'blast') lost += e.lost;
+        run.events.length = 0;
+      }
+      standLost += lost;
+      if (lost >= before * 0.08) costly++;
+    }
+  }
+  assert.ok(costly >= zones * 0.8, `standing still cost at least 8% on ${costly} of ${zones} zones`);
+  assert.ok(smartLost * 20 < standLost, `the smart bot lost ${smartLost}, standing still ${standLost}`);
 });
 
 test('difficulty grows: more on the track and a stronger enemy weapon', () => {

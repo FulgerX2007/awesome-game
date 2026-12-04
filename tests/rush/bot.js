@@ -38,6 +38,9 @@ function target(run, mode) {
   const t = run.ticks / R.HZ;
   const on = R.platformAt(L, run.z);
   if (on) return R.platformX(on, t + R.TICK);
+  const dodge = R.dodgeTarget(run);
+  if (dodge !== null) return dodge;
+  if (R.cannonAt(L, run.z)) return run.target;
 
   const gate = L.gates.find((g) => g.z > run.z && !g.full) || null;
   const obst = ahead(L.obstacles, run.z);
@@ -50,7 +53,9 @@ function target(run, mode) {
   const dr = dist(rec, rec && rec.z);
 
   if (dp < dg && dp < dob && dp < dr) return R.platformX(plat, t + dp / R.SPEED);
-  if (gate && gate.counter && dg < dob && dg < dp) return counterTarget(run, gate, rec, mode === 'dumb' ? 'worst' : 'best');
+  if (gate && gate.counter && dg < dob && dg < dp && !(rec && rec.z < gate.counter.from)) {
+    return counterTarget(run, gate, rec, mode === 'dumb' ? 'worst' : 'best');
+  }
   if (dr < dg && dr < dob) return mode === 'dumb' ? -Math.sign(rec.x) : rec.x;
   if (dob < dg) {
     const [x0, x1] = R.obstacleSpan(obst, R.crossTime(obst.z));
@@ -85,6 +90,13 @@ function casualTarget(run, mem) {
   const t = run.ticks / R.HZ;
   const jitter = (mem.rand() * 2 - 1) * CASUAL_JITTER;
   const on = R.platformAt(L, run.z);
+  // Cannons: it sees a shell's mark only when it next looks, and then runs for the far side of the track.
+  const shell = run.shells.slice().sort((a, b) => a.land - b.land)[0];
+  if (shell && Math.abs(R.roomU(run.x, run.count) - shell.u) < shell.w / 2 + 0.05) {
+    mem.x = Math.max(-1, Math.min(1, (shell.u > 0 ? -0.9 : 0.9) + jitter));
+    return mem.x;
+  }
+  if (R.cannonAt(L, run.z)) return mem.x;
   const gate = L.gates.find((g) => g.z > run.z && !g.full) || null;
   const obst = ahead(L.obstacles, run.z);
   const plat = ahead(L.platforms, run.z, 'z0');
@@ -96,7 +108,7 @@ function casualTarget(run, mem) {
   let x;
   if (on) x = R.platformX(on, t);
   else if (dp < dg && dp < dob && dp < dr) x = R.platformX(plat, t);
-  else if (gate && gate.counter && dg < dob && dg < dp) {
+  else if (gate && gate.counter && dg < dob && dg < dp && !(rec && rec.z < gate.counter.from)) {
     const to = counterTarget(run, gate, rec, 'best');
     x = Math.abs(to) === 1 ? 0.6 * to : to; // a side like at any gate, or straight to the recruits
   }

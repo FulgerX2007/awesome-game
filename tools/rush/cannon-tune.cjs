@@ -12,7 +12,8 @@
 // Finding: measured in its free room every crowd crosses it in a fraction of a second, so a player who reacts
 // always gets away; the cannon is a tax on standing still, and a shorter delay with shots more often than the
 // flight time (two shells in the air) is what keeps it lively. Chosen (in core.js, by level from 17 to 35):
-//   every 0.6 → 0.45 s, delay 0.8 → 0.6 s, w 0.7 → 0.9, share 0.035.
+//   every 0.6 → 0.45 s, delay 0.8 → 0.6 s, w 0.7 → 0.9, share 0.05 (0.035 here, raised because the Shield
+//   upgrade a player has by level 17–30 takes off 36–60 %: standing still then costs 10–16 % a zone).
 
 const HZ = 60;
 const SPEED = 12;

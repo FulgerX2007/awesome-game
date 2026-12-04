@@ -25,7 +25,8 @@
   const OPS = ['add', 'sub', 'mul', 'div', 'pow'];
   const KINDS = ['saw', 'wall'];
   const KIND_RATE = { saw: 0.5, wall: 1 };
-  const CANNON_SHARE = 0.035; // share of the crowd a shell takes (tools/rush/cannon-tune.cjs)
+  const CANNON_SHARE = 0.05; // share of the crowd a shell takes before the shield (tools/rush/cannon-tune.cjs)
+  const DODGE_MARGIN = 0.05;  // the autopilot dodges a shell aimed this much wider than it hits
 
   const radius = (count) => Math.min(0.9, 0.08 * Math.sqrt(Math.max(0, count)));
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -654,6 +655,7 @@
   const FIRST_COUNTER = 14;  // counter gates: a side that counts up while the crowd runs on it
   const COUNTER_LEAD = 15;   // m after the thing before a counter gate where its run-up starts (time to get across)
   const COUNTER_EXTRA = 20;  // m a counter gate stands further than a plain one: a run-up of about 2.5–4 s
+  const FIRST_CANNON = 17;   // side cannons; also where zones get a roll of their own
   const COUNTER_WORTH = 0.4; // chance that holding the side is drawn as the better way (more often in the end: see counterGate)
 
   const op = (o, n) => (n === undefined ? { op: o } : { op: o, n });
@@ -738,7 +740,7 @@
     const other = c.side === 'left' ? 'right' : 'left';
     const r = radius(run.count);
     const edge = (side) => (side === 'left' ? -(1 - r) : 1 - r);
-    const zone = run.level.recruits.filter((rc) => rc.z > run.z && rc.z < g.z);
+    const zone = run.level.recruits.filter((rc) => rc.z > run.z && rc.z >= c.from && rc.z < g.z);
     const gained = (side) => zone.reduce((k, rc) => k + (reaches(edge(side), run.count, rc.x) ? rc.n : 0), 0);
     const charge = run.charge + c.rate * Math.max(0, (g.z - Math.max(run.z, c.from)) / SPEED);
     const st = (side, ch) => {
@@ -750,12 +752,26 @@
     return (mode === 'worst' ? sc < so : sc >= so) ? 'charge' : 'other';
   }
 
+  // Dodging the cannons: if the next shell to land is aimed within reach of the crowd's centre, run to the side of
+  // its room farther from the mark; otherwise null (hold still inside a cannon zone, go on as usual outside one).
+  function dodgeTarget(run) {
+    if (!run.shells.length) return null;
+    let next = run.shells[0];
+    for (const sh of run.shells) if (sh.land < next.land) next = sh;
+    const room = 1 - radius(run.count);
+    if (Math.abs(roomU(run.x, run.count) - next.u) < next.w / 2 + DODGE_MARGIN) return next.u > 0 ? -room : room;
+    return null;
+  }
+
   function pilotTarget(run, mode) {
     const L = run.level;
     const z = run.z;
     const t = run.ticks / HZ;
     const on = platformAt(L, z);
     if (on) return platformX(on, t + TICK);
+    const dodge = dodgeTarget(run);
+    if (dodge !== null) return dodge;
+    if (cannonAt(L, z)) return run.target;
     const g = L.gates.find((x) => x.z > z && !x.full);
     const o = L.obstacles.find((x) => x.z > z);
     const p = L.platforms.find((x) => x.z0 > z);
@@ -777,7 +793,9 @@
       if (la !== lb) return la < lb ? a : b;
       return Math.abs(run.x - a) <= Math.abs(run.x - b) ? a : b;
     }
-    if (g && g.counter && gz < Math.min(oz, pz)) { // a counter's run-up: the recruits in it are part of the plan
+    // A counter gate ahead with nothing in the way: the recruits in its run-up are part of the plan (those before
+    // the run-up are picked up first, as anywhere).
+    if (g && g.counter && gz < Math.min(oz, pz) && !(rz < g.counter.from)) {
       const plan = counterPlan(run, g, mode);
       if (plan === 'other' && rz < gz) return rc.x;
       const side = plan === 'charge' ? g.counter.side : g.counter.side === 'left' ? 'right' : 'left';
@@ -848,18 +866,35 @@
 
   // Track layout of a generated level (no enemy yet). It follows the expected count of the good path to pick gate
   // numbers that keep the crowd near a target size that grows with the level.
+  // The chances the generator plays with on level n. A slot that may hold something other than a gate is first
+  // offered to a zone (zone, its own roll from FIRST_CANNON on), else one roll picks a platform, an obstacle, recruits
+  // (plat + obst + recruit < 1) or, with what is left, a gate. A gate pair may get a guard or be a counter.
+  function layoutShares(n) {
+    return {
+      plat: Math.min(0.15, 0.05 + 0.005 * n),
+      obst: Math.min(0.45, 0.25 + 0.01 * n),
+      recruit: n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0,
+      zone: n >= FIRST_CANNON ? Math.min(0.15, 0.03 + 0.004 * n) : 0,
+      guard: n >= FIRST_SQUAD ? Math.min(0.3, 0.12 + 0.006 * n) : 0,
+      counter: n >= FIRST_COUNTER ? 0.2 : 0,
+    };
+  }
+
   function genLayout(n, rnd, u) {
     const length = Math.min(700, Math.round((280 + 14 * n) / 10) * 10);
     const target = Math.min(600, 30 + 10 * n);
     const powMax = Math.min(4, 1 + Math.floor(n / 8));
-    const pPlat = Math.min(0.15, 0.05 + 0.005 * n);
-    const pObst = Math.min(0.45, 0.25 + 0.01 * n);
+    const shares = layoutShares(n);
+    const pPlat = shares.plat;
+    const pObst = shares.obst;
     const pFull = 0.1;
     const pTwoGood = 0.35;
-    const pRecruit = n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0;
+    const pRecruit = shares.recruit;
     const pMoving = n >= 8 ? Math.min(0.55, 0.3 + 0.01 * n) : 0;
-    const pGuard = Math.min(0.3, 0.12 + 0.006 * n); // drawn only from FIRST_SQUAD on, so earlier levels keep their rng
-    const pCounter = 0.2;                            // drawn only from FIRST_COUNTER on
+    const pGuard = shares.guard;     // drawn only from FIRST_SQUAD on, so earlier levels keep their rng
+    const pCounter = shares.counter; // drawn only from FIRST_COUNTER on
+    const pZone = shares.zone;       // drawn only from FIRST_CANNON on
+    const kCannon = clamp((n - FIRST_CANNON) / 18, 0, 1); // cannons get quicker up to level 35
     const shield = shieldMul(u);
     let c = BASE_COUNT + START_PER_LEVEL * u.start;
     let pw = BASE_POWER + WEAPON_PER_LEVEL * u.weapon;
@@ -868,6 +903,7 @@
     const obstacles = [];
     const platforms = [];
     const recruits = [];
+    const cannons = [];
     const end = length - 25;
     let z = 40 + Math.floor(rnd() * 10);
     let prevZ = 0; // where the last thing placed ends
@@ -962,6 +998,22 @@
     };
 
     while (z < end) {
+      // A zone takes a slot of its own with a second roll, drawn only from FIRST_CANNON on: earlier levels keep
+      // their rng, and the thresholds of the roll below keep their sum under 1.
+      if (n >= FIRST_CANNON && gates.length > 0 && sinceGate < 2 && rnd() < pZone) {
+        const len = 25 + Math.round(rnd() * 15);
+        if (z + len < end) {
+          cannons.push({
+            z0: z, z1: z + len, side: rnd() < 0.5 ? -1 : 1,
+            every: r2(0.6 - 0.15 * kCannon), delay: r2(0.8 - 0.2 * kCannon), w: r2(0.7 + 0.2 * kCannon),
+          });
+          z += len;
+          sinceGate++;
+          prevZ = z;
+          z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
+          continue;
+        }
+      }
       const roll = rnd();
       let kind = 'gate';
       if (gates.length > 0 && sinceGate < 2) {
@@ -1045,7 +1097,9 @@
       prevZ = z;
       z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
     }
-    return { num: n, length, gates, obstacles, platforms, recruits };
+    const out = { num: n, length, gates, obstacles, platforms, recruits };
+    if (cannons.length) out.cannons = cannons; // a key only when there is something in it: older levels stay as they were
+    return out;
   }
 
   const isBossLevel = (n) => n % BOSS_EVERY === 0;
@@ -1106,7 +1160,8 @@
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,
     levelStars, totalStars, STAR_SHARES, par, starsFor,
-    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, FIRST_COUNTER, counterPlan, rng, expectedUpgrades, pilotTarget, autoplay,
+    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, FIRST_COUNTER, FIRST_CANNON, counterPlan,
+    dodgeTarget, layoutShares, rng, expectedUpgrades, pilotTarget, autoplay,
     enemyPower, levelDef, isBossLevel, RECRUIT_REACH, obstacleSpan, crossTime, reaches,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
