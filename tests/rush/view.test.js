@@ -236,3 +236,34 @@ test('focal: px per metre at 1 m, so the track half is trackHalf px at the crowd
   }
   assert.ok(V.focal({ w: 1280, h: 720 }) > V.focal(VP), 'a bigger screen has a longer focal length');
 });
+
+test('turrets stand along a cannon zone, about TURRET_GAP apart, inside it', () => {
+  const zs = V.turretZs({ z0: 100, z1: 136 });
+  assert.equal(zs.length, 3);
+  assert.deepEqual(zs, [106, 118, 130]);
+  assert.deepEqual(V.turretZs({ z0: 10, z1: 14 }), [12], 'a short zone still has one');
+});
+
+test('shellArc: from the turret ahead of the crowd to its mark, rising in between, the mark growing as it falls', () => {
+  const c = { z0: 120, z1: 156, side: 1 };
+  const fired = Math.ceil((124 * R.HZ) / R.SPEED); // the crowd at z 124
+  const sh = { u: -0.5, w: 0.8, fired, land: fired + 36 };
+  const count = 64; // radius 0.64, room 0.36
+  const at = (k) => V.shellArc(sh, fired + Math.round(36 * k), count, c);
+  const a = at(0);
+  const b = at(0.5);
+  const z = at(1);
+  assert.equal(a.k, 0);
+  assert.equal(z.k, 1);
+  assert.deepEqual(a.pos, a.from);
+  assert.ok(a.from.z >= 124 + 6 && a.from.x > 1, 'from the first turret at least 6 m ahead, on the cannon side');
+  assert.ok(near(z.pos.x, z.markX) && near(z.pos.z, z.zLand) && near(z.pos.h, 0), 'lands on its mark');
+  assert.ok(b.pos.h > a.from.h, 'the arc rises');
+  assert.ok(near(z.markX, -0.5 * 0.36) && near(z.markHalf, 0.4 * 0.36));
+  assert.ok(a.markR < b.markR && b.markR < z.markR, 'the mark grows as the shell falls');
+  assert.ok(near(z.zLand, ((fired + 36) * R.SPEED) / R.HZ));
+  // Past landing it stays landed; a crowd past every turret gets its shells from the last one.
+  assert.equal(V.shellArc(sh, fired + 99, count, c).k, 1);
+  const late = V.shellArc({ ...sh, fired: Math.ceil((154 * R.HZ) / R.SPEED) }, 0, count, c);
+  assert.equal(late.from.z, V.turretZs(c)[2]);
+});

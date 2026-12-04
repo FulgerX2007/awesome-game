@@ -229,7 +229,7 @@
       obstIdx: 0,
       recruitIdx: 0,
       charge: 0,     // what the counter of the next gate has counted up (soldiers, fractional)
-      shells: [],    // cannon shells in the air: { u, x, land } (land: the tick it comes down)
+      shells: [],    // cannon shells in the air: { u, x, w, fired, land } (the ticks it was fired and comes down)
       blastAcc: 0,   // fractional soldiers already taken by shells
       status: 'running', // 'running' → 'battle' at the finish line → 'won' | 'lost' (finishBattle), or 'lost'
       reason: null,      // why it was lost: 'crowd' | 'army' | 'boss'
@@ -448,7 +448,7 @@
     if (c) {
       const t0 = Math.ceil((c.z0 * HZ) / SPEED - EPS); // the tick the crowd enters the zone
       if ((run.ticks - t0) % ticksOf(c.every) === 0) {
-        const sh = { u: roomU(run.x, run.count), x: run.x, w: c.w, land: run.ticks + ticksOf(c.delay) };
+        const sh = { u: roomU(run.x, run.count), x: run.x, w: c.w, fired: run.ticks, land: run.ticks + ticksOf(c.delay) };
         run.shells.push(sh);
         run.events.push({ type: 'shot', u: sh.u, x: sh.x, side: c.side, land: sh.land });
       }

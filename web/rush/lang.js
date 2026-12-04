@@ -53,7 +53,7 @@ I18n.add({ ro: {
   'Доход': 'Venit',
   '+{n} бойца в начале забега': '+{n} luptători la începutul cursei',
   '+{n} к оружию в начале забега': '+{n} la armă la începutul cursei',
-  '−{n}% потерь от пил, стен и падений': '−{n}% pierderi din fierăstraie, ziduri și căderi',
+  '−{n}% потерь от пил, стен, пушек и падений': '−{n}% pierderi din fierăstraie, ziduri, tunuri și căderi',
   '+{n}% монет за забег': '+{n}% monede pe cursă',
   'Уровень {n} из {max}': 'Nivelul {n} din {max}',
   'Макс.': 'Max.',
@@ -77,6 +77,7 @@ I18n.add({ ro: {
   'Красный отряд охраняет ворота: пробейся, если за ним выгодное число':
     'Un detașament roșu păzește poarta: luptă-te, dacă în spatele lui e un număr bun',
   'Число на этих воротах растёт, пока ты бежишь на их стороне': 'Numărul de pe această poartă crește cât timp alergi pe partea ei',
+  'Пушка бьёт туда, где ты сейчас: увидел метку — сдвинься': 'Tunul trage unde ești acum: când vezi ținta, mută-te',
   'ОРУЖИЕ': 'ARMĂ',
   'Босс': 'Șef',
 

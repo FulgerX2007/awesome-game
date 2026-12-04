@@ -46,7 +46,7 @@
   const UPG = {
     start: { name: 'Старт', desc: '+{n} бойца в начале забега', n: C.START_PER_LEVEL },
     weapon: { name: 'Оружие', desc: '+{n} к оружию в начале забега', n: C.WEAPON_PER_LEVEL },
-    shield: { name: 'Щит', desc: '−{n}% потерь от пил, стен и падений', n: Math.round(C.SHIELD_PER_LEVEL * 100) },
+    shield: { name: 'Щит', desc: '−{n}% потерь от пил, стен, пушек и падений', n: Math.round(C.SHIELD_PER_LEVEL * 100) },
     income: { name: 'Доход', desc: '+{n}% монет за забег', n: Math.round(C.INCOME_PER_LEVEL * 100) },
   };
   const TIPS = [
@@ -60,6 +60,7 @@
     { tip: 'Эта пила ездит по трассе: проходи там, где её не будет', has: (L) => L.obstacles.some((o) => o.A > 0) },
     { tip: 'Красный отряд охраняет ворота: пробейся, если за ним выгодное число', has: (L) => L.gates.some((g) => g.guard) },
     { tip: 'Число на этих воротах растёт, пока ты бежишь на их стороне', has: (L) => L.gates.some((g) => g.counter) },
+    { tip: 'Пушка бьёт туда, где ты сейчас: увидел метку — сдвинься', has: (L) => (L.cannons || []).length > 0 },
   ];
   const firstLevels = new Map(); // FIRST_TIPS entry → the first level that has it (looked up once, campaign only)
   function firstLevel(entry) {
@@ -659,6 +660,69 @@
       if (z < z0 || z > z1) continue;
       if (quad([P(xm - 0.3, z, camZ), P(xm, z + 1, camZ), P(xm + 0.3, z, camZ), P(xm, z + 0.45, camZ)])) ctx.fill();
     }
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Cannons ──
+  // Turrets on pylons along a cannon zone, on its side, with the barrel turned to the track.
+  function drawTurret(c, z, camZ) {
+    const a = fade(z - camZ);
+    if (a <= 0.01) return;
+    const x = c.side * 1.14;
+    ctx.globalAlpha = a;
+    box(x - 0.11, x + 0.11, z - 0.35, z + 0.35, WATER_H, 0.9, camZ, '#3a4251');
+    box(x - 0.15, x + 0.15, z - 0.5, z + 0.5, 0.9, 1.2, camZ, '#d23a33');
+    const tip = x - c.side * 0.5;
+    box(Math.min(x, tip), Math.max(x, tip), z - 0.09, z + 0.09, 1.2, 1.38, camZ, '#20262f');
+    ctx.globalAlpha = 1;
+  }
+
+  // The cannon a shell came from: the zone the crowd was in when it was fired.
+  const shellCannon = (sh) => C.cannonAt(run.level, Math.min(run.level.length, (sh.fired * C.SPEED) / C.HZ));
+
+  // A shell's mark on the track: a red ring where the crowd's centre must not be when it lands, filling up as
+  // it falls. Drawn with the track, under everything standing on it.
+  function drawShellMark(sh, camZ) {
+    const c = shellCannon(sh);
+    if (!c) return;
+    const arc = V.shellArc(sh, run.ticks, run.count, c);
+    const p = P(arc.markX, arc.zLand, camZ);
+    if (!p) return;
+    const a = fade(p.d);
+    if (a <= 0.01) return;
+    const rx = Math.max(3, arc.markR * V.HALF_M * p.scale);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = `rgba(255, 50, 40, ${0.12 + 0.3 * arc.k})`;
+    ctx.strokeStyle = `rgba(255, 90, 70, ${0.55 + 0.4 * pulse})`;
+    ctx.lineWidth = Math.max(1.2, p.scale * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, rx, rx * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath(); // a cross-hair
+    ctx.moveTo(p.sx - rx * 0.5, p.sy);
+    ctx.lineTo(p.sx + rx * 0.5, p.sy);
+    ctx.moveTo(p.sx, p.sy - rx * 0.16);
+    ctx.lineTo(p.sx, p.sy + rx * 0.16);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // The shell itself, on its arc, with its shadow running along the track under it.
+  function drawShell(sh, camZ) {
+    const c = shellCannon(sh);
+    if (!c) return;
+    const arc = V.shellArc(sh, run.ticks, run.count, c);
+    const ground = P(arc.pos.x, arc.pos.z, camZ);
+    const p = P(arc.pos.x, arc.pos.z, camZ, arc.pos.h);
+    if (!p || !ground) return;
+    const a = fade(p.d);
+    if (a <= 0.01) return;
+    const r = Math.max(1.5, 0.22 * p.scale);
+    ctx.globalAlpha = a;
+    Fx.shadow(ctx, ground.sx, ground.sy, r * 1.2, r * 0.4, 0.3);
+    Fx.sphere(ctx, p.sx, p.sy, r, '#2a2f38', { shine: 0.5 });
     ctx.globalAlpha = 1;
   }
 
@@ -1563,6 +1627,7 @@
     drawWater(camZ);
     drawTrack(L, camZ);
     for (const g of L.gates) if (g.counter) drawRunUp(g, camZ);
+    for (const sh of run.shells) drawShellMark(sh, camZ);
     if (endT >= 0) { // golden rays behind the winners
       const head = P(crowdX, crowdZ, camZ, 1.2);
       if (head) {
@@ -1593,6 +1658,14 @@
     }
     for (const p of L.platforms) if (p.z1 > camZ + V.NEAR && p.z0 < camZ + V.FAR) items.push({ z: p.z1, f: () => drawPlatform(p, camZ) });
     for (const rc of L.recruits) if (inView(rc.z)) items.push({ z: rc.z, f: () => drawRecruits(rc, camZ) });
+    for (const c of L.cannons) {
+      for (const z of V.turretZs(c)) if (inView(z)) items.push({ z, f: () => drawTurret(c, z, camZ) });
+    }
+    for (const sh of run.shells) {
+      const c = shellCannon(sh);
+      const zs = c ? V.shellArc(sh, run.ticks, run.count, c).pos.z : 0;
+      if (c && inView(zs)) items.push({ z: zs, f: () => drawShell(sh, camZ) });
+    }
     if (inView(L.length)) items.push({ z: L.length + 0.01, f: () => drawArch(L, camZ) });
     items.push({ z: L.length + ARMY_Z, f: () => drawArmy(camZ) });
     items.push({ z: L.length + BOSS_Z, f: () => drawBoss(camZ) });
@@ -1669,6 +1742,25 @@
         burst(gx, e.z - GUARD_GAP, 14, 'spark', { color: '#ffd34d', vh: 5, spread: 0.7, life: 0.5 });
         burst(gx, e.z - GUARD_GAP, 10, 'man', { color: TEAM.enemy.body, spread: 0.6, vh: 6, vz: 3 });
         burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
+      } else if (e.type === 'shot') {
+        const c = shellCannon(e);
+        if (c) {
+          const from = V.shellArc({ ...e, fired: run.ticks }, run.ticks, run.count, c).from;
+          burst(from.x, from.z, 8, 'spark', { h: from.h, hs: 0.2, color: '#ffcf6b', spread: 0.25, zs: 0.3, vh: 2, vz: 2, size: 0.45, life: 0.35 });
+        }
+        sfx('shot');
+      } else if (e.type === 'blast') {
+        const x = e.u * (1 - C.radius(run.count));
+        burst(x, run.z, 10, 'spark', { color: '#ffb347', spread: 0.4, zs: 0.4, vh: 5, size: 0.6, life: 0.5 });
+        sfx('blast', { hit: e.hit });
+        if (e.hit) {
+          shakeFx.add(0.45);
+          buzz(30);
+          if (e.lost > 0) {
+            addFloat(`−${e.lost}`, false);
+            burst(run.x, run.z, Math.min(16, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
+          }
+        }
       } else if (e.type === 'charge') {
         const k = ticks.get(e.z);
         ticks.set(e.z, { t: 0, k: k ? k.k + 1 : 1 });

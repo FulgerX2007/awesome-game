@@ -93,7 +93,7 @@ test('the interface game.js relies on, and every sound it plays exists', () => {
   assert.equal(typeof A.enabled, 'boolean');
   for (const fn of ['setEnabled', 'unlock', 'play']) assert.equal(typeof A[fn], 'function', fn);
   const used = new Set([...GAME.matchAll(/sfx\('([a-z]+)'/g)].map((m) => m[1]));
-  for (const n of ['gate', 'hit', 'fall', 'recruit', 'guard', 'charge', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
+  for (const n of ['gate', 'hit', 'fall', 'recruit', 'guard', 'charge', 'shot', 'blast', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
   for (const n of used) assert.ok(A.SOUND_NAMES.includes(n), `audio.js has ${n}`);
   assert.match(GAME, /sfx\('gate', \{ good: e\.good \}\)/, 'the gate sound gets the good flag');
 });
@@ -147,6 +147,19 @@ test('a counter tick climbs with every step and caps; junk opts are safe', () =>
   assert.equal(pitch(24), pitch(500), 'capped');
   const p = pitchProbe();
   for (const opts of [undefined, null, 42, 'x', {}, { k: NaN }, { k: -3 }]) assert.doesNotThrow(() => p.A.play('charge', opts));
+});
+
+test('a blast that catches the crowd adds a crunch; shot and blast take junk opts', () => {
+  const miss = pitchProbe();
+  miss.A.play('blast', { hit: false });
+  const hit = pitchProbe();
+  hit.A.play('blast', { hit: true });
+  assert.ok(hit.stats.started > miss.stats.started, `${hit.stats.started} vs ${miss.stats.started} started nodes`);
+  const p = pitchProbe();
+  for (const opts of [undefined, null, 42, 'x', {}]) {
+    assert.doesNotThrow(() => p.A.play('shot', opts));
+    assert.doesNotThrow(() => p.A.play('blast', opts));
+  }
 });
 
 test('the rate limit is per sound: a second gate in the same frame is dropped, other sounds still play', () => {
