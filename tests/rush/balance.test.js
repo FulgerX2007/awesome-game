@@ -61,9 +61,11 @@ test('every campaign level is valid: 300–700 m, growing, numbered, a boss exac
     assert.equal(lv.boss !== null, n % 5 === 0, `level ${n}: boss`);
     assert.equal(R.isBossLevel(n), n % 5 === 0);
     assert.ok(lv.enemy.count >= 1);
-    // Things on the track are far enough apart to steer from one to the next.
-    const zs = [...lv.gates.map((g) => g.z), ...lv.obstacles.map((o) => o.z), ...lv.platforms.flatMap((p) => [p.z0, p.z1])]
-      .sort((x, y) => x - y);
+    // Things on the track are far enough apart to steer from one to the next (zones: where they start and end).
+    const zs = [
+      ...lv.gates.map((g) => g.z), ...lv.obstacles.map((o) => o.z), ...lv.recruits.map((rc) => rc.z),
+      ...[...lv.platforms, ...lv.cannons, ...lv.forks].flatMap((p) => [p.z0, p.z1]),
+    ].sort((x, y) => x - y);
     for (let i = 1; i < zs.length; i++) assert.ok(zs[i] - zs[i - 1] >= 8, `level ${n}: crowded at z=${zs[i]}`);
   }
 });
@@ -126,7 +128,7 @@ test('the smart bot meets every kind of gate, obstacle and recruits along the ca
   for (const n of CAMPAIGN) {
     for (const e of smartRun(n).events) seen.add(e.type === 'gate' ? `${e.op}` : e.type === 'hit' ? e.kind : e.type);
   }
-  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard', 'charge', 'shot']) assert.ok(seen.has(k), `no ${k} met`);
+  for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard', 'charge', 'shot', 'blast', 'fork', 'merge']) assert.ok(seen.has(k), `no ${k} met`);
   // Recruits in a counter's run-up are the price of holding the counter's side: those are a choice, the rest the
   // smart bot always picks up.
   const inRunUp = (n, z) => R.levelDef(n).gates.some((g) => g.counter && z >= g.counter.from && z < g.z);
@@ -317,7 +319,12 @@ test('a fork can be a trap: the lane with the better first gate is the worse lan
 });
 
 test('difficulty grows: more on the track and a stronger enemy weapon', () => {
-  const things = (n) => { const d = R.levelDef(n); return d.gates.length + d.obstacles.length + d.platforms.length; };
+  // Gates, obstacles and platforms; a guard, a counter, a cannon zone and a fork each count as one more thing.
+  const things = (n) => {
+    const L = R.parseLevel(R.levelDef(n));
+    const extra = L.gates.filter((g) => g.guard || g.counter).length + L.cannons.length + L.forks.length;
+    return L.gates.length + L.obstacles.length + L.platforms.length + extra;
+  };
   const avg = (ns) => ns.reduce((s, n) => s + things(n), 0) / ns.length;
   assert.ok(avg([21, 22, 23, 24, 25, 26, 27, 28, 29, 30]) > avg([4, 5, 6, 7, 8, 9, 10, 11, 12, 13]));
   for (let n = 2; n <= 40; n++) assert.ok(R.levelDef(n).enemy.power >= R.levelDef(n - 1).enemy.power, `level ${n}`);

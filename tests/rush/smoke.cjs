@@ -5,12 +5,14 @@
 // install, point NODE_PATH at the global modules, e.g. NODE_PATH="$(npm root -g)" node tests/rush/smoke.cjs.
 // PW_CHROMIUM=/path/to/chromium picks a specific browser binary instead of Playwright's own.
 // Starts the Go server on a free port with in-memory storage, plays level 1 through real input (held arrow
-// keys, steered by the HUD's progress bar) and reads state only from the DOM and localStorage.
+// keys, steered by the HUD's progress bar) and reads state only from the DOM and localStorage. Then it opens the
+// first level with all the later track content (guards, counters, cannons, a fork) and plays it through.
 // Exits non-zero on failure and always stops the server.
 const { spawn } = require('node:child_process');
 const net = require('node:net');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const R = require('../../web/rush/core.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CHROMIUM = process.env.PW_CHROMIUM;
@@ -260,6 +262,39 @@ async function roPhoneChecks() {
   await ctx.close();
 }
 
+// The first level up to 60 with a guard, a counter, a cannon and a fork on it.
+function richLevel() {
+  for (let n = 1; n <= 60; n++) {
+    const L = R.parseLevel(R.levelDef(n));
+    if (L.gates.some((g) => g.guard) && L.gates.some((g) => g.counter) && L.cannons.length && L.forks.length) return n;
+  }
+  return 0;
+}
+
+async function trackContentChecks() {
+  const n = richLevel();
+  check(n > 0, 'a level up to 60 has guards, counters, cannons and a fork', String(n));
+  if (!n) return;
+  const { ctx, page, errors, external } = await newPage({ width: 1280, height: 800 });
+  await page.goto(`${base}/rush/`, { waitUntil: 'load' });
+  await ready(page);
+  const save = { v: 1, level: n, best: n - 1, coins: 0, upgrades: R.expectedUpgrades(n), stars: [] };
+  await page.evaluate(([key, sv]) => localStorage.setItem(key, JSON.stringify(sv)), [SAVE_KEY, save]);
+  await page.reload({ waitUntil: 'load' });
+  await ready(page);
+  check((await page.textContent('#btn-play')).trim() === `Играть: уровень ${n}`, `«Играть» opens level ${n}`);
+  await page.click('#btn-play');
+  check((await page.textContent('#hud-level')).trim() === `Уровень ${n}`, `level ${n} starts`);
+  // Ten seconds of steering this way and that, then the crowd runs on by itself to the end.
+  for (let i = 0; i < 8; i++) await hold(page, i % 2 ? 'ArrowLeft' : 'ArrowRight', 1250);
+  check((await progress(page)) > 0, `the crowd runs on level ${n}`);
+  const title = await waitFor(() => resultShown(page), 120000, 250);
+  check(title === 'Победа!' || title === 'Поражение', `level ${n} ends on the result screen`, JSON.stringify(title));
+  check(external.length === 0, 'no requests leave the server (track content)', external.join('\n'));
+  check(errors.length === 0, 'no console errors (track content)', errors.join('\n'));
+  await ctx.close();
+}
+
 async function main() {
   base = `http://127.0.0.1:${await freePort()}`;
   startServer(Number(base.split(':').pop()));
@@ -268,6 +303,7 @@ async function main() {
   browser = await chromium.launch(CHROMIUM ? { executablePath: CHROMIUM } : {});
   await desktopChecks();
   await roPhoneChecks();
+  await trackContentChecks();
 }
 
 async function cleanup() {

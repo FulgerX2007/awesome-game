@@ -432,12 +432,15 @@ forks:   [{ z0, z1 }]                                 // развилка на �
 - Modify: `tests/rush/balance.test.js`
 - Modify: `tests/rush/smoke.cjs`
 
-- [ ] «difficulty grows»: `things(n)` считает стражей, счётчики, пушки и развилки
-- [ ] «meets every kind»: новые типы событий (`guard`, `charge`, `blast`, `fork`); «≥ 8 m apart» учитывает зоны пушек и развилок
-- [ ] `smoke.cjs`: найти первый уровень ≤ 60 со всеми четырьмя элементами, открыть его в сохранении, запустить,
+- [x] «difficulty grows»: `things(n)` считает стражей, счётчики, пушки и развилки
+- [x] «meets every kind»: новые типы событий (`guard`, `charge`, `blast`, `fork`); «≥ 8 m apart» учитывает зоны пушек и развилок
+- [x] `smoke.cjs`: найти первый уровень ≤ 60 со всеми четырьмя элементами, открыть его в сохранении, запустить,
       ~10 с управления клавишами, ни одного `pageerror`/`console.error`, забег закончился экраном результата
-- [ ] прогнать `node tests/rush/smoke.cjs` с предустановленным Chromium
-- [ ] run tests - must pass before next task
+- [x] прогнать `node tests/rush/smoke.cjs` с предустановленным Chromium
+- [x] run tests - must pass before next task
+
+➕ «Встречает всё» дополнено также `merge`; проверка «≥ 8 m» учитывает ещё и новобранцев. Первый уровень со всеми четырьмя элементами — 27; смоук проходит его с ожидаемыми улучшениями, без ошибок.
+
 
 ### Task 15: Verify acceptance criteria
 - [ ] все четыре элемента есть в правилах, генераторе, автопилоте, ботах и клиенте
