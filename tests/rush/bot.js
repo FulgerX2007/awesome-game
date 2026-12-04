@@ -24,6 +24,14 @@ function after(run, gate, side) {
   return r.count * r.power;
 }
 
+// At a counter gate: hold its side through the run-up, or go the other way picking up the recruits in it.
+function counterTarget(run, gate, rec, mode) {
+  const plan = R.counterPlan(run, gate, mode);
+  if (plan === 'other' && rec && rec.z < gate.z) return rec.x;
+  const side = plan === 'charge' ? gate.counter.side : gate.counter.side === 'left' ? 'right' : 'left';
+  return side === 'left' ? -1 : 1;
+}
+
 // Where the crowd's centre should go now.
 function target(run, mode) {
   const L = run.level;
@@ -42,6 +50,7 @@ function target(run, mode) {
   const dr = dist(rec, rec && rec.z);
 
   if (dp < dg && dp < dob && dp < dr) return R.platformX(plat, t + dp / R.SPEED);
+  if (gate && gate.counter && dg < dob && dg < dp) return counterTarget(run, gate, rec, mode === 'dumb' ? 'worst' : 'best');
   if (dr < dg && dr < dob) return mode === 'dumb' ? -Math.sign(rec.x) : rec.x;
   if (dob < dg) {
     const [x0, x1] = R.obstacleSpan(obst, R.crossTime(obst.z));
@@ -87,6 +96,10 @@ function casualTarget(run, mem) {
   let x;
   if (on) x = R.platformX(on, t);
   else if (dp < dg && dp < dob && dp < dr) x = R.platformX(plat, t);
+  else if (gate && gate.counter && dg < dob && dg < dp) {
+    const to = counterTarget(run, gate, rec, 'best');
+    x = Math.abs(to) === 1 ? 0.6 * to : to; // a side like at any gate, or straight to the recruits
+  }
   else if (dr < dg && dr < dob) x = rec.x;
   else if (dob < dg) {
     const [x0, x1] = R.obstacleSpan(obst, t);

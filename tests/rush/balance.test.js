@@ -127,7 +127,10 @@ test('the smart bot meets every kind of gate, obstacle and recruits along the ca
     for (const e of smartRun(n).events) seen.add(e.type === 'gate' ? `${e.op}` : e.type === 'hit' ? e.kind : e.type);
   }
   for (const k of ['add', 'sub', 'mul', 'pow', 'saw', 'wall', 'fall', 'recruit', 'guard']) assert.ok(seen.has(k), `no ${k} met`);
-  const taken = CAMPAIGN.flatMap((n) => smartRun(n).events.filter((e) => e.type === 'recruit'));
+  // Recruits in a counter's run-up are the price of holding the counter's side: those are a choice, the rest the
+  // smart bot always picks up.
+  const inRunUp = (n, z) => R.levelDef(n).gates.some((g) => g.counter && z >= g.counter.from && z < g.z);
+  const taken = CAMPAIGN.flatMap((n) => smartRun(n).events.filter((e) => e.type === 'recruit' && !inRunUp(n, e.z)));
   assert.ok(taken.length >= 20 && taken.every((e) => e.taken), 'the smart bot picks up every band of recruits');
 });
 
@@ -174,6 +177,51 @@ test('the worst choice at a guard really is worse: going in against a guard the 
   }
 });
 
+test('counters: none before FIRST_COUNTER, several later, and holding the side is a real choice', () => {
+  const countersOn = (n) => R.levelDef(n).gates.filter((g) => g.counter);
+  for (let n = 1; n < R.FIRST_COUNTER; n++) assert.equal(countersOn(n).length, 0, `level ${n}`);
+  const later = CAMPAIGN.filter((n) => n >= R.FIRST_COUNTER);
+  let total = 0;
+  let held = 0;
+  for (const n of later) {
+    const L = R.levelDef(n);
+    for (const g of countersOn(n)) {
+      total++;
+      // The run-up is long enough to cross over and to count: at least 2 s, and no other gate stands in it.
+      assert.ok((g.z - g.counter.from) / R.SPEED >= 2, `level ${n}: a run-up of ${g.z - g.counter.from} m`);
+      assert.ok(L.gates.every((x) => x.z === g.z || x.z < g.counter.from || x.z > g.z), `level ${n}: a gate in the run-up`);
+      const e = smartRun(n).events.find((x) => x.type === 'gate' && x.z === g.z);
+      if (e.side === g.counter.side) held++;
+    }
+  }
+  assert.ok(total >= 10, `${total} counters on levels ${R.FIRST_COUNTER}–30`);
+  assert.ok(held >= total * 0.3 && held <= total * 0.85, `the smart bot held the counter's side at ${held} of ${total}`);
+});
+
+test('a counter is worth holding: the smart bot ends stronger than a bot that never stays on the counter', () => {
+  // The smart bot, but at counter gates it always takes the other side.
+  const never = (n) => {
+    const run = R.newRun(n, R.expectedUpgrades(n));
+    while (run.status === 'running') {
+      const g = run.level.gates.find((x) => x.z > run.z && !x.full);
+      const plain = g && g.counter && run.level.obstacles.every((o) => o.z <= run.z || o.z > g.z)
+        && run.level.platforms.every((p) => p.z0 <= run.z || p.z0 > g.z);
+      R.step(run, R.TICK, plain ? (g.counter.side === 'left' ? 1 : -1) : R.pilotTarget(run, 'best'));
+      run.events.length = 0;
+    }
+    return run.status === 'battle' ? R.strength(run) : 0;
+  };
+  let better = 0;
+  let levels = 0;
+  for (const n of CAMPAIGN.filter((k) => R.levelDef(k).gates.some((g) => g.counter))) {
+    const held = R.levelDef(n).gates.some((g) => g.counter && smartRun(n).events.find((e) => e.type === 'gate' && e.z === g.z).side === g.counter.side);
+    if (!held) continue;
+    levels++;
+    if (smartRun(n).result.strength > never(n)) better++;
+  }
+  assert.ok(levels >= 5 && better === levels, `holding paid off on ${better} of ${levels} levels`);
+});
+
 test('difficulty grows: more on the track and a stronger enemy weapon', () => {
   const things = (n) => { const d = R.levelDef(n); return d.gates.length + d.obstacles.length + d.platforms.length; };
   const avg = (ns) => ns.reduce((s, n) => s + things(n), 0) / ns.length;
@@ -206,7 +254,7 @@ test('endless mode: levels past 30 keep coming and stay winnable with smaller ma
 });
 
 test('the generator autopilot agrees with the bot', () => {
-  for (const n of [4, 13, 27, R.FIRST_SQUAD]) {
+  for (const n of [4, 13, 27, R.FIRST_SQUAD, 16, 21]) {
     const u = R.expectedUpgrades(n);
     const auto = R.autoplay(R.levelDef(n), u, 'best').run;
     assert.equal(R.strength(auto), smartRun(n).result.strength, `level ${n}`);

@@ -588,6 +588,10 @@
   // n >= FIRST_* check, so the levels before keep their exact layout (tests/rush/fixtures/levels-1-10.json).
   const FIRST_SQUAD = 11;    // guards: an enemy squad in front of one side of a gate pair
   const GUARD_WORTH = 0.55;  // share of guards worth fighting through
+  const FIRST_COUNTER = 14;  // counter gates: a side that counts up while the crowd runs on it
+  const COUNTER_LEAD = 15;   // m after the thing before a counter gate where its run-up starts (time to get across)
+  const COUNTER_EXTRA = 20;  // m a counter gate stands further than a plain one: a run-up of about 2.5–4 s
+  const COUNTER_WORTH = 0.4; // chance that holding the side is drawn as the better way (more often in the end: see counterGate)
 
   const op = (o, n) => (n === undefined ? { op: o } : { op: o, n });
   const HAND = [
@@ -662,6 +666,27 @@
   // moving saw will be when the crowd gets there), to the next recruits, or to the side of the next gate pair with
   // the greater ('best') or smaller ('worst') resulting strength. It looks only at the nearest thing ahead.
   // The generator sizes the enemy with it, stars compare a run with it, and the client uses it for a demo run.
+  // The autopilot's plan at a counter gate: 'charge' (hold the counter's side through the whole run-up) or 'other'
+  // (take the other side, picking up the recruits of the run-up on the way). Both are worked out from where the run
+  // is now: the charge so far plus the rate over what is left of the run-up, and the recruits each path reaches from
+  // the far edge of its side. Evaluated afresh each tick: holding the counter's side keeps the estimate steady.
+  function counterPlan(run, g, mode) {
+    const c = g.counter;
+    const other = c.side === 'left' ? 'right' : 'left';
+    const r = radius(run.count);
+    const edge = (side) => (side === 'left' ? -(1 - r) : 1 - r);
+    const zone = run.level.recruits.filter((rc) => rc.z > run.z && rc.z < g.z);
+    const gained = (side) => zone.reduce((k, rc) => k + (reaches(edge(side), run.count, rc.x) ? rc.n : 0), 0);
+    const charge = run.charge + c.rate * Math.max(0, (g.z - Math.max(run.z, c.from)) / SPEED);
+    const st = (side, ch) => {
+      const o = sideOutcome({ count: Math.min(MAX_COUNT, run.count + gained(side)), power: run.power, charge: ch }, g, side);
+      return o.count * o.power;
+    };
+    const sc = st(c.side, charge);
+    const so = st(other, 0);
+    return (mode === 'worst' ? sc < so : sc >= so) ? 'charge' : 'other';
+  }
+
   function pilotTarget(run, mode) {
     const L = run.level;
     const z = run.z;
@@ -688,6 +713,12 @@
       const lb = spanOverlap(b, run.count, x0, x1);
       if (la !== lb) return la < lb ? a : b;
       return Math.abs(run.x - a) <= Math.abs(run.x - b) ? a : b;
+    }
+    if (g && g.counter && gz < Math.min(oz, pz)) { // a counter's run-up: the recruits in it are part of the plan
+      const plan = counterPlan(run, g, mode);
+      if (plan === 'other' && rz < gz) return rc.x;
+      const side = plan === 'charge' ? g.counter.side : g.counter.side === 'left' ? 'right' : 'left';
+      return side === 'left' ? -1 : 1;
     }
     if (rz === first) return mode === 'worst' ? (rc.x < 0 ? 1 : -1) : rc.x;
     const s = (side) => { const r = sideOutcome(run, g, side); return r.count * r.power; };
@@ -732,12 +763,13 @@
       const gi = run.gateIdx;
       const c = run.count;
       const pw = run.power;
+      const ch = run.charge;
       step(run, TICK, pilotTarget(run, mode));
       for (let i = gi; i < run.gateIdx; i++) {
         const g = run.level.gates[i];
         if (g.full) continue;
-        const a = sideOutcome({ count: c, power: pw }, g, 'left');
-        const b = sideOutcome({ count: c, power: pw }, g, 'right');
+        const a = sideOutcome({ count: c, power: pw, charge: ch }, g, 'left');
+        const b = sideOutcome({ count: c, power: pw, charge: ch }, g, 'right');
         const sa = a.count * a.power;
         const sb = b.count * b.power;
         if (Math.min(sa, sb) > 0 && Math.max(sa, sb) < TIE * Math.min(sa, sb)) ties++;
@@ -764,6 +796,7 @@
     const pRecruit = n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0;
     const pMoving = n >= 8 ? Math.min(0.55, 0.3 + 0.01 * n) : 0;
     const pGuard = Math.min(0.3, 0.12 + 0.006 * n); // drawn only from FIRST_SQUAD on, so earlier levels keep their rng
+    const pCounter = 0.2;                            // drawn only from FIRST_COUNTER on
     const shield = shieldMul(u);
     let c = BASE_COUNT + START_PER_LEVEL * u.start;
     let pw = BASE_POWER + WEAPON_PER_LEVEL * u.weapon;
@@ -774,6 +807,7 @@
     const recruits = [];
     const end = length - 25;
     let z = 40 + Math.floor(rnd() * 10);
+    let prevZ = 0; // where the last thing placed ends
     let sinceGate = 0;
 
     const good = () => {
@@ -811,6 +845,44 @@
       const r = sideStrength(gate, 'right');
       if (!(Math.min(l, r) > 0) || Math.max(l, r) < TIE * Math.min(l, r)) delete gate.guard;
     };
+    // A counter gate: an add side with a small number that counts up over a long run-up against a good op on the
+    // other side, often with recruits there in the run-up. Holding the counter's side through the run-up beats the
+    // other way in COUNTER_WORTH of the cases, else loses to it, by a ratio in [TIE + 0.05, TIE + 0.4] either way;
+    // without the run-up the counter's side is always the worse one. Returns false (placing nothing) when the
+    // numbers can't make that choice.
+    const counterGate = () => {
+      const zz = z + COUNTER_EXTRA;
+      const from = prevZ + COUNTER_LEAD;
+      const T = (zz - from) / SPEED;
+      const side = rnd() < 0.5 ? 'left' : 'right';
+      const away = side === 'left' ? 'right' : 'left';
+      const otherOp = c < target * 0.35 ? op('mul', 2) : op('add', nice(c * (0.3 + 0.4 * rnd())));
+      let rc = null;
+      if (rnd() < 0.5) {
+        rc = { z: Math.round(from + (zz - from) * 0.35), x: (away === 'left' ? -1 : 1) * 0.85, n: Math.max(2, nice(c * (0.15 + 0.15 * rnd()))) };
+      }
+      const n0 = Math.max(1, nice(c * 0.05));
+      const aOther = applyOp(Math.min(MAX_COUNT, c + (rc ? rc.n : 0)), pw, otherOp);
+      const sOther = aOther.count * aOther.power;
+      const sNone = (c + n0) * pw;
+      if (sOther < TIE * sNone) return false;
+      const k = TIE + 0.05 + 0.35 * rnd();
+      let sFull = rnd() < COUNTER_WORTH ? sOther * k : sOther / k;
+      if (sFull < TIE * sNone) sFull = sOther * k; // too little to count: holding the side is the better way then
+      const rate = r2((sFull / pw - c - n0) / T);
+      if (!(rate > 0)) return false;
+      const gate = { z: zz, left: null, right: null, counter: { side, rate, from } };
+      gate[side] = op('add', n0);
+      gate[away] = otherOp;
+      gates.push(gate);
+      if (rc) recruits.push(rc);
+      const full = c + n0 + Math.floor(rate * T + 1e-9);
+      if (full * pw >= sOther) c = Math.min(MAX_COUNT, full);
+      else c = Math.max(1, aOther.count);
+      z = zz;
+      return true;
+    };
+
     // Takes the side of a guarded gate the smart autopilot would take.
     const takeSide = (gate) => {
       const side = sideStrength(gate, 'left') >= sideStrength(gate, 'right') ? 'left' : 'right';
@@ -880,7 +952,9 @@
         c = Math.max(1, c - Math.ceil(c * share * KIND_RATE[o.kind] * shield));
       }
       if (kind === 'gate') {
-        if (gates.length > 0 && rnd() < pFull) {
+        if (n >= FIRST_COUNTER && rnd() < pCounter && z + COUNTER_EXTRA < end && counterGate()) {
+          // placed by counterGate
+        } else if (gates.length > 0 && rnd() < pFull) {
           const g = rnd() < 0.5
             ? op('sub', Math.max(1, nice(c * (0.1 + 0.1 * rnd()))))
             : op('add', nice(c * (0.2 + 0.2 * rnd())));
@@ -905,6 +979,7 @@
       } else {
         sinceGate++;
       }
+      prevZ = z;
       z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
     }
     return { num: n, length, gates, obstacles, platforms, recruits };
@@ -967,7 +1042,7 @@
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,
     levelStars, totalStars, STAR_SHARES, par, starsFor,
-    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, rng, expectedUpgrades, pilotTarget, autoplay,
+    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, FIRST_COUNTER, counterPlan, rng, expectedUpgrades, pilotTarget, autoplay,
     enemyPower, levelDef, isBossLevel, RECRUIT_REACH, obstacleSpan, crossTime, reaches,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
