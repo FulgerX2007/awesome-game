@@ -74,6 +74,8 @@ I18n.add({ ro: {
     'Porțile „Armă” întăresc fiecare luptător. Pe platformă ține-te de mijloc',
   'Подбирай новобранцев: проведи толпу рядом с ними': 'Adună recruții: condu mulțimea pe lângă ei',
   'Эта пила ездит по трассе: проходи там, где её не будет': 'Acest fierăstrău se mișcă: treci pe unde nu va fi el',
+  'Красный отряд охраняет ворота: пробейся, если за ним выгодное число':
+    'Un detașament roșu păzește poarta: luptă-te, dacă în spatele lui e un număr bun',
   'ОРУЖИЕ': 'ARMĂ',
   'Босс': 'Șef',
 

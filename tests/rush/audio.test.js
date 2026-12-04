@@ -93,7 +93,7 @@ test('the interface game.js relies on, and every sound it plays exists', () => {
   assert.equal(typeof A.enabled, 'boolean');
   for (const fn of ['setEnabled', 'unlock', 'play']) assert.equal(typeof A[fn], 'function', fn);
   const used = new Set([...GAME.matchAll(/sfx\('([a-z]+)'/g)].map((m) => m[1]));
-  for (const n of ['gate', 'hit', 'fall', 'recruit', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
+  for (const n of ['gate', 'hit', 'fall', 'recruit', 'guard', 'battle', 'clash', 'coin', 'win', 'lose', 'star']) assert.ok(used.has(n), `game.js plays ${n}`);
   for (const n of used) assert.ok(A.SOUND_NAMES.includes(n), `audio.js has ${n}`);
   assert.match(GAME, /sfx\('gate', \{ good: e\.good \}\)/, 'the gate sound gets the good flag');
 });
@@ -126,6 +126,19 @@ test('a good gate sounds higher than a bad one; opts are optional and junk opts 
     assert.doesNotThrow(() => p.A.play('gate', opts));
     p.A.play('battle', opts);
   }
+});
+
+test('a guard fight sounds; a lost one adds a low falling line; opts are optional', () => {
+  const won = pitchProbe();
+  won.A.play('guard', { won: true });
+  const lost = pitchProbe();
+  lost.A.play('guard', { won: false });
+  assert.ok(won.freqs.length > 0);
+  assert.equal(lost.freqs.length, won.freqs.length + 1, 'one more tone for a lost fight');
+  assert.ok(Math.min(...lost.freqs) < Math.min(...won.freqs), 'and it is lower than the clangs');
+  const p = pitchProbe();
+  for (const opts of [undefined, null, 42, 'x', {}]) assert.doesNotThrow(() => p.A.play('guard', opts));
+  assert.match(GAME, /sfx\('guard', \{ won: e\.won \}\)/, 'the guard sound gets the won flag');
 });
 
 test('the rate limit is per sound: a second gate in the same frame is dropped, other sounds still play', () => {

@@ -58,6 +58,7 @@
   const FIRST_TIPS = [
     { tip: 'Подбирай новобранцев: проведи толпу рядом с ними', has: (L) => L.recruits.length > 0 },
     { tip: 'Эта пила ездит по трассе: проходи там, где её не будет', has: (L) => L.obstacles.some((o) => o.A > 0) },
+    { tip: 'Красный отряд охраняет ворота: пробейся, если за ним выгодное число', has: (L) => L.gates.some((g) => g.guard) },
   ];
   const firstLevels = new Map(); // FIRST_TIPS entry → the first level that has it (looked up once, campaign only)
   function firstLevel(entry) {
@@ -100,6 +101,7 @@
   let floats = [];
   let pops = new Map();     // gate z → { side, t }: the panel the crowd went through bursts
   let joined = new Map();   // recruits z → { taken, t }: recruits the crowd has passed
+  let fights = new Map();   // guarded gate z → { t, won }: guards the crowd has fought
   let soldiers = [];        // eased positions of the drawn soldiers { dx, dy }
   let layoutKey = '';
   let layout = [];
@@ -1098,6 +1100,46 @@
     ctx.globalAlpha = 1;
   }
 
+  // A guard: a red squad in front of its side of a gate, with its count over the gate. A fought one goes down at once,
+  // one the crowd went around is left behind.
+  const GUARD_GAP = 3; // m in front of the gate
+  const guardX = (side) => (side === 'left' ? -0.5 : 0.5);
+  function drawGuard(g, camZ) {
+    const gd = g.guard;
+    const f = fights.get(g.z);
+    const gone = f ? clamp(f.t / 0.3, 0, 1) : 0;
+    if (gone >= 1) return;
+    const cx = guardX(gd.side);
+    const z = g.z - GUARD_GAP;
+    const base = P(cx, z, camZ);
+    if (!base) return;
+    const a = fade(base.d) * (1 - gone);
+    if (a <= 0.01) return;
+    ctx.globalAlpha = a;
+    const rad = Math.min(0.4, C.radius(gd.count) * 0.9);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    const rx = (rad + 0.08) * V.HALF_M * base.scale;
+    ctx.fillStyle = 'rgba(255, 60, 50, .16)';
+    ctx.strokeStyle = `rgba(255, 110, 90, ${0.45 + 0.35 * pulse})`;
+    ctx.lineWidth = Math.max(1, base.scale * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(base.sx, base.sy, rx, rx * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const lay = V.crowdLayout(Math.min(gd.count, 24), rad);
+    const pts = [];
+    for (let i = 0; i < lay.length; i++) {
+      const p = P(cx + lay[i].dx, z + lay[i].dy * V.HALF_M * V.DEPTH_SQUASH, camZ);
+      if (p) pts.push(p);
+    }
+    pts.sort((u, v) => v.d - u.d);
+    for (const p of pts) drawSoldier(p, 'enemy', null, gd.power);
+    // The count hangs over the gate's beam above the guarded side: a sign on the gate, never over its number.
+    const head = P(cx, g.z, camZ, GATE_H + 0.75);
+    if (head && head.d < 60 && !f) bubble(head, V.fmt(gd.count), '#d92f2a', true);
+    ctx.globalAlpha = 1;
+  }
+
   function enemyFront(L) {
     let z = L.length + ARMY_Z;
     if (battle) {
@@ -1486,7 +1528,10 @@
     // Everything standing on the track, from far to near.
     const items = [];
     const inView = (z) => z > camZ + V.NEAR && z < camZ + V.FAR;
-    for (const g of L.gates) if (inView(g.z)) items.push({ z: g.z, f: () => drawGate(g, camZ) });
+    for (const g of L.gates) {
+      if (inView(g.z)) items.push({ z: g.z, f: () => drawGate(g, camZ) });
+      if (g.guard && inView(g.z - GUARD_GAP)) items.push({ z: g.z - GUARD_GAP, f: () => drawGuard(g, camZ) });
+    }
     for (const o of L.obstacles) {
       if (!inView(o.z)) continue;
       items.push({ z: o.z, f: () => {
@@ -1562,6 +1607,16 @@
         sfx('hit');
         burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
         burst(run.x, run.z, 8, 'spark', { color: '#ffd34d', vh: 5, spread: 0.6, life: 0.5 });
+      } else if (e.type === 'guard') {
+        fights.set(e.z, { t: 0, won: e.won });
+        shakeFx.add(0.6);
+        buzz(e.won ? 40 : [60, 40, 90]);
+        addFloat(`−${e.lost}`, false);
+        sfx('guard', { won: e.won });
+        const gx = guardX(e.side);
+        burst(gx, e.z - GUARD_GAP, 14, 'spark', { color: '#ffd34d', vh: 5, spread: 0.7, life: 0.5 });
+        burst(gx, e.z - GUARD_GAP, 10, 'man', { color: TEAM.enemy.body, spread: 0.6, vh: 6, vz: 3 });
+        burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
       } else if (e.type === 'recruit') {
         joined.set(e.z, { taken: e.taken, t: 0 });
         if (e.taken) {
@@ -1597,6 +1652,7 @@
     floats = [];
     pops = new Map();
     joined = new Map();
+    fights = new Map();
     soldiers = [];
     layoutKey = '';
     target = 0;
@@ -1689,6 +1745,7 @@
     modeT += dt;
     for (const p of pops.values()) p.t += dt;
     for (const j of joined.values()) j.t += dt;
+    for (const f of fights.values()) f.t += dt;
     const L = run.level;
     if (mode === 'play' || (mode === 'menu' && run.status === 'running')) {
       if (mode === 'menu') target = C.pilotTarget(run, 'best'); else steer();
