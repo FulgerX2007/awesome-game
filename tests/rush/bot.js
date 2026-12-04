@@ -10,7 +10,10 @@
 //          quarter second (holding its finger in between), aims with a little seeded jitter, dodges an obstacle by
 //          going to the far side of the track instead of the exact best spot (judging a moving saw by where it is
 //          now), and follows a platform where it is now rather than where it will be. It heads for the recruits and
-//          at a gate it still takes the side with the larger strength.
+//          at a gate it still takes the side with the larger strength. At a fork it reads the whole lane (a player
+//          counts all its gates on the way there) and takes the stronger one.
+//   At a fork the smart bot takes the lane the crowd comes out of stronger (all its gates worked out), the dumb one
+//   the weaker lane; inside a fork every bot keeps to its lane.
 const R = require('../../web/rush/core.js');
 
 const SAMPLES = 40; // candidate positions tried when dodging an obstacle
@@ -32,17 +35,23 @@ function counterTarget(run, gate, rec, mode) {
   return side === 'left' ? -1 : 1;
 }
 
-// Where the crowd's centre should go now.
+// Where the crowd's centre should go now: where the things ahead call for, kept clear of a shell's mark.
 function target(run, mode) {
+  const on = R.platformAt(run.level, run.z);
+  if (on) return R.platformX(on, run.ticks / R.HZ + R.TICK);
+  const want = aheadTarget(run, mode);
+  const dodge = R.dodgeTarget(run, want);
+  return dodge !== null ? dodge : want;
+}
+
+function aheadTarget(run, mode) {
   const L = run.level;
   const t = run.ticks / R.HZ;
-  const on = R.platformAt(L, run.z);
-  if (on) return R.platformX(on, t + R.TICK);
-  const dodge = R.dodgeTarget(run);
-  if (dodge !== null) return dodge;
   if (R.cannonAt(L, run.z)) return run.target;
+  if (run.fork) return run.lane === 'left' ? -1 : 1;
 
   const gate = L.gates.find((g) => g.z > run.z && !g.full) || null;
+  const fork = ahead(L.forks, run.z, 'z0');
   const obst = ahead(L.obstacles, run.z);
   const plat = ahead(L.platforms, run.z, 'z0');
   const rec = ahead(L.recruits, run.z);
@@ -51,9 +60,15 @@ function target(run, mode) {
   const dob = dist(obst, obst && obst.z);
   const dp = dist(plat, plat && plat.z0);
   const dr = dist(rec, rec && rec.z);
+  const df = dist(fork, fork && fork.z0);
 
-  if (dp < dg && dp < dob && dp < dr) return R.platformX(plat, t + dp / R.SPEED);
-  if (gate && gate.counter && dg < dob && dg < dp && !(rec && rec.z < gate.counter.from)) {
+  if (dp < dg && dp < dob && dp < dr && dp < df) return R.platformX(plat, t + dp / R.SPEED);
+  if (df < dg && df < dob && df < dr && df < dp) {
+    const l = R.laneStrength(run, L, fork, 'left');
+    const r = R.laneStrength(run, L, fork, 'right');
+    return (mode === 'dumb' ? l <= r : l >= r) ? -1 : 1;
+  }
+  if (gate && gate.counter && dg < dob && dg < dp && dg < df && !(rec && rec.z < gate.counter.from)) {
     return counterTarget(run, gate, rec, mode === 'dumb' ? 'worst' : 'best');
   }
   if (dr < dg && dr < dob) return mode === 'dumb' ? -Math.sign(rec.x) : rec.x;
@@ -97,7 +112,13 @@ function casualTarget(run, mem) {
     return mem.x;
   }
   if (R.cannonAt(L, run.z)) return mem.x;
+  if (run.fork) {
+    mem.x = (run.lane === 'left' ? -0.6 : 0.6) + jitter;
+    return mem.x;
+  }
   const gate = L.gates.find((g) => g.z > run.z && !g.full) || null;
+  const fork = ahead(L.forks, run.z, 'z0');
+  const df = fork ? fork.z0 - run.z : Infinity;
   const obst = ahead(L.obstacles, run.z);
   const plat = ahead(L.platforms, run.z, 'z0');
   const rec = ahead(L.recruits, run.z);
@@ -107,8 +128,9 @@ function casualTarget(run, mem) {
   const dr = rec ? rec.z - run.z : Infinity;
   let x;
   if (on) x = R.platformX(on, t);
-  else if (dp < dg && dp < dob && dp < dr) x = R.platformX(plat, t);
-  else if (gate && gate.counter && dg < dob && dg < dp && !(rec && rec.z < gate.counter.from)) {
+  else if (dp < dg && dp < dob && dp < dr && dp < df) x = R.platformX(plat, t);
+  else if (df < dg && df < dob && df < dr && df < dp) x = R.laneStrength(run, L, fork, 'left') >= R.laneStrength(run, L, fork, 'right') ? -0.6 : 0.6;
+  else if (gate && gate.counter && dg < dob && dg < dp && dg < df && !(rec && rec.z < gate.counter.from)) {
     const to = counterTarget(run, gate, rec, 'best');
     x = Math.abs(to) === 1 ? 0.6 * to : to; // a side like at any gate, or straight to the recruits
   }

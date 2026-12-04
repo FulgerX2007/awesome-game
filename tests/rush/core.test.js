@@ -492,6 +492,52 @@ test('runSide: the lane inside the fork, the centre elsewhere', () => {
   assert.equal(R.runSide(run, { z: 60, left: {}, right: {} }), 'right', 'a gate past the fork goes by the centre');
 });
 
+test('the autopilot picks a fork by the whole lane, not by its first gate', () => {
+  // Left: −5 then ×3 (20 → 45); right: +10 then +1 (20 → 31). The first row favours the right: a trap.
+  const def = forkLevel({
+    gates: [
+      { z: 30, left: { op: 'sub', n: 5 }, right: { op: 'add', n: 10 } },
+      { z: 40, left: { op: 'mul', n: 3 }, right: { op: 'add', n: 1 } },
+    ],
+  });
+  const L = R.parseLevel(def);
+  const crowd = { count: 20, power: 1 };
+  assert.equal(R.laneStrength(crowd, L, L.forks[0], 'left'), 45);
+  assert.equal(R.laneStrength(crowd, L, L.forks[0], 'right'), 31);
+  assert.equal(R.laneStrength({ count: 4, power: 1 }, L, L.forks[0], 'left'), 0, 'a lane that wipes the crowd out');
+  for (const [mode, lane, count] of [['best', 'left', 45], ['worst', 'right', 31]]) {
+    const run = runAt(def, 0.5, 20);
+    while (run.status === 'running' && run.z < 60) R.step(run, TICK, R.pilotTarget(run, mode));
+    assert.equal(run.count, count, mode);
+    const fork = R.newRun(def, {});
+    fork.count = 20;
+    assert.equal(R.forkLane(fork, fork.level.forks[0], mode), lane, mode);
+  }
+});
+
+test('dodgeTarget keeps the way to the next thing clear of a shell still in the air', () => {
+  // 537 soldiers: radius 0.9, the centre has ±0.1. A shell aimed at u = 1 (reach 0.38 + margin) lands in 0.5 s.
+  const run = runAt(level(), -0.1, 537);
+  run.shells = [{ u: 1, x: 0.1, w: 0.76, fired: 0, land: 30 }];
+  assert.equal(R.dodgeTarget(run), null, 'clear of it at u = −1');
+  assert.equal(R.dodgeTarget(run, -0.05), null, 'going somewhere clear of it too');
+  const stop = R.dodgeTarget(run, 0.06); // u = 0.6 is within reach
+  assert.ok(stop !== null && 1 - R.roomU(stop, 537) > 0.38 + 0.05, `${stop}`);
+  // Heading for x = 0.06 the whole time, it stops at the edge and is not hit.
+  let hit = null;
+  while (run.ticks < 31) {
+    const d = R.dodgeTarget(run, 0.06);
+    R.step(run, TICK, d === null ? 0.06 : d);
+    for (const e of run.events) if (e.type === 'blast') hit = e.hit;
+    run.events.length = 0;
+  }
+  assert.equal(hit, false);
+  // Inside the reach it runs for the far side.
+  run.shells = [{ u: 0.1, x: 0, w: 0.8, fired: 0, land: run.ticks + 30 }];
+  run.x = 0.01;
+  assert.equal(R.dodgeTarget(run, 0.05), -(1 - R.radius(537)));
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);

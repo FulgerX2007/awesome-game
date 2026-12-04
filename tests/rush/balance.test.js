@@ -263,6 +263,59 @@ test('cannons: none before FIRST_CANNON, several later; standing still costs, th
   assert.ok(smartLost * 20 < standLost, `the smart bot lost ${smartLost}, standing still ${standLost}`);
 });
 
+// Every fork on levels a..b with the crowd the smart autopilot brings to it: lane strengths and the lane a greedy
+// player takes, judging by the first row of gates only (null when that row can't tell).
+function forksOn(a, b) {
+  const out = [];
+  for (let n = a; n <= b; n++) {
+    const L = R.parseLevel(R.levelDef(n));
+    for (const f of L.forks) {
+      const run = R.newRun(L, R.expectedUpgrades(n));
+      while (run.status === 'running' && run.z < f.z0 - 1) R.step(run, R.TICK, R.pilotTarget(run, 'best'));
+      const lane = { left: R.laneStrength(run, L, f, 'left'), right: R.laneStrength(run, L, f, 'right') };
+      const g0 = L.gates.find((g) => g.z >= f.z0);
+      const s0 = (side) => { const o = R.sideOutcome(run, g0, side); return o.count * o.power; };
+      const greedy = s0('left') === s0('right') ? null : s0('left') > s0('right') ? 'left' : 'right';
+      const best = lane.left >= lane.right ? 'left' : 'right';
+      out.push({ n, f, lane, best, greedy, rows: L.gates.filter((g) => g.z >= f.z0 && g.z < f.z1).length });
+    }
+  }
+  return out;
+}
+
+test('forks: none before FIRST_FORK, several in 21–30; the lanes are a close call, the smart bot takes the better one', () => {
+  for (let n = 1; n < R.FIRST_FORK; n++) assert.equal(R.parseLevel(R.levelDef(n)).forks.length, 0, `level ${n}`);
+  const campaign = forksOn(R.FIRST_FORK, 30);
+  assert.ok(campaign.length >= 3, `${campaign.length} forks on levels ${R.FIRST_FORK}–30`);
+  for (const k of forksOn(R.FIRST_FORK, 40)) {
+    const what = `level ${k.n} fork at ${k.f.z0}`;
+    assert.ok(k.rows >= 2 && k.rows <= 3, `${what}: ${k.rows} rows`);
+    const hi = Math.max(k.lane.left, k.lane.right);
+    const lo = Math.min(k.lane.left, k.lane.right);
+    assert.ok(hi >= R.TIE * lo, `${what}: lanes ${k.lane.left} / ${k.lane.right} are a near tie`);
+    if (k.n <= 30) assert.ok(hi <= (R.FORK_MAX + 0.05) * lo, `${what}: lanes ${k.lane.left} / ${k.lane.right} are no contest`);
+    const took = smartRun(k.n).events.find((e) => e.type === 'fork' && e.z === k.f.z0);
+    assert.equal(took && took.lane, k.best, `${what}: the smart bot's lane`);
+  }
+});
+
+test('a fork can be a trap: the lane with the better first gate is the worse lane, one trap a level at most', () => {
+  const all = forksOn(R.FIRST_FORK, 60);
+  const traps = all.filter((k) => k.greedy && k.greedy !== k.best);
+  assert.ok(traps.length >= 2, `${traps.length} traps among ${all.length} forks`);
+  assert.ok(traps.length <= all.length * 0.6, `${traps.length} traps among ${all.length} forks`);
+  assert.ok(traps.some((k) => k.n <= 30), 'a trap in the campaign');
+  for (const k of traps) {
+    const greedy = k.lane[k.greedy];
+    assert.ok(k.lane[k.best] >= R.TIE * greedy, `level ${k.n}: greed costs ${k.lane[k.best]} → ${greedy}`);
+  }
+  const perLevel = new Map();
+  for (const k of traps) perLevel.set(k.n, (perLevel.get(k.n) || 0) + 1);
+  for (const [n, k] of perLevel) assert.ok(k <= 1, `level ${n}: ${k} traps`);
+  // Away from the traps the first row points the right way.
+  for (const k of all.filter((x) => !traps.includes(x) && x.n <= 30)) assert.equal(k.greedy, k.best, `level ${k.n} fork at ${k.f.z0}`);
+});
+
 test('difficulty grows: more on the track and a stronger enemy weapon', () => {
   const things = (n) => { const d = R.levelDef(n); return d.gates.length + d.obstacles.length + d.platforms.length; };
   const avg = (ns) => ns.reduce((s, n) => s + things(n), 0) / ns.length;
@@ -295,7 +348,7 @@ test('endless mode: levels past 30 keep coming and stay winnable with smaller ma
 });
 
 test('the generator autopilot agrees with the bot', () => {
-  for (const n of [4, 13, 27, R.FIRST_SQUAD, 16, 21]) {
+  for (const n of [4, 13, 27, R.FIRST_SQUAD, 16, 21, 22, 30]) {
     const u = R.expectedUpgrades(n);
     const auto = R.autoplay(R.levelDef(n), u, 'best').run;
     assert.equal(R.strength(auto), smartRun(n).result.strength, `level ${n}`);
