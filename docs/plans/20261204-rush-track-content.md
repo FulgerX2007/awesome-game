@@ -218,12 +218,12 @@ forks:   [{ z0, z1 }]                                 // развилка на �
 - Create: `tests/rush/fixtures/levels-1-10.json`
 - Modify: `tests/rush/balance.test.js`
 
-- [ ] сгенерировать `levelDef(1..10)` на текущем коде и сохранить как `tests/rush/fixtures/levels-1-10.json`
-- [ ] тест «levels 1–10 are unchanged by new track content»: `levelDef(n)` глубоко равен снимку; в шапке — снимок
+- [x] сгенерировать `levelDef(1..10)` на текущем коде и сохранить как `tests/rush/fixtures/levels-1-10.json`
+- [x] тест «levels 1–10 are unchanged by new track content»: `levelDef(n)` глубоко равен снимку; в шапке — снимок
       обновляется только осознанным решением, не ради зелёного прогона
-- [ ] тест «levelDef builds for n = 1..100» (без исключений «no fair layout»)
-- [ ] замерить время `node --test tests/rush/balance.test.js` и записать в план (база для бюджета 5 с)
-- [ ] run tests - must pass before next task
+- [x] тест «levelDef builds for n = 1..100» (без исключений «no fair layout»)
+- [x] замерить время `node --test tests/rush/balance.test.js` и записать в план (база для бюджета 5 с) — до изменений: 0,34 с (16 тестов), `levelDef(1..100)` строится за 0,11 с
+- [x] run tests - must pass before next task
 
 ### Task 2: Enemy squads — rules (`guard`, `sideOutcome`)
 **Files:**

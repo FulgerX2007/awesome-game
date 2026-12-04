@@ -27,6 +27,21 @@ test('levelDef is deterministic, returns fresh copies and rejects bad numbers', 
   assert.throws(() => R.newRun(0, {}), /bad level/);
 });
 
+// Golden levels: the track content added from level 11 on (guards, counters, cannons, forks) must not touch the
+// levels before it. The snapshot is updated only by a deliberate decision to change those levels, never to make a
+// red run green.
+test('levels 1–10 are unchanged by new track content', () => {
+  const golden = require('./fixtures/levels-1-10.json');
+  for (let n = 1; n <= 10; n++) assert.deepEqual(R.levelDef(n), golden[n], `level ${n}`);
+});
+
+test('levelDef builds every level 1–100 (the generator always finds a fair layout)', () => {
+  for (let n = 1; n <= 100; n++) {
+    const lv = R.parseLevel(R.levelDef(n));
+    assert.equal(lv.num, n);
+  }
+});
+
 test('newRun takes a level number', () => {
   const run = R.newRun(12, {});
   assert.equal(run.level.num, 12);
