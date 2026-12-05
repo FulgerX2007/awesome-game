@@ -4,7 +4,8 @@ extends Node2D
 ## (36×54 cells, see tools/pins-godot/data.cjs); here every cell of water, lava, gold and gas becomes a
 ## small rigid ball, rock and pins become static boxes, and the rules of web/pins/core.js are kept:
 ##   lava + water → stone (the lava ball freezes in place, the water ball is gone); the new stone stays red-hot
-##   for a while and boils away all the water that falls on it,
+##   for a while and boils away all the water that falls on it, and each ball it boils sets one ball of lava
+##   next to it (so water poured on a pool still sets all of it, as on the grid),
 ##   lava burns gold and gas, lava sets off a powder keg, gas rises and bubbles up through water,
 ##   an enemy dies when lava or gas touches it, the hero is lost when it does,
 ##   an enemy that can reach the hero through open space gets him,
@@ -33,6 +34,7 @@ const MAGNET := 1500.0         # px/s² the hero draws the gold in his room with
 const REACH := R_BALL * 1.4    # px from the hero's box where gold is his
 const HOT_TIME := 2.5          # s a stone fresh from lava boils away water that touches it...
 const HOT_KEEP := 1.0          # ...and each ball it boils keeps it hot at least this much longer
+const SET_REACH := CELL * 2.2  # px: each ball it boils sets the nearest lava ball this close to it
 
 # Collision layers (bits)
 const L_SOLID := 1
@@ -611,18 +613,33 @@ func _physics_process(delta: float) -> void:
 
 
 ## Water that touches a red-hot stone boils away; while water keeps coming the stone stays hot, so a
-## stream falling on lava steams off completely instead of piling up on the new crust.
+## stream falling on lava steams off completely instead of piling up on the new crust. Its cold is not lost:
+## each ball boiled away sets the nearest ball of lava within SET_REACH of that stone (balls lying side by
+## side don't always touch, so contact is not enough). The crust grows
+## through the pool, so water poured on lava still sets as much lava as it has balls, as on the grid of
+## web/pins (where it would have flowed on to the rest of the pool); without this the first crust ate the
+## water and the lava beside it stayed liquid, at random (level 20 lost about half its runs).
 func _boil() -> void:
+	var setting: Array[RigidBody2D] = []
 	for s in stones:
 		var until: float = s.get_meta("hot_until", 0.0)
 		if until <= time or s.get_meta("gone", false):
 			continue
+		var lava = null  # the lava near this stone, nearest first: looked up only when it boils something
 		for o in s.get_colliding_bodies():
 			if o is RigidBody2D and o.get_meta("type", "") == "water" and not o.get_meta("gone", false):
 				_remove(o)
 				reacted.emit("steam", o.position)
 				until = maxf(until, time + HOT_KEEP)
+				if lava == null:
+					lava = balls.filter(func(b): return b.get_meta("type", "") == "lava" and not b.get_meta("gone", false) \
+						and not setting.has(b) and b.position.distance_to(s.position) <= SET_REACH)
+					lava.sort_custom(func(a, b): return a.position.distance_squared_to(s.position) < b.position.distance_squared_to(s.position))
+				if not lava.is_empty():
+					setting.append(lava.pop_front())
 		s.set_meta("hot_until", until)
+	for l in setting:
+		_to_stone(l)
 
 
 ## How hot a stone still is, 1 just set to 0 cold (for the view).
