@@ -46,7 +46,7 @@
   const UPG = {
     start: { name: 'Старт', desc: '+{n} бойца в начале забега', n: C.START_PER_LEVEL },
     weapon: { name: 'Оружие', desc: '+{n} к оружию в начале забега', n: C.WEAPON_PER_LEVEL },
-    shield: { name: 'Щит', desc: '−{n}% потерь от пил, стен и падений', n: Math.round(C.SHIELD_PER_LEVEL * 100) },
+    shield: { name: 'Щит', desc: '−{n}% потерь от пил, стен, пушек и падений', n: Math.round(C.SHIELD_PER_LEVEL * 100) },
     income: { name: 'Доход', desc: '+{n}% монет за забег', n: Math.round(C.INCOME_PER_LEVEL * 100) },
   };
   const TIPS = [
@@ -58,6 +58,10 @@
   const FIRST_TIPS = [
     { tip: 'Подбирай новобранцев: проведи толпу рядом с ними', has: (L) => L.recruits.length > 0 },
     { tip: 'Эта пила ездит по трассе: проходи там, где её не будет', has: (L) => L.obstacles.some((o) => o.A > 0) },
+    { tip: 'Красный отряд охраняет ворота: пробейся, если за ним выгодное число', has: (L) => L.gates.some((g) => g.guard) },
+    { tip: 'Число на этих воротах растёт, пока ты бежишь на их стороне', has: (L) => L.gates.some((g) => g.counter) },
+    { tip: 'Пушка бьёт туда, где ты сейчас: увидел метку — сдвинься', has: (L) => (L.cannons || []).length > 0 },
+    { tip: 'Развилка: выбирай дорожку целиком — посчитай все ворота до конца', has: (L) => (L.forks || []).length > 0 },
   ];
   const firstLevels = new Map(); // FIRST_TIPS entry → the first level that has it (looked up once, campaign only)
   function firstLevel(entry) {
@@ -100,6 +104,8 @@
   let floats = [];
   let pops = new Map();     // gate z → { side, t }: the panel the crowd went through bursts
   let joined = new Map();   // recruits z → { taken, t }: recruits the crowd has passed
+  let fights = new Map();   // guarded gate z → { t, won }: guards the crowd has fought
+  let ticks = new Map();    // counter gate z → { t, k }: when its number last went up, and how many steps so far
   let soldiers = [];        // eased positions of the drawn soldiers { dx, dy }
   let layoutKey = '';
   let layout = [];
@@ -516,10 +522,12 @@
     const sides = g.full ? [['full', -1, 1]] : [['left', -1, 0], ['right', 0, 1]];
     let postA = 0;
     const panels = [];
+    const tick = g.counter ? ticks.get(g.z) : null;
     for (const [side, x0, x1] of sides) {
-      const op = g[side];
+      const counter = g.counter && g.counter.side === side;
+      const op = counter ? { op: 'add', n: C.chargeOf(run, g, side) } : g[side];
       let al = a;
-      let grow = 0;
+      let grow = counter && tick && !crossed ? 0.12 * clamp(1 - tick.t / 0.18, 0, 1) : 0; // a beat on every step
       if (crossed) {
         // Passed gates get out of the way at once: the chosen panel bursts, the other one fades.
         const k = pop && pop.side === side ? clamp(pop.t / 0.2, 0, 1) : clamp((run.z - g.z) / 1.2, 0, 1);
@@ -527,7 +535,7 @@
         if (pop && pop.side === side) grow = k * 0.25;
       }
       postA = Math.max(postA, al);
-      panels.push({ side, x0, x1, op, al, grow });
+      panels.push({ side, x0, x1, op, al, grow, counter });
     }
     if (postA <= 0.01) return;
     // Coloured light spilling on the track in front of each panel
@@ -584,6 +592,27 @@
         drawGunIcon(cx - size * 0.95, top.sy + h * 0.62, size * 0.5);
         ty = top.sy + h * 0.62;
       }
+      if (p.counter && !crossed) { // a counter: an up chevron over the number, bobbing while it counts
+        const live = tick && tick.t < 0.6;
+        const cs = size * 0.42;
+        const cy = top.sy + h * 0.2 - (live ? Math.abs(Math.sin(time * 9)) * cs * 0.25 : 0);
+        ctx.fillStyle = face;
+        ctx.strokeStyle = deep;
+        ctx.lineWidth = Math.max(1, cs * 0.16);
+        for (const dy of [0, cs * 0.45]) {
+          ctx.beginPath();
+          ctx.moveTo(cx - cs * 0.7, cy + dy + cs * 0.35);
+          ctx.lineTo(cx, cy + dy - cs * 0.3);
+          ctx.lineTo(cx + cs * 0.7, cy + dy + cs * 0.35);
+          ctx.lineTo(cx + cs * 0.45, cy + dy + cs * 0.5);
+          ctx.lineTo(cx, cy + dy);
+          ctx.lineTo(cx - cs * 0.45, cy + dy + cs * 0.5);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.fill();
+        }
+        ty = top.sy + h * 0.66;
+      }
       chunky(label, p.op.op === 'pow' ? cx + size * 0.25 : cx, ty, size, deep, face);
     }
     // Posts and the coloured beams on top: dimensional frames
@@ -606,6 +635,142 @@
         ctx.fillRect(f.x + f.w * 0.2, f.y + f.h * 0.04, f.w * 0.18, f.h * 0.9);
       }
     }
+    ctx.globalAlpha = 1;
+  }
+
+  // A counter's run-up: a glowing lane on its side with chevrons running to the gate; it lights up while the
+  // crowd's centre is on that side inside it (the number is counting).
+  function drawRunUp(g, camZ) {
+    const c = g.counter;
+    const z0 = Math.max(c.from, camZ + V.NEAR + 0.5);
+    const z1 = Math.min(g.z - 0.3, camZ + V.FAR);
+    if (z1 <= z0 || g.z <= run.z) return;
+    const [x0, x1] = c.side === 'left' ? [-0.94, -0.06] : [0.06, 0.94];
+    const live = run.gateIdx < run.level.gates.length && run.level.gates[run.gateIdx] === g && run.z >= c.from
+      && C.runSide(run, g) === c.side;
+    const a = fade((z0 + z1) / 2 - camZ);
+    if (a <= 0.01) return;
+    ctx.globalAlpha = a * (live ? 0.34 : 0.2);
+    ctx.fillStyle = GOOD;
+    if (quad([P(x0, z0, camZ), P(x1, z0, camZ), P(x1, z1, camZ), P(x0, z1, camZ)])) ctx.fill();
+    ctx.globalAlpha = a * (live ? 0.75 : 0.4);
+    ctx.fillStyle = '#e9fff0';
+    const xm = (x0 + x1) / 2;
+    const step = 3;
+    for (let z = c.from + ((time * (live ? 9 : 4)) % step); z < g.z - 0.5; z += step) {
+      if (z < z0 || z > z1) continue;
+      if (quad([P(xm - 0.3, z, camZ), P(xm, z + 1, camZ), P(xm + 0.3, z, camZ), P(xm, z + 0.45, camZ)])) ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Forks ──
+  // A fork: arrows on the track before it pointing into both lanes, then a low red and white divider down the
+  // middle with a striped nose at the start, and the lane the crowd took tinted while it is in there. Drawn with
+  // the track, so the gates stand over it and the crowd runs over it.
+  const FORK_ARROWS = 10; // m before a fork where its arrows start
+  const DIVIDER_SEG = 2;  // m of one colour on the divider
+  function drawFork(f, camZ) {
+    const zNear = camZ + V.NEAR + 0.5;
+    const zFar = camZ + V.FAR;
+    if (f.z1 < zNear || f.z0 - FORK_ARROWS > zFar) return;
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 2; i++) { // two pairs of arrows, each bending out into its lane
+      const z = f.z0 - FORK_ARROWS + 4 * i;
+      if (z < zNear || z > zFar) continue;
+      ctx.globalAlpha = fade(z - camZ) * 0.7;
+      for (const sg of [-1, 1]) {
+        const xm = sg * 0.42;
+        const tip = xm + sg * 0.12;
+        if (quad([P(xm - 0.26, z, camZ), P(tip, z + 1.4, camZ), P(xm + 0.26, z, camZ), P(xm + sg * 0.05, z + 0.6, camZ)])) ctx.fill();
+      }
+    }
+    const z0 = Math.max(f.z0, zNear);
+    const z1 = Math.min(f.z1, zFar);
+    if (z1 <= z0) { ctx.globalAlpha = 1; return; }
+    if (run.fork === f) {
+      const [x0, x1] = run.lane === 'left' ? [-0.94, -0.05] : [0.05, 0.94];
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = GOOD;
+      if (quad([P(x0, z0, camZ), P(x1, z0, camZ), P(x1, z1, camZ), P(x0, z1, camZ)])) ctx.fill();
+    }
+    // From far to near, so a nearer piece covers the one behind it.
+    const first = Math.floor((z1 - f.z0) / DIVIDER_SEG);
+    for (let i = first; i >= 0; i--) {
+      const a = Math.max(z0, f.z0 + i * DIVIDER_SEG);
+      const b = Math.min(z1, f.z0 + (i + 1) * DIVIDER_SEG);
+      if (b <= a) continue;
+      ctx.globalAlpha = fade(a - camZ);
+      box(-0.04, 0.04, a, b, 0, 0.3, camZ, i % 2 ? '#e9edf5' : '#d23a33');
+    }
+    if (f.z0 >= zNear) { // the nose: a taller striped post where the lanes part
+      ctx.globalAlpha = fade(f.z0 - camZ);
+      box(-0.07, 0.07, f.z0 - 0.3, f.z0 + 0.3, 0, 0.75, camZ, '#ffd34d');
+      box(-0.075, 0.075, f.z0 - 0.31, f.z0 + 0.31, 0.3, 0.45, camZ, '#20262f');
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Cannons ──
+  // Turrets on pylons along a cannon zone, on its side, with the barrel turned to the track.
+  function drawTurret(c, z, camZ) {
+    const a = fade(z - camZ);
+    if (a <= 0.01) return;
+    const x = c.side * 1.14;
+    ctx.globalAlpha = a;
+    box(x - 0.11, x + 0.11, z - 0.35, z + 0.35, WATER_H, 0.9, camZ, '#3a4251');
+    box(x - 0.15, x + 0.15, z - 0.5, z + 0.5, 0.9, 1.2, camZ, '#d23a33');
+    const tip = x - c.side * 0.5;
+    box(Math.min(x, tip), Math.max(x, tip), z - 0.09, z + 0.09, 1.2, 1.38, camZ, '#20262f');
+    ctx.globalAlpha = 1;
+  }
+
+  // The cannon a shell came from: the zone the crowd was in when it was fired.
+  const shellCannon = (sh) => C.cannonAt(run.level, Math.min(run.level.length, (sh.fired * C.SPEED) / C.HZ));
+
+  // A shell's mark on the track: a red ring where the crowd's centre must not be when it lands, filling up as
+  // it falls. Drawn with the track, under everything standing on it.
+  function drawShellMark(sh, camZ) {
+    const c = shellCannon(sh);
+    if (!c) return;
+    const arc = V.shellArc(sh, run.ticks, run.count, c);
+    const p = P(arc.markX, arc.zLand, camZ);
+    if (!p) return;
+    const a = fade(p.d);
+    if (a <= 0.01) return;
+    const rx = Math.max(3, arc.markR * V.HALF_M * p.scale);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = `rgba(255, 50, 40, ${0.12 + 0.3 * arc.k})`;
+    ctx.strokeStyle = `rgba(255, 90, 70, ${0.55 + 0.4 * pulse})`;
+    ctx.lineWidth = Math.max(1.2, p.scale * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(p.sx, p.sy, rx, rx * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath(); // a cross-hair
+    ctx.moveTo(p.sx - rx * 0.5, p.sy);
+    ctx.lineTo(p.sx + rx * 0.5, p.sy);
+    ctx.moveTo(p.sx, p.sy - rx * 0.16);
+    ctx.lineTo(p.sx, p.sy + rx * 0.16);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  // The shell itself, on its arc, with its shadow running along the track under it.
+  function drawShell(sh, camZ) {
+    const c = shellCannon(sh);
+    if (!c) return;
+    const arc = V.shellArc(sh, run.ticks, run.count, c);
+    const ground = P(arc.pos.x, arc.pos.z, camZ);
+    const p = P(arc.pos.x, arc.pos.z, camZ, arc.pos.h);
+    if (!p || !ground) return;
+    const a = fade(p.d);
+    if (a <= 0.01) return;
+    const r = Math.max(1.5, 0.22 * p.scale);
+    ctx.globalAlpha = a;
+    Fx.shadow(ctx, ground.sx, ground.sy, r * 1.2, r * 0.4, 0.3);
+    Fx.sphere(ctx, p.sx, p.sy, r, '#2a2f38', { shine: 0.5 });
     ctx.globalAlpha = 1;
   }
 
@@ -1098,6 +1263,46 @@
     ctx.globalAlpha = 1;
   }
 
+  // A guard: a red squad in front of its side of a gate, with its count over the gate. A fought one goes down at once,
+  // one the crowd went around is left behind.
+  const GUARD_GAP = 3; // m in front of the gate
+  const guardX = (side) => (side === 'left' ? -0.5 : 0.5);
+  function drawGuard(g, camZ) {
+    const gd = g.guard;
+    const f = fights.get(g.z);
+    const gone = f ? clamp(f.t / 0.3, 0, 1) : 0;
+    if (gone >= 1) return;
+    const cx = guardX(gd.side);
+    const z = g.z - GUARD_GAP;
+    const base = P(cx, z, camZ);
+    if (!base) return;
+    const a = fade(base.d) * (1 - gone);
+    if (a <= 0.01) return;
+    ctx.globalAlpha = a;
+    const rad = Math.min(0.4, C.radius(gd.count) * 0.9);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    const rx = (rad + 0.08) * V.HALF_M * base.scale;
+    ctx.fillStyle = 'rgba(255, 60, 50, .16)';
+    ctx.strokeStyle = `rgba(255, 110, 90, ${0.45 + 0.35 * pulse})`;
+    ctx.lineWidth = Math.max(1, base.scale * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(base.sx, base.sy, rx, rx * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const lay = V.crowdLayout(Math.min(gd.count, 24), rad);
+    const pts = [];
+    for (let i = 0; i < lay.length; i++) {
+      const p = P(cx + lay[i].dx, z + lay[i].dy * V.HALF_M * V.DEPTH_SQUASH, camZ);
+      if (p) pts.push(p);
+    }
+    pts.sort((u, v) => v.d - u.d);
+    for (const p of pts) drawSoldier(p, 'enemy', null, gd.power);
+    // The count hangs over the gate's beam above the guarded side: a sign on the gate, never over its number.
+    const head = P(cx, g.z, camZ, GATE_H + 0.75);
+    if (head && head.d < 60 && !f) bubble(head, V.fmt(gd.count), '#d92f2a', true);
+    ctx.globalAlpha = 1;
+  }
+
   function enemyFront(L) {
     let z = L.length + ARMY_Z;
     if (battle) {
@@ -1469,6 +1674,9 @@
     ctx.translate(-anchor.sx, -anchor.sy);
     drawWater(camZ);
     drawTrack(L, camZ);
+    for (const g of L.gates) if (g.counter) drawRunUp(g, camZ);
+    for (const f of L.forks) drawFork(f, camZ);
+    for (const sh of run.shells) drawShellMark(sh, camZ);
     if (endT >= 0) { // golden rays behind the winners
       const head = P(crowdX, crowdZ, camZ, 1.2);
       if (head) {
@@ -1486,7 +1694,10 @@
     // Everything standing on the track, from far to near.
     const items = [];
     const inView = (z) => z > camZ + V.NEAR && z < camZ + V.FAR;
-    for (const g of L.gates) if (inView(g.z)) items.push({ z: g.z, f: () => drawGate(g, camZ) });
+    for (const g of L.gates) {
+      if (inView(g.z)) items.push({ z: g.z, f: () => drawGate(g, camZ) });
+      if (g.guard && inView(g.z - GUARD_GAP)) items.push({ z: g.z - GUARD_GAP, f: () => drawGuard(g, camZ) });
+    }
     for (const o of L.obstacles) {
       if (!inView(o.z)) continue;
       items.push({ z: o.z, f: () => {
@@ -1496,6 +1707,14 @@
     }
     for (const p of L.platforms) if (p.z1 > camZ + V.NEAR && p.z0 < camZ + V.FAR) items.push({ z: p.z1, f: () => drawPlatform(p, camZ) });
     for (const rc of L.recruits) if (inView(rc.z)) items.push({ z: rc.z, f: () => drawRecruits(rc, camZ) });
+    for (const c of L.cannons) {
+      for (const z of V.turretZs(c)) if (inView(z)) items.push({ z, f: () => drawTurret(c, z, camZ) });
+    }
+    for (const sh of run.shells) {
+      const c = shellCannon(sh);
+      const zs = c ? V.shellArc(sh, run.ticks, run.count, c).pos.z : 0;
+      if (c && inView(zs)) items.push({ z: zs, f: () => drawShell(sh, camZ) });
+    }
     if (inView(L.length)) items.push({ z: L.length + 0.01, f: () => drawArch(L, camZ) });
     items.push({ z: L.length + ARMY_Z, f: () => drawArmy(camZ) });
     items.push({ z: L.length + BOSS_Z, f: () => drawBoss(camZ) });
@@ -1562,6 +1781,42 @@
         sfx('hit');
         burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
         burst(run.x, run.z, 8, 'spark', { color: '#ffd34d', vh: 5, spread: 0.6, life: 0.5 });
+      } else if (e.type === 'guard') {
+        fights.set(e.z, { t: 0, won: e.won });
+        shakeFx.add(0.6);
+        buzz(e.won ? 40 : [60, 40, 90]);
+        addFloat(`−${e.lost}`, false);
+        sfx('guard', { won: e.won });
+        const gx = guardX(e.side);
+        burst(gx, e.z - GUARD_GAP, 14, 'spark', { color: '#ffd34d', vh: 5, spread: 0.7, life: 0.5 });
+        burst(gx, e.z - GUARD_GAP, 10, 'man', { color: TEAM.enemy.body, spread: 0.6, vh: 6, vz: 3 });
+        burst(run.x, run.z, Math.min(30, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
+      } else if (e.type === 'shot') {
+        const c = shellCannon(e);
+        if (c) {
+          const from = V.shellArc({ ...e, fired: run.ticks }, run.ticks, run.count, c).from;
+          burst(from.x, from.z, 8, 'spark', { h: from.h, hs: 0.2, color: '#ffcf6b', spread: 0.25, zs: 0.3, vh: 2, vz: 2, size: 0.45, life: 0.35 });
+        }
+        sfx('shot');
+      } else if (e.type === 'blast') {
+        const x = e.u * (1 - C.radius(run.count));
+        burst(x, run.z, 10, 'spark', { color: '#ffb347', spread: 0.4, zs: 0.4, vh: 5, size: 0.6, life: 0.5 });
+        sfx('blast', { hit: e.hit });
+        if (e.hit) {
+          shakeFx.add(0.45);
+          buzz(30);
+          if (e.lost > 0) {
+            addFloat(`−${e.lost}`, false);
+            burst(run.x, run.z, Math.min(16, e.lost), 'man', { spread: C.radius(run.count + e.lost) * 2, vh: 6, vz: 3 });
+          }
+        }
+      } else if (e.type === 'fork') {
+        sfx('fork');
+        buzz(15);
+      } else if (e.type === 'charge') {
+        const k = ticks.get(e.z);
+        ticks.set(e.z, { t: 0, k: k ? k.k + 1 : 1 });
+        sfx('charge', { k: k ? k.k + 1 : 1 });
       } else if (e.type === 'recruit') {
         joined.set(e.z, { taken: e.taken, t: 0 });
         if (e.taken) {
@@ -1597,6 +1852,8 @@
     floats = [];
     pops = new Map();
     joined = new Map();
+    fights = new Map();
+    ticks = new Map();
     soldiers = [];
     layoutKey = '';
     target = 0;
@@ -1689,9 +1946,14 @@
     modeT += dt;
     for (const p of pops.values()) p.t += dt;
     for (const j of joined.values()) j.t += dt;
+    for (const f of fights.values()) f.t += dt;
+    for (const k of ticks.values()) k.t += dt;
     const L = run.level;
     if (mode === 'play' || (mode === 'menu' && run.status === 'running')) {
       if (mode === 'menu') target = C.pilotTarget(run, 'best'); else steer();
+      // In a fork the finger, the mouse or the keys aim no further than the divider: the crowd can't go past it,
+      // and coming out of the fork it goes on from where it is rather than darting to a target across the track.
+      if (run.fork) target = run.lane === 'left' ? Math.min(target, 0) : Math.max(target, 0);
       C.step(run, dt, target);
       handleEvents();
       crowdZ = run.z;

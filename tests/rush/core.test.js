@@ -133,6 +133,425 @@ test('gate events say whether the gate was good', () => {
   assert.equal(ev({ op: 'div', n: 2 }).good, false);
 });
 
+// ── Guards: an enemy squad in front of one side of a gate pair ──
+const guarded = (guard, left = { op: 'add', n: 5 }, right = { op: 'mul', n: 2 }) => gateLevel({ left, right, guard });
+
+test('a guard fights the crowd that takes its side, then the side op applies', () => {
+  // 10 soldiers at weapon 1 beat 4 guards of power 1: lose 4, then ×2.
+  const run = driveTo(runAt(guarded({ side: 'right', count: 4, power: 1 }), 0.5), 20);
+  assert.equal(run.count, 12);
+  assert.deepEqual(run.events.map((e) => e.type), ['guard', 'gate']);
+  assert.deepEqual(run.events[0], { type: 'guard', z: 10, side: 'right', lost: 4, won: true });
+  assert.equal(run.events[1].before, 6, 'the gate sees the crowd after the fight');
+  assert.equal(run.events[1].after, 12);
+});
+
+test('the other side of a guarded gate is free', () => {
+  const run = driveTo(runAt(guarded({ side: 'right', count: 4, power: 1 }), -0.5), 20);
+  assert.equal(run.count, 15);
+  assert.deepEqual(run.events.map((e) => e.type), ['gate']);
+});
+
+test('the fight costs guard strength over our weapon level, rounded up; the shield does not help', () => {
+  const gd = { side: 'left', count: 6, power: 1.5 }; // strength 9
+  assert.equal(R.guardLoss(gd, 1), 9);
+  assert.equal(R.guardLoss(gd, 2), 5, '4.5 rounds up');
+  assert.equal(R.guardLoss(gd, 3), 3, 'a whole result is not rounded up by float noise');
+  const shielded = R.newRun(guarded(gd), { shield: 10 });
+  shielded.count = 20;
+  shielded.x = shielded.target = -0.5;
+  driveTo(shielded, 20);
+  assert.equal(shielded.count, 20 - 9 + 5);
+});
+
+test('a guard as strong as the crowd or stronger wipes it out', () => {
+  for (const count of [10, 11, 50]) {
+    const run = driveTo(runAt(guarded({ side: 'left', count, power: 1 }), -0.5), 20);
+    assert.equal(run.status, 'lost', `guard ${count}`);
+    assert.equal(run.reason, 'crowd');
+    assert.equal(run.count, 0);
+    assert.deepEqual(run.events, [{ type: 'guard', z: 10, side: 'left', lost: 10, won: false }]);
+  }
+  const close = driveTo(runAt(guarded({ side: 'left', count: 9, power: 1 }), -0.5), 20);
+  assert.equal(close.count, 1 + 5, 'one survivor still takes the op');
+});
+
+test('sideOutcome agrees with the crossing and does not touch its crowd', () => {
+  const lv = R.parseLevel(guarded({ side: 'left', count: 3, power: 2 }, { op: 'mul', n: 3 }, { op: 'pow' }));
+  const g = lv.gates[0];
+  const crowd = { count: 12, power: 2 };
+  assert.deepEqual(R.sideOutcome(crowd, g, 'left'), { count: 27, power: 2, fight: 3 });
+  assert.deepEqual(R.sideOutcome(crowd, g, 'right'), { count: 12, power: 3, fight: 0 });
+  assert.deepEqual(crowd, { count: 12, power: 2 });
+  assert.deepEqual(R.sideOutcome({ count: 3, power: 1 }, g, 'left'), { count: 0, power: 1, fight: 3 });
+  // A gate without a guard is plain applyOp.
+  const plain = { left: { op: 'sub', n: 4 }, right: { op: 'add', n: 1 } };
+  assert.deepEqual(R.sideOutcome(crowd, plain, 'left'), { count: 8, power: 2, fight: 0 });
+});
+
+test('parseLevel keeps a valid guard and rejects bad ones', () => {
+  const lv = R.parseLevel(guarded({ side: 'left', count: 3, power: 1.2 }));
+  assert.deepEqual(lv.gates[0].guard, { side: 'left', count: 3, power: 1.2 });
+  assert.equal('guard' in R.parseLevel(gateLevel({ left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 } })).gates[0], false);
+  const bad = [
+    { side: 'middle', count: 3, power: 1 },
+    { side: 'left', count: 0, power: 1 },
+    { side: 'left', count: 2.5, power: 1 },
+    { side: 'left', count: 3, power: 0 },
+    { side: 'left', count: 3, power: NaN },
+    { side: 'left', count: 3 },
+    null,
+    'left',
+  ];
+  for (const gd of bad) assert.throws(() => R.parseLevel(guarded(gd)), /guard/, JSON.stringify(gd));
+  assert.throws(() => R.parseLevel(gateLevel({ full: { op: 'add', n: 1 }, guard: { side: 'left', count: 1, power: 1 } })), /no guard/);
+});
+
+// ── Counters: a side whose number counts up while the crowd runs on it ──
+// Gate at z 60, run-up from z 24 (3 s at 12 m/s), +2 a second on the left: a full charge adds 6.
+const counted = (extra = {}) => level({
+  gates: [{ z: 60, left: { op: 'add', n: 5 }, right: { op: 'add', n: 8 }, counter: { side: 'left', rate: 2, from: 24, ...extra } }],
+});
+
+test('a counter adds rate · seconds on its side in the run-up', () => {
+  const full = driveTo(runAt(counted(), -0.5), 70);
+  assert.equal(full.count, 10 + 5 + 6);
+  const ev = full.events.filter((e) => e.type === 'gate')[0];
+  assert.equal(ev.n, 11, 'the gate event reports the counted number');
+  assert.equal(full.charge, 0, 'the charge is spent at the gate');
+  const charges = full.events.filter((e) => e.type === 'charge');
+  assert.deepEqual(charges.map((e) => e.n), [6, 7, 8, 9, 10, 11], 'one event per whole step');
+});
+
+test('the counter grows only on its side and keeps what it counted', () => {
+  // Right of the line for the first half of the run-up, then left: half a charge.
+  const half = runAt(counted(), 0.5);
+  driveTo(half, 42, 0.5);
+  assert.equal(half.charge, 0, 'nothing counted on the other side');
+  driveTo(half, 70, -0.5);
+  assert.ok(half.count >= 10 + 5 + 2 && half.count <= 10 + 5 + 3, `${half.count}`);
+  // Left for the first half, then over to the right: the right side (+8) applies, the counted left is lost.
+  const away = runAt(counted(), -0.5);
+  driveTo(away, 42, -0.5);
+  driveTo(away, 48, 0.5); // the crowd needs 0.2 s to reach the line, and still counts until then
+  const kept = away.charge;
+  assert.ok(kept > 3 && kept < 4, `${kept}`);
+  assert.ok(away.x >= 0);
+  driveTo(away, 59, 0.5);
+  assert.equal(away.charge, kept, 'leaving the side freezes the count, it does not drain');
+  driveTo(away, 70, 0.5);
+  assert.equal(away.count, 18);
+  // Before the run-up nothing counts.
+  const early = driveTo(runAt(counted(), -0.5), 23);
+  assert.equal(early.charge, 0);
+});
+
+test('chargeOf shows the counted number on the next gate only; opOf leaves other sides alone', () => {
+  const run = runAt(counted(), -0.5);
+  const g = run.level.gates[0];
+  assert.equal(R.chargeOf(run, g, 'left'), 5);
+  driveTo(run, 48);
+  assert.equal(R.chargeOf(run, g, 'left'), 5 + 4);
+  assert.equal(R.chargeOf(run, g, 'right'), 8);
+  assert.deepEqual(R.opOf(g, 'right', 4), { op: 'add', n: 8 });
+  assert.deepEqual(R.opOf(g, 'left', 4.999999999999), { op: 'add', n: 10 }, 'float noise does not lose a soldier');
+  assert.deepEqual(R.opOf(g, 'left', 0), g.left);
+  // sideOutcome takes the charge from the crowd it is given.
+  assert.equal(R.sideOutcome({ count: 10, power: 1, charge: 6 }, g, 'left').count, 21);
+  assert.equal(R.sideOutcome({ count: 10, power: 1 }, g, 'left').count, 15);
+});
+
+test('a counter and a guard on one side: the fight first, then the counted number', () => {
+  const def = counted();
+  def.gates[0].guard = { side: 'left', count: 4, power: 1 };
+  const run = driveTo(runAt(def, -0.5), 70);
+  assert.equal(run.count, 10 - 4 + 5 + 6);
+});
+
+test('the counted number is capped at MAX_COUNT', () => {
+  const def = level({ length: 200, gates: [{ z: 150, left: { op: 'add', n: R.MAX_COUNT - 3 }, right: { op: 'add', n: 1 }, counter: { side: 'left', rate: 50, from: 10 } }] });
+  const run = driveTo(runAt(def, -0.5), 140);
+  assert.equal(R.chargeOf(run, run.level.gates[0], 'left'), R.MAX_COUNT);
+  assert.equal(driveTo(run, 160).count, R.MAX_COUNT);
+});
+
+test('parseLevel keeps a valid counter and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(counted()).gates[0].counter, { side: 'left', rate: 2, from: 24 });
+  for (const extra of [{ side: 'up' }, { rate: 0 }, { rate: -1 }, { rate: NaN }, { from: 0 }, { from: 60 }, { from: 61 }, { from: undefined }]) {
+    assert.throws(() => R.parseLevel(counted(extra)), /counter/, JSON.stringify(extra));
+  }
+  const mul = counted();
+  mul.gates[0].left = { op: 'mul', n: 2 };
+  assert.throws(() => R.parseLevel(mul), /only an add side/);
+  assert.throws(() => R.parseLevel(gateLevel({ full: { op: 'add', n: 1 }, counter: { side: 'left', rate: 1, from: 5 } })), /no counter/);
+  // No other gate inside the run-up, wherever it is listed.
+  const crowded = counted();
+  crowded.gates.unshift({ z: 30, full: { op: 'add', n: 1 } });
+  assert.throws(() => R.parseLevel(crowded), /run-up/);
+  const before = counted();
+  before.gates.push({ z: 24, full: { op: 'add', n: 1 } });
+  assert.throws(() => R.parseLevel(before), /run-up/, 'a gate right at from is inside');
+  const ok = counted();
+  ok.gates.push({ z: 20, full: { op: 'add', n: 1 } });
+  assert.equal(R.parseLevel(ok).gates.length, 2);
+});
+
+// ── Cannons: shots at where the crowd's centre is in its free room ──
+// A zone of 24 m (2 s) from z 12: a shot every 0.5 s (30 ticks) that lands 0.5 s later, hitting within 0.4 of u.
+const cannonLevel = (extra = {}) => level({ cannons: [{ z0: 12, z1: 36, side: 1, every: 0.5, delay: 0.5, w: 0.8, ...extra }] });
+const shots = (run) => run.events.filter((e) => e.type === 'shot');
+const blasts = (run) => run.events.filter((e) => e.type === 'blast');
+
+test('a crowd that stands still is hit by every shell', () => {
+  const run = runAt(cannonLevel(), 0, 100);
+  driveTo(run, 60);
+  assert.equal(shots(run).length, 4, 'one shot on entering, then every 0.5 s while in the zone');
+  assert.equal(blasts(run).length, 4, 'every shell comes down, the last ones after the zone');
+  assert.ok(blasts(run).every((e) => e.hit));
+  // 100 · 0.035 = 3.5 a shell, whole soldiers with the fractions carried over: 3, 4, 3, 3 → 13 in all
+  // (96.5·.035 = 3.38 → 3.88, …); whatever the split, it is CANNON_SHARE of what is left, four times.
+  const lost = blasts(run).reduce((k, e) => k + e.lost, 0);
+  assert.equal(run.count, 100 - lost);
+  assert.ok(Math.abs(lost - 100 * (1 - (1 - R.CANNON_SHARE) ** 4)) < 1.5, `${lost}`);
+  assert.equal(run.shells.length, 0);
+  // The first shot comes on the tick the crowd enters the zone and lands delay later.
+  assert.equal(shots(run)[0].land - (Math.ceil(12 * R.HZ / R.SPEED)), 30);
+});
+
+test('a crowd that moves away from the mark takes no damage', () => {
+  const run = runAt(cannonLevel(), 0, 100);
+  // Dodge like the autopilot: when a shell is in the air, run to the side farther from its mark.
+  while (run.status === 'running' && run.z < 60) {
+    const next = run.shells.slice().sort((a, b) => a.land - b.land)[0];
+    const room = 1 - R.radius(run.count);
+    const to = next ? (next.u > 0 ? -room : room) : run.target;
+    R.step(run, TICK, to);
+  }
+  assert.equal(blasts(run).length, 4);
+  assert.ok(blasts(run).every((e) => !e.hit && e.lost === 0));
+  assert.equal(run.count, 100);
+});
+
+test('the hit is judged by the centre in the free room: a big crowd can dodge too', () => {
+  // 400 soldiers: radius 0.9, the centre moves only ±0.1, yet ±0.1 is the whole room (u = ±1).
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  near(R.roomU(0.1, 400), 1);
+  near(R.roomU(-0.05, 400), -0.5);
+  const run = runAt(cannonLevel({ w: 0.8 }), -0.1, 400);
+  run.x = -0.1;
+  driveTo(run, 14, -0.1); // the first shell is aimed at u = −1
+  near(shots(run)[0].u, -1);
+  driveTo(run, 60, 0.1); // a 0.2 move takes 0.08 s
+  assert.equal(blasts(run)[0].hit, false);
+});
+
+test('the shield cuts what a shell takes; a lone soldier is lost in the end', () => {
+  const plain = driveTo(runAt(cannonLevel(), 0, 200), 60);
+  const shielded = R.newRun(cannonLevel(), { shield: 10 });
+  shielded.count = 200;
+  driveTo(shielded, 60);
+  assert.ok(200 - shielded.count < (200 - plain.count) * 0.5, `${200 - shielded.count} vs ${200 - plain.count}`);
+  // Long zone, shells every tick: a single soldier survives a while on the carried fractions, then falls.
+  const long = level({ length: 400, cannons: [{ z0: 10, z1: 390, side: -1, every: 1 / 60, delay: 0.1, w: 1 }] });
+  const lone = driveTo(runAt(long, 0, 1), 395);
+  assert.equal(lone.status, 'lost');
+  assert.equal(lone.reason, 'crowd');
+});
+
+test('cannons are deterministic however the steps are cut', () => {
+  const a = runAt(cannonLevel(), 0, 77);
+  const b = runAt(cannonLevel(), 0, 77);
+  while (a.z < 60) R.step(a, TICK, 0.3);
+  let i = 0;
+  while (b.z < 60) R.step(b, [0.001, 0.05, 0.2, 0.013][i++ % 4], 0.3);
+  assert.equal(a.count, b.count);
+  assert.deepEqual(blasts(a), blasts(b));
+});
+
+test('parseLevel fills in missing cannons, keeps valid ones and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(level()).cannons, []);
+  assert.deepEqual(R.parseLevel(cannonLevel()).cannons, [{ z0: 12, z1: 36, side: 1, every: 0.5, delay: 0.5, w: 0.8 }]);
+  assert.equal(R.cannonAt(R.parseLevel(cannonLevel()), 20).z0, 12);
+  assert.equal(R.cannonAt(R.parseLevel(cannonLevel()), 36), null);
+  const bad = [
+    { z0: 36, z1: 12 }, { z0: 0 }, { z1: 100 }, { side: 0 }, { side: 'left' }, { every: 0 }, { delay: -1 },
+    { w: 0 }, { w: 1.5 }, { every: NaN },
+  ];
+  for (const extra of bad) assert.throws(() => R.parseLevel(cannonLevel(extra)), /cannon/, JSON.stringify(extra));
+  assert.throws(() => R.parseLevel(level({ cannons: {} })), /cannons/);
+  // A cannon zone may not overlap a platform or another cannon.
+  const over = cannonLevel();
+  over.platforms = [{ z0: 30, z1: 40, w: 1, A: 0, omega: 0, phi: 0 }];
+  assert.throws(() => R.parseLevel(over), /zones overlap/);
+  const two = cannonLevel();
+  two.cannons.push({ z0: 20, z1: 50, side: -1, every: 1, delay: 1, w: 0.5 });
+  assert.throws(() => R.parseLevel(two), /zones overlap/);
+  const after = cannonLevel();
+  after.platforms = [{ z0: 36, z1: 40, w: 1, A: 0, omega: 0, phi: 0 }];
+  assert.equal(R.parseLevel(after).platforms.length, 1, 'touching is fine');
+});
+
+// ── Forks: the crowd keeps to the lane it entered, every gate inside goes by that lane ──
+// A fork on [20, 50) with two gate pairs inside: left ×2 then +1, right +10 then +1.
+const forkLevel = (extra = {}) => level({
+  gates: [
+    { z: 30, left: { op: 'mul', n: 2 }, right: { op: 'add', n: 10 } },
+    { z: 40, left: { op: 'add', n: 1 }, right: { op: 'add', n: 1 } },
+  ],
+  forks: [{ z0: 20, z1: 50 }],
+  ...extra,
+});
+
+test('a crowd keeps to the lane its centre was in at the fork', () => {
+  const run = runAt(forkLevel(), -0.3, 20);
+  driveTo(run, 25, 0.8); // asked to cross to the right: before the fork it gets past 0
+  assert.ok(run.x > 0, `${run.x}`);
+  assert.equal(run.lane, 'right');
+  const left = runAt(forkLevel(), -0.5, 20);
+  driveTo(left, 21, -0.5);
+  assert.equal(left.lane, 'left');
+  // Inside, it cannot cross 0 however hard it steers; the gates go by the lane.
+  let max = -Infinity;
+  driveTo(left, 49.5, (r) => { max = Math.max(max, r.x); return 0.9; });
+  assert.equal(max, 0, 'pressed against the divider, never past it');
+  const gates = left.events.filter((e) => e.type === 'gate');
+  assert.deepEqual(gates.map((e) => e.side), ['left', 'left'], 'x = 0 on the left lane is still the left');
+  assert.equal(left.count, 20 * 2 + 1);
+  const fork = left.events.find((e) => e.type === 'fork');
+  assert.deepEqual(fork, { type: 'fork', z: 20, lane: 'left' });
+});
+
+test('past the fork the crowd moves freely from where it was, with no jump', () => {
+  const run = runAt(forkLevel(), -0.5, 20);
+  driveTo(run, 49.5, (r) => (r.z < 20 ? -0.5 : 0.9));
+  assert.equal(run.lane, 'left');
+  assert.equal(run.x, 0);
+  let prev = run.x;
+  let jump = 0;
+  driveTo(run, 60, (r) => { jump = Math.max(jump, Math.abs(r.x - prev)); prev = r.x; return 0.9; });
+  assert.ok(jump <= STEER * TICK + 1e-12, `${jump}`);
+  assert.equal(run.x, 1 - R.radius(run.count), 'free to cross after z1, up to the edge');
+  assert.equal(run.lane, null);
+  assert.equal(run.fork, null);
+  assert.equal(run.events.filter((e) => e.type === 'merge').length, 1);
+});
+
+test('a centre on 0 at the fork takes the right lane; the right lane holds x ≥ 0', () => {
+  const run = runAt(forkLevel(), 0, 20);
+  let min = Infinity;
+  driveTo(run, 49.5, (r) => { if (r.z >= 20) min = Math.min(min, r.x); return r.z < 20 ? 0 : -0.9; });
+  assert.equal(run.lane, 'right');
+  assert.equal(min, 0);
+  assert.equal(run.count, 20 + 10 + 1);
+});
+
+test('forks are deterministic however the steps are cut', () => {
+  const a = runAt(forkLevel(), 0.05, 30);
+  const b = runAt(forkLevel(), 0.05, 30);
+  while (a.z < 60) R.step(a, TICK, -0.6);
+  let i = 0;
+  while (b.z < 60) R.step(b, [0.001, 0.05, 0.2, 0.013][i++ % 4], -0.6);
+  assert.equal(a.count, b.count);
+  assert.equal(a.x, b.x);
+});
+
+test('parseLevel fills in missing forks, keeps valid ones and rejects bad ones', () => {
+  assert.deepEqual(R.parseLevel(level()).forks, []);
+  const L = R.parseLevel(forkLevel());
+  assert.deepEqual(L.forks, [{ z0: 20, z1: 50 }]);
+  assert.equal(R.forkAt(L, 20).z0, 20);
+  assert.equal(R.forkAt(L, 49.9).z0, 20);
+  assert.equal(R.forkAt(L, 50), null);
+  assert.equal(R.forkAt(L, 19.9), null);
+  for (const f of [{ z0: 50, z1: 20 }, { z0: 0, z1: 20 }, { z0: 20, z1: 100 }, { z0: 20, z1: 20.5 }, { z0: 'a', z1: 30 }]) {
+    assert.throws(() => R.parseLevel(forkLevel({ forks: [f] })), /fork 0/, JSON.stringify(f));
+  }
+  assert.throws(() => R.parseLevel(level({ forks: {} })), /forks/);
+  // Only plain gate pairs inside.
+  const inside = (gate) => forkLevel({ gates: [{ z: 30, left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 }, ...gate }] });
+  assert.throws(() => R.parseLevel(inside({ guard: { side: 'left', count: 3, power: 1 } })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(inside({ counter: { side: 'left', rate: 5, from: 22 } })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(forkLevel({ gates: [{ z: 30, full: { op: 'add', n: 1 } }] })), /only plain gate pairs/);
+  assert.throws(() => R.parseLevel(forkLevel({ obstacles: [{ z: 25, x0: -0.2, x1: 0.2, kind: 'wall' }] })), /obstacle inside/);
+  assert.throws(() => R.parseLevel(forkLevel({ recruits: [{ z: 25, x: 0.5, n: 3 }] })), /recruits inside/);
+  // Just outside is fine.
+  assert.equal(R.parseLevel(forkLevel({ obstacles: [{ z: 50, x0: -0.2, x1: 0.2, kind: 'wall' }] })).obstacles.length, 1);
+  // No overlap with a platform, a cannon or another fork.
+  assert.throws(() => R.parseLevel(forkLevel({ platforms: [{ z0: 45, z1: 55, w: 1, A: 0, omega: 0, phi: 0 }] })), /zones overlap/);
+  assert.throws(() => R.parseLevel(forkLevel({ cannons: [{ z0: 10, z1: 21, side: 1, every: 0.5, delay: 0.5, w: 0.8 }] })), /zones overlap/);
+  assert.throws(() => R.parseLevel(forkLevel({ forks: [{ z0: 20, z1: 50 }, { z0: 49, z1: 60 }] })), /zones overlap/);
+});
+
+test('runSide: the lane inside the fork, the centre elsewhere', () => {
+  const run = runAt(forkLevel({ gates: [{ z: 60, left: { op: 'add', n: 1 }, right: { op: 'add', n: 2 } }] }), -0.5, 20);
+  driveTo(run, 21, -0.5);
+  const g = { z: 30, left: {}, right: {} };
+  assert.equal(R.runSide(run, g), 'left');
+  run.x = 0.3; // not reachable in play, but the lane still decides
+  assert.equal(R.runSide(run, g), 'left');
+  assert.equal(R.runSide(run, { z: 60, left: {}, right: {} }), 'right', 'a gate past the fork goes by the centre');
+});
+
+test('the autopilot picks a fork by the whole lane, not by its first gate', () => {
+  // Left: −5 then ×3 (20 → 45); right: +10 then +1 (20 → 31). The first row favours the right: a trap.
+  const def = forkLevel({
+    gates: [
+      { z: 30, left: { op: 'sub', n: 5 }, right: { op: 'add', n: 10 } },
+      { z: 40, left: { op: 'mul', n: 3 }, right: { op: 'add', n: 1 } },
+    ],
+  });
+  const L = R.parseLevel(def);
+  const crowd = { count: 20, power: 1 };
+  assert.equal(R.laneStrength(crowd, L, L.forks[0], 'left'), 45);
+  assert.equal(R.laneStrength(crowd, L, L.forks[0], 'right'), 31);
+  assert.equal(R.laneStrength({ count: 4, power: 1 }, L, L.forks[0], 'left'), 0, 'a lane that wipes the crowd out');
+  for (const [mode, lane, count] of [['best', 'left', 45], ['worst', 'right', 31]]) {
+    const run = runAt(def, 0.5, 20);
+    while (run.status === 'running' && run.z < 60) R.step(run, TICK, R.pilotTarget(run, mode));
+    assert.equal(run.count, count, mode);
+    const fork = R.newRun(def, {});
+    fork.count = 20;
+    assert.equal(R.forkLane(fork, fork.level.forks[0], mode), lane, mode);
+  }
+});
+
+test('dodgeTarget keeps the way to the next thing clear of a shell still in the air', () => {
+  // 537 soldiers: radius 0.9, the centre has ±0.1. A shell aimed at u = 1 (reach 0.38 + margin) lands in 0.5 s.
+  const run = runAt(level(), -0.1, 537);
+  run.shells = [{ u: 1, x: 0.1, w: 0.76, fired: 0, land: 30 }];
+  assert.equal(R.dodgeTarget(run), null, 'clear of it at u = −1');
+  assert.equal(R.dodgeTarget(run, -0.05), null, 'going somewhere clear of it too');
+  const stop = R.dodgeTarget(run, 0.06); // u = 0.6 is within reach
+  assert.ok(stop !== null && 1 - R.roomU(stop, 537) > 0.38 + 0.05, `${stop}`);
+  // Heading for x = 0.06 the whole time, it stops at the edge and is not hit.
+  let hit = null;
+  while (run.ticks < 31) {
+    const d = R.dodgeTarget(run, 0.06);
+    R.step(run, TICK, d === null ? 0.06 : d);
+    for (const e of run.events) if (e.type === 'blast') hit = e.hit;
+    run.events.length = 0;
+  }
+  assert.equal(hit, false);
+  // Inside the reach it runs for the far side.
+  run.shells = [{ u: 0.1, x: 0, w: 0.8, fired: 0, land: run.ticks + 30 }];
+  run.x = 0.01;
+  assert.equal(R.dodgeTarget(run, 0.05), -(1 - R.radius(537)));
+});
+
+test('a shell still in the air when the crowd reaches the finish never lands: the battle goes on as usual', () => {
+  // The zone runs to 2 m short of the 40 m finish; shells take a whole second to come down.
+  const def = level({ length: 40, cannons: [{ z0: 20, z1: 38, side: 1, every: 0.25, delay: 1, w: 1 }] });
+  const run = driveTo(runAt(def, 0, 100), 100);
+  assert.equal(run.status, 'battle');
+  assert.ok(run.shells.length > 0, 'shells were in the air at the finish');
+  const landed = run.events.filter((e) => e.type === 'blast').length;
+  const count = run.count;
+  R.step(run, 1, 0); // nothing moves once the run is at the finish
+  assert.equal(run.count, count);
+  assert.equal(run.events.filter((e) => e.type === 'blast').length, landed);
+  assert.equal(R.finishBattle(run).won, true);
+});
+
 test('overlap is the covered share of the span', () => {
   assert.equal(R.overlap(-1, 1, -1, 1), 1);
   assert.equal(R.overlap(-1, 1, 0, 5), 0.5);

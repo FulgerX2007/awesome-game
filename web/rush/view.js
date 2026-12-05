@@ -175,10 +175,42 @@
     return out('done', rest / T.tail, plan.oursEnd, plan.enemyEnd, plan.bossEnd);
   }
 
+  // ── Cannons ──
+  // Turrets stand along a cannon zone on its side, every TURRET_GAP metres; a shell flies from the first one at
+  // least SHELL_LEAD metres ahead of where the crowd was when it fired (the last one if none is).
+  const TURRET_GAP = 12;
+  const SHELL_LEAD = 6;
+  const SHELL_ARC = 3.5; // metres the arc rises at its top
+  function turretZs(c) {
+    const n = Math.max(1, Math.round((c.z1 - c.z0) / TURRET_GAP));
+    const step = (c.z1 - c.z0) / n;
+    return Array.from({ length: n }, (_, i) => c.z0 + step * (i + 0.5));
+  }
+  // Where a shell is at a tick: k (0 just fired … 1 landed), its point on the arc {x, z, h} and its mark on the
+  // track — the spot the crowd's centre must leave, sized for the crowd as it is now: centre markX, half-width
+  // markHalf, both in track units, at zLand (where the crowd will be when it lands). markR grows as it falls.
+  function shellArc(sh, tick, count, c) {
+    const k = clamp((tick - sh.fired) / Math.max(1, sh.land - sh.fired), 0, 1);
+    const room = 1 - Core.radius(count);
+    const markX = sh.u * room;
+    const markHalf = (sh.w / 2) * room;
+    const zFire = (sh.fired * Core.SPEED) / Core.HZ;
+    const zLand = (sh.land * Core.SPEED) / Core.HZ;
+    const zs = turretZs(c);
+    const fromZ = zs.find((z) => z >= zFire + SHELL_LEAD) || zs[zs.length - 1];
+    const from = { x: c.side * 1.15, z: fromZ, h: 1.3 };
+    const pos = {
+      x: from.x + (markX - from.x) * k,
+      z: from.z + (zLand - from.z) * k,
+      h: from.h * (1 - k) + 4 * SHELL_ARC * k * (1 - k),
+    };
+    return { k, markX, markHalf, markR: Math.max(0.06, markHalf) * (0.35 + 0.65 * k), zLand, from, pos };
+  }
+
   const api = {
     CAM_BACK, HORIZON, GROUND, HALF_M, NEAR, FAR, MAX_SOLDIERS, DEPTH_SQUASH, BATTLE,
     clamp, viewport, trackHalf, focal, horizonY, groundY, project, unproject, crowdLayout, armyLayout,
-    fmt, fmtPower, opLabel, goodOp, battlePlan, battleAt,
+    fmt, fmtPower, opLabel, goodOp, battlePlan, battleAt, TURRET_GAP, turretZs, shellArc,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RushView = api;

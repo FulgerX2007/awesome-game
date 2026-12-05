@@ -317,3 +317,21 @@ test('record keeps the best stars of every level', () => {
   R.record(old, finish(18));
   assert.deepEqual(old.stars, [2, 1, 1]);
 });
+
+test('a save from before the new track content loads as it was, and a weaker replay keeps the stars it had', () => {
+  const old = { v: 1, level: 25, best: 24, coins: 640, upgrades: { start: 4, weapon: 4, shield: 3, income: 3 }, stars: Array(24).fill(3) };
+  const st = memStorage({ [R.SAVE_KEY]: JSON.stringify(old) });
+  const save = R.loadSave(st);
+  assert.deepEqual(save, old);
+  for (const n of [11, 14, 17, 21, 25]) assert.equal(R.newRun(n, save.upgrades).level.num, n, `level ${n} opens`);
+  // Replaying level 12 (now with guards) badly: a win with one star keeps the three it had.
+  const run = R.newRun(12, save.upgrades);
+  run.count = 1000;
+  while (run.status === 'running') R.step(run, 0.25, 0);
+  run.par = R.strength(run) * 10; // far below par: one star
+  R.record(save, run);
+  assert.equal(R.starsFor(run), 1);
+  assert.equal(save.stars[11], 3);
+  assert.equal(save.best, 24);
+  assert.equal(save.level, 25);
+});

@@ -132,6 +132,35 @@
       [72, 76, 79].forEach((m, k) => tone(freq(m), { at: k * 0.05, d: 0.14, vol: 0.06, type: 'triangle' }));
       noise({ d: 0.12, vol: 0.06, f: 3000, q: 1.5, sweep: 6000 });
     },
+    charge({ k = 1 } = {}) { // a counter steps up: a short tick that climbs with every step
+      const step = Math.max(0, Math.min(24, Math.round(Number(k) || 0)));
+      tone(freq(72 + step), { d: 0.06, vol: 0.04, type: 'square' });
+      noise({ d: 0.03, vol: 0.04, f: 5000, q: 3 });
+    },
+    shot() { // a cannon fires: a dull boom and the start of a whistle
+      noise({ d: 0.18, vol: 0.18, f: 220, q: 0.8, type: 'lowpass' });
+      const f = vary(1300, 0.06);
+      tone(f, { at: 0.05, d: 0.4, vol: 0.025, to: f * 0.6 });
+    },
+    fork() { // into a fork: the click of a switch and a short two-note sign
+      noise({ d: 0.05, vol: 0.12, f: 2600, q: 2 });
+      tone(freq(74), { at: 0.03, d: 0.1, vol: 0.05, type: 'triangle' });
+      tone(freq(79), { at: 0.11, d: 0.14, vol: 0.05, type: 'triangle' });
+    },
+    blast({ hit = false } = {}) { // the shell comes down: a burst; a crunch on top if it caught the crowd
+      noise({ d: 0.35, vol: 0.22, f: 900, q: 0.6, sweep: 120 });
+      tone(vary(90), { d: 0.3, vol: 0.1, type: 'triangle', to: 40 });
+      if (hit) noise({ at: 0.03, d: 0.16, vol: 0.25, f: 1800, q: 0.9, sweep: 500 });
+    },
+    guard({ won = true } = {}) { // a skirmish with a guard: a thump and a quick run of clangs; a lost one ends low
+      noise({ d: 0.12, vol: 0.22, f: 180, q: 0.7, type: 'lowpass' });
+      for (let i = 0; i < 3; i++) {
+        const f = vary(1400, 0.15);
+        noise({ at: 0.04 + i * 0.06, d: 0.05, vol: 0.12, f: 4000, q: 2.5 });
+        tone(f, { at: 0.04 + i * 0.06, d: 0.08, vol: 0.03, type: 'square', to: f * 0.8 });
+      }
+      if (!won) tone(freq(48), { at: 0.22, d: 0.5, vol: 0.06, type: 'sawtooth', to: freq(41) });
+    },
     star({ n = 1 } = {}) { // the result's stars light up one after another
       const k = Math.max(0, Math.min(3, Math.round(Number(n) || 0)));
       for (let i = 0; i < k; i++) tone(freq(81 + 4 * i), { at: 0.25 + 0.2 * i, d: 0.3, vol: 0.06, type: 'triangle' });
@@ -160,7 +189,7 @@
       tone(freq(43), { at: 0.6, d: 0.8, vol: 0.06, type: 'sawtooth', to: freq(38) });
     },
   };
-  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, battle: 500, clash: 110, coin: 90 };
+  const GAPS = { gate: 60, hit: 90, fall: 250, recruit: 80, guard: 120, charge: 60, shot: 120, blast: 120, fork: 300, battle: 500, clash: 110, coin: 90 };
 
   function play(name, opts) {
     if (!state.enabled || !Object.prototype.hasOwnProperty.call(SOUNDS, name) || !ensure()) return;

@@ -25,6 +25,8 @@
   const OPS = ['add', 'sub', 'mul', 'div', 'pow'];
   const KINDS = ['saw', 'wall'];
   const KIND_RATE = { saw: 0.5, wall: 1 };
+  const CANNON_SHARE = 0.05; // share of the crowd a shell takes before the shield (tools/rush/cannon-tune.cjs)
+  const DODGE_MARGIN = 0.05;  // the autopilot dodges a shell aimed this much wider than it hits
 
   const radius = (count) => Math.min(0.9, 0.08 * Math.sqrt(Math.max(0, count)));
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -38,12 +40,24 @@
   }
 
   // ── Level format ──
-  // { num, length, gates: [{z, left, right} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
+  // { num, length, gates: [{z, left, right, guard?, counter?} | {z, full}], obstacles: [{z, x0, x1, kind, A?, omega?, phi?}],
   //   platforms: [{z0, z1, w, A, omega, phi}], recruits: [{z, x, n}], enemy: {count, power}, boss: null | {hp} }
   // num is the level number (1-based, default 1): it sets the coin bonus.
   // A saw with A > 0 slides across the track: its span is shifted by A·sin(omega·t + phi) and stays on the track.
   // Recruits are n soldiers waiting at x: the crowd takes them in if its edge comes within RECRUIT_REACH.
+  // cannons: [{z0, z1, side, every, delay, w}] (optional, filled in empty): while the crowd is on [z0, z1) a cannon
+  // on that side of the track fires every `every` s at where the crowd's centre is in its free room
+  // (u = x / (1 − r)); the shell lands `delay` s later and takes CANNON_SHARE of the crowd (times the shield) if the
+  // centre is still within w/2 of that u.
+  // forks: [{z0, z1}] (optional, filled in empty): a divider splits the track on [z0, z1). The crowd keeps to the
+  // lane its centre was in at z0 (x < 0 left, else right): inside, its centre cannot cross 0, and every gate there
+  // takes the lane's side. A fork holds only gate pairs (no guard, counter or full gate), no obstacles or recruits.
+  // Zones — platforms, cannons and forks — never overlap.
   // A gate op is {op: 'add'|'sub'|'mul'|'div'|'pow', n}: add/sub take n ≥ 1, mul/div 2–3, pow is always +1.
+  // A gate pair may have a guard {side, count, power}: an enemy squad in front of that side. The crowd that takes
+  // the side first fights it (losing guard strength / its weapon level, no shield), then takes the side's op.
+  // A gate pair may have a counter {side, rate, from} on an add side: while the crowd's centre is on that side on
+  // [from, z), its n grows by rate a second. No other gate may stand in the run-up [from, z).
   function checkOp(g, what) {
     if (!g || typeof g !== 'object') throw new Error(`${what}: not a gate op`);
     if (!OPS.includes(g.op)) throw new Error(`${what}: unknown op ${g.op}`);
@@ -55,6 +69,26 @@
     if ((g.op === 'add' || g.op === 'sub') && (g.n < 1 || g.n > MAX_COUNT)) throw new Error(`${what}: n out of range`);
     if ((g.op === 'mul' || g.op === 'div') && (g.n < 2 || g.n > 3)) throw new Error(`${what}: n must be 2 or 3`);
     return { op: g.op, n: g.n };
+  }
+
+  // A guard is an enemy squad standing in front of one side of a gate pair: { side, count, power }.
+  function checkGuard(gd, what) {
+    if (!gd || typeof gd !== 'object') throw new Error(`${what}: not an object`);
+    if (gd.side !== 'left' && gd.side !== 'right') throw new Error(`${what}: side must be left or right`);
+    if (!Number.isInteger(gd.count) || gd.count < 1 || gd.count > MAX_COUNT) throw new Error(`${what}: bad count`);
+    if (!isNum(gd.power) || gd.power <= 0) throw new Error(`${what}: bad power`);
+    return { side: gd.side, count: gd.count, power: gd.power };
+  }
+
+  // A counter makes one side of a gate pair grow while the crowd runs on that side towards it:
+  // { side, rate, from } — the side's op must be add; its n grows by rate per second on [from, z).
+  function checkCounter(c, gate, what) {
+    if (!c || typeof c !== 'object') throw new Error(`${what}: not an object`);
+    if (c.side !== 'left' && c.side !== 'right') throw new Error(`${what}: side must be left or right`);
+    if (gate[c.side].op !== 'add') throw new Error(`${what}: only an add side counts up`);
+    if (!isNum(c.rate) || c.rate <= 0) throw new Error(`${what}: bad rate`);
+    if (!isNum(c.from) || c.from <= 0 || c.from >= gate.z) throw new Error(`${what}: from must be in (0, z)`);
+    return { side: c.side, rate: c.rate, from: c.from };
   }
 
   const list = (v, what) => {
@@ -75,10 +109,20 @@
       if (!g || !inTrack(g.z)) throw new Error(`${what}: bad z`);
       if (g.full !== undefined) {
         if (g.left !== undefined || g.right !== undefined) throw new Error(`${what}: full and sides together`);
+        if (g.guard !== undefined) throw new Error(`${what}: a full gate has no guard`);
+        if (g.counter !== undefined) throw new Error(`${what}: a full gate has no counter`);
         return { z: g.z, full: checkOp(g.full, what) };
       }
-      return { z: g.z, left: checkOp(g.left, `${what} left`), right: checkOp(g.right, `${what} right`) };
+      const out = { z: g.z, left: checkOp(g.left, `${what} left`), right: checkOp(g.right, `${what} right`) };
+      if (g.guard !== undefined) out.guard = checkGuard(g.guard, `${what} guard`);
+      if (g.counter !== undefined) out.counter = checkCounter(g.counter, out, `${what} counter`);
+      return out;
     });
+    gates.sort((a, b) => a.z - b.z);
+    // A counter's run-up holds no other gate: the gate it charges is always the next one.
+    for (let i = 1; i < gates.length; i++) {
+      if (gates[i].counter && gates[i - 1].z >= gates[i].counter.from) throw new Error(`gate at ${gates[i].z}: another gate in its counter's run-up`);
+    }
 
     const obstacles = list(def.obstacles, 'obstacles').map((o, i) => {
       const what = `obstacle ${i}`;
@@ -114,6 +158,33 @@
       if (byZ0[i].z0 < byZ0[i - 1].z1) throw new Error('level: platforms overlap');
     }
 
+    const cannons = list(def.cannons, 'cannons').map((c, i) => {
+      const what = `cannon ${i}`;
+      if (!c || !isNum(c.z0) || !isNum(c.z1) || c.z0 <= 0 || c.z1 <= c.z0 || c.z1 >= length) throw new Error(`${what}: bad z0/z1`);
+      if (c.side !== -1 && c.side !== 1) throw new Error(`${what}: side must be -1 or 1`);
+      if (!isNum(c.every) || c.every <= 0) throw new Error(`${what}: bad every`);
+      if (!isNum(c.delay) || c.delay <= 0) throw new Error(`${what}: bad delay`);
+      if (!isNum(c.w) || c.w <= 0 || c.w > 1) throw new Error(`${what}: bad w`);
+      return { z0: c.z0, z1: c.z1, side: c.side, every: c.every, delay: c.delay, w: c.w };
+    }).sort((a, b) => a.z0 - b.z0);
+    const forks = list(def.forks, 'forks').map((f, i) => {
+      const what = `fork ${i}`;
+      if (!f || !isNum(f.z0) || !isNum(f.z1) || f.z0 <= 0 || f.z1 - f.z0 < 1 || f.z1 >= length) throw new Error(`${what}: bad z0/z1`);
+      const inside = (z) => z >= f.z0 && z < f.z1;
+      for (const g of gates) {
+        if (!inside(g.z)) continue;
+        if (g.full || g.guard || g.counter) throw new Error(`${what}: only plain gate pairs inside`);
+      }
+      if (obstacles.some((o) => inside(o.z))) throw new Error(`${what}: an obstacle inside`);
+      if (recruits.some((rc) => inside(rc.z))) throw new Error(`${what}: recruits inside`);
+      return { z0: f.z0, z1: f.z1 };
+    }).sort((a, b) => a.z0 - b.z0);
+    // Zones (platforms, cannons, forks) never overlap: the track does one thing at a time.
+    const zones = [...byZ0, ...cannons, ...forks].sort((a, b) => a.z0 - b.z0);
+    for (let i = 1; i < zones.length; i++) {
+      if (zones[i].z0 < zones[i - 1].z1) throw new Error('level: zones overlap');
+    }
+
     const e = def.enemy;
     if (!e || !Number.isInteger(e.count) || e.count < 0 || !isNum(e.power) || e.power <= 0) throw new Error('level: bad enemy');
     let boss = null;
@@ -131,10 +202,12 @@
     return {
       num,
       length,
-      gates: gates.sort((a, b) => a.z - b.z),
+      gates,
       obstacles: obstacles.sort((a, b) => a.z - b.z),
       platforms: byZ0,
       recruits: recruits.sort((a, b) => a.z - b.z),
+      cannons,
+      forks,
       enemy: { count: e.count, power: e.power },
       boss,
     };
@@ -172,6 +245,11 @@
       gateIdx: 0,    // next gate / obstacle to cross: each one is crossed at most once
       obstIdx: 0,
       recruitIdx: 0,
+      charge: 0,     // what the counter of the next gate has counted up (soldiers, fractional)
+      shells: [],    // cannon shells in the air: { u, x, w, fired, land } (the ticks it was fired and comes down)
+      blastAcc: 0,   // fractional soldiers already taken by shells
+      fork: null,    // the fork the crowd is in, and its lane there ('left' | 'right')
+      lane: null,
       status: 'running', // 'running' → 'battle' at the finish line → 'won' | 'lost' (finishBattle), or 'lost'
       reason: null,      // why it was lost: 'crowd' | 'army' | 'boss'
       result: null,      // set by finishBattle
@@ -193,6 +271,8 @@
 
   // The op the crowd takes at a gate: the side its centre is on (x < 0 is left, x ≥ 0 right).
   const gateSide = (g, x) => (g.full ? 'full' : x < 0 ? 'left' : 'right');
+  // The side a run takes at a gate: inside a fork the lane decides, elsewhere the centre.
+  const runSide = (run, g) => (run.fork && !g.full && g.z >= run.fork.z0 && g.z < run.fork.z1 ? run.lane : gateSide(g, run.x));
 
   function lose(run) {
     run.count = 0;
@@ -200,16 +280,53 @@
     run.reason = 'crowd';
   }
 
-  function crossGate(run, g) {
-    const side = gateSide(g, run.x);
+  // Soldiers a crowd of the given weapon level loses beating a guard: its strength over ours, rounded up.
+  // A tie or worse takes the whole crowd (the guard must be strictly weaker, as at the finish).
+  const guardLoss = (gd, power) => Math.ceil((gd.count * gd.power) / power - EPS);
+
+  // What taking one side of a gate does to a crowd { count, power }: the fight with the guard on that side, if any
+  // (no shield: it is a battle), then the side's op. Returns { count, power, fight } where fight is the soldiers
+  // the guard took. The gate crossing, the autopilot, the tie check and the bots all go through here.
+  function sideOutcome(crowd, g, side) {
+    let count = crowd.count;
+    let fight = 0;
+    const gd = g.guard;
+    if (gd && gd.side === side) {
+      fight = Math.min(count, guardLoss(gd, crowd.power));
+      count -= fight;
+      if (count <= 0) return { count: 0, power: crowd.power, fight };
+    }
+    const after = applyOp(count, crowd.power, opOf(g, side, crowd.charge));
+    return { count: after.count, power: after.power, fight };
+  }
+
+  // The op a side applies: a counter's side adds what it has counted up so far (charge, whole soldiers only).
+  function opOf(g, side, charge = 0) {
     const op = g[side];
+    if (!g.counter || g.counter.side !== side || !(charge > 0)) return op;
+    return { op: op.op, n: Math.min(MAX_COUNT, op.n + Math.floor(charge + EPS)) };
+  }
+
+  // The number shown on a side right now: a counter's side counts up while the run charges it.
+  const chargeOf = (run, g, side) => opOf(g, side, run.level.gates[run.gateIdx] === g ? run.charge : 0).n;
+
+  function crossGate(run, g) {
+    const side = runSide(run, g);
+    const op = opOf(g, side, run.charge);
+    const res = sideOutcome(run, g, side);
+    run.charge = 0;
+    if (res.fight > 0) {
+      const won = res.fight < run.count;
+      run.events.push({ type: 'guard', z: g.z, side, lost: res.fight, won });
+      run.count -= res.fight;
+      if (!won) { lose(run); return; }
+    }
     const before = { count: run.count, power: run.power };
-    const after = applyOp(run.count, run.power, op);
-    run.count = after.count;
-    run.power = after.power;
+    run.count = res.count;
+    run.power = res.power;
     run.events.push({
-      type: 'gate', z: g.z, side, op: op.op, n: op.n, before: before.count, after: Math.max(0, after.count),
-      good: after.count * after.power > before.count * before.power,
+      type: 'gate', z: g.z, side, op: op.op, n: op.n, before: before.count, after: Math.max(0, res.count),
+      good: res.count * res.power > before.count * before.power,
     });
     if (run.count <= 0) lose(run);
   }
@@ -275,7 +392,17 @@
     const r = radius(run.count);
     const d = run.target - run.x;
     const max = STEER * TICK;
-    run.x = clamp(run.x + clamp(d, -max, max), -(1 - r), 1 - r);
+    run.x = clamp(run.x + clamp(d, -max, max), run.lane === 'right' ? 0 : -(1 - r), run.lane === 'left' ? 0 : 1 - r);
+
+    // Into a fork: the lane is the side the centre is on as the crowd reaches z0 (before the gates at z0).
+    if (!run.fork) {
+      const f = forkAt(L, run.z);
+      if (f) {
+        run.fork = f;
+        run.lane = run.x < 0 ? 'left' : 'right';
+        run.events.push({ type: 'fork', z: f.z0, lane: run.lane });
+      }
+    }
 
     // Gates, obstacles and recruits in (prevZ, z], in order of z (at the same z: gate, obstacle, recruits).
     const due = (it) => (it && it.z <= run.z && it.z > prevZ ? it.z : Infinity);
@@ -294,6 +421,24 @@
     }
     if (run.status !== 'running') return;
 
+    // Out of a fork once past z1 (after the gates this tick, so one at the very end still goes by the lane).
+    if (run.fork && run.z >= run.fork.z1) {
+      run.events.push({ type: 'merge', z: run.fork.z1 });
+      run.fork = null;
+      run.lane = null;
+    }
+
+    if (!cannonTick(run)) return;
+
+    // A counter ahead counts up while the crowd's centre is on its side inside the run-up.
+    const cg = L.gates[run.gateIdx];
+    if (cg && cg.counter && run.z >= cg.counter.from && runSide(run, cg) === cg.counter.side) {
+      const was = Math.floor(run.charge + EPS);
+      run.charge = Math.min(MAX_COUNT - cg[cg.counter.side].n, run.charge + cg.counter.rate * TICK);
+      const now = Math.floor(run.charge + EPS);
+      if (now > was) run.events.push({ type: 'charge', z: cg.z, n: cg[cg.counter.side].n + now });
+    }
+
     const p = platformAt(L, run.z);
     if (p) {
       run.fallAcc += run.count * uncovered(run.x, run.count, p, t) * FALL_RATE * TICK * run.shield;
@@ -309,6 +454,48 @@
     }
 
     if (run.z >= L.length) run.status = 'battle';
+  }
+
+  // Cannons, once a tick: shells due now come down, then a cannon whose zone the crowd is in may fire.
+  // Returns false when the crowd is lost.
+  const ticksOf = (s) => Math.max(1, Math.round(s * HZ));
+  const roomU = (x, count) => x / (1 - radius(count)); // −1 … 1 across the room the crowd's centre has
+  const forkAt = (level, z) => {
+    for (const f of level.forks) if (z >= f.z0 && z < f.z1) return f;
+    return null;
+  };
+  const cannonAt = (level, z) => {
+    for (const c of level.cannons) if (z >= c.z0 && z < c.z1) return c;
+    return null;
+  };
+  function cannonTick(run) {
+    if (run.shells.length) {
+      const keep = [];
+      for (const sh of run.shells) {
+        if (sh.land !== run.ticks) { keep.push(sh); continue; }
+        const hit = Math.abs(roomU(run.x, run.count) - sh.u) < sh.w / 2;
+        let lost = 0;
+        if (hit) {
+          run.blastAcc += run.count * CANNON_SHARE * run.shield;
+          lost = Math.min(run.count, Math.floor(run.blastAcc + EPS));
+          run.blastAcc -= lost;
+          run.count -= lost;
+        }
+        run.events.push({ type: 'blast', u: sh.u, x: sh.x, hit, lost });
+        if (run.count <= 0) { run.shells = keep; lose(run); return false; }
+      }
+      run.shells = keep;
+    }
+    const c = cannonAt(run.level, run.z);
+    if (c) {
+      const t0 = Math.ceil((c.z0 * HZ) / SPEED - EPS); // the tick the crowd enters the zone
+      if ((run.ticks - t0) % ticksOf(c.every) === 0) {
+        const sh = { u: roomU(run.x, run.count), x: run.x, w: c.w, fired: run.ticks, land: run.ticks + ticksOf(c.delay) };
+        run.shells.push(sh);
+        run.events.push({ type: 'shot', u: sh.u, x: sh.x, side: c.side, land: sh.land });
+      }
+    }
+    return true;
   }
 
   // Advances the run by dt seconds while the crowd steers towards targetX. dt ≤ 0, NaN or ±Infinity is ignored;
@@ -503,6 +690,21 @@
   const CAMPAIGN = 30;       // levels past this are the endless mode: the margin shrinks
   const MAX_ATTEMPTS = 40;
   const TIE = 1.15;          // at every gate pair the better side beats the worse one by at least this much
+  // First levels of the track content added after the campaign was balanced. Every rnd() these draw is behind an
+  // n >= FIRST_* check, so the levels before keep their exact layout (tests/rush/fixtures/levels-1-10.json).
+  const FIRST_SQUAD = 11;    // guards: an enemy squad in front of one side of a gate pair
+  const GUARD_WORTH = 0.55;  // share of guards worth fighting through
+  const FIRST_COUNTER = 14;  // counter gates: a side that counts up while the crowd runs on it
+  const COUNTER_LEAD = 15;   // m after the thing before a counter gate where its run-up starts (time to get across)
+  const COUNTER_EXTRA = 20;  // m a counter gate stands further than a plain one: a run-up of about 2.5–4 s
+  const FIRST_CANNON = 17;   // side cannons; also where zones get a roll of their own
+  const COUNTER_WORTH = 0.4; // chance that holding the side is drawn as the better way (more often in the end: see counterGate)
+  const FIRST_FORK = 21;     // track forks: the crowd picks a lane and takes every gate on it
+  const FORK_MAX = 1.2;      // the better lane beats the other by a ratio in [TIE, FORK_MAX]: worth counting
+  const FORK_TRAP = 0.4;     // chance a fork is a trap (the better lane starts with the worse gate), one a level at most
+  const FORK_LEAD = 12;      // m from the start of a fork to its first row of gates
+  const FORK_ROW = 20;       // m between its rows
+  const FORK_TAIL = 8;       // m from the last row to the end
 
   const op = (o, n) => (n === undefined ? { op: o } : { op: o, n });
   const HAND = [
@@ -577,23 +779,93 @@
   // moving saw will be when the crowd gets there), to the next recruits, or to the side of the next gate pair with
   // the greater ('best') or smaller ('worst') resulting strength. It looks only at the nearest thing ahead.
   // The generator sizes the enemy with it, stars compare a run with it, and the client uses it for a demo run.
+  // The autopilot's plan at a counter gate: 'charge' (hold the counter's side through the whole run-up) or 'other'
+  // (take the other side, picking up the recruits of the run-up on the way). Both are worked out from where the run
+  // is now: the charge so far plus the rate over what is left of the run-up, and the recruits each path reaches from
+  // the far edge of its side. Evaluated afresh each tick: holding the counter's side keeps the estimate steady.
+  function counterPlan(run, g, mode) {
+    const c = g.counter;
+    const other = c.side === 'left' ? 'right' : 'left';
+    const r = radius(run.count);
+    const edge = (side) => (side === 'left' ? -(1 - r) : 1 - r);
+    const zone = run.level.recruits.filter((rc) => rc.z > run.z && rc.z >= c.from && rc.z < g.z);
+    const gained = (side) => zone.reduce((k, rc) => k + (reaches(edge(side), run.count, rc.x) ? rc.n : 0), 0);
+    const charge = run.charge + c.rate * Math.max(0, (g.z - Math.max(run.z, c.from)) / SPEED);
+    const st = (side, ch) => {
+      const o = sideOutcome({ count: Math.min(MAX_COUNT, run.count + gained(side)), power: run.power, charge: ch }, g, side);
+      return o.count * o.power;
+    };
+    const sc = st(c.side, charge);
+    const so = st(other, 0);
+    return (mode === 'worst' ? sc < so : sc >= so) ? 'charge' : 'other';
+  }
+
+  // Dodging the cannons: if the next shell to land is aimed within reach of the crowd's centre, run to the side of
+  // its room farther from the mark. If the crowd is clear of it but `want` (where it would go otherwise) is not, stop
+  // just outside the reach until the shell is down: a big crowd crosses the whole reach in a tick or two, and going
+  // back and forth at its edge would get it hit. Otherwise null (go to `want`).
+  function dodgeTarget(run, want) {
+    if (!run.shells.length) return null;
+    let next = run.shells[0];
+    for (const sh of run.shells) if (sh.land < next.land) next = sh;
+    const room = 1 - radius(run.count);
+    const reach = next.w / 2 + DODGE_MARGIN;
+    const u = roomU(run.x, run.count);
+    if (Math.abs(u - next.u) < reach) return next.u > 0 ? -room : room;
+    if (want !== undefined && room > 0 && Math.abs(want / room - next.u) < reach) {
+      return clamp((u < next.u ? next.u - reach - 0.01 : next.u + reach + 0.01) * room, -room, room);
+    }
+    return null;
+  }
+
+  // Strength a crowd { count, power } comes out of a fork with, taking every gate there on one side (0 if lost).
+  function laneStrength(crowd, level, f, side) {
+    let cur = { count: crowd.count, power: crowd.power };
+    for (const g of level.gates) {
+      if (g.z < f.z0 || g.z >= f.z1) continue;
+      cur = sideOutcome(cur, g, side);
+      if (cur.count <= 0) return 0;
+    }
+    return cur.count * cur.power;
+  }
+
+  // The lane to take at a fork: the one the crowd comes out of stronger ('best') or weaker ('worst'), the whole
+  // lane worked out gate by gate. Worked out afresh each tick: nothing on the way to a fork changes the crowd.
+  function forkLane(run, f, mode) {
+    const l = laneStrength(run, run.level, f, 'left');
+    const r = laneStrength(run, run.level, f, 'right');
+    return (mode === 'worst' ? l <= r : l >= r) ? 'left' : 'right';
+  }
+
   function pilotTarget(run, mode) {
+    const on = platformAt(run.level, run.z);
+    if (on) return platformX(on, run.ticks / HZ + TICK);
+    const want = aheadTarget(run, mode);
+    const dodge = dodgeTarget(run, want);
+    return dodge !== null ? dodge : want;
+  }
+
+  // Where the autopilot heads for the things ahead, shells aside.
+  function aheadTarget(run, mode) {
     const L = run.level;
     const z = run.z;
     const t = run.ticks / HZ;
-    const on = platformAt(L, z);
-    if (on) return platformX(on, t + TICK);
+    if (cannonAt(L, z)) return run.target;
+    if (run.fork) return run.lane === 'left' ? -1 : 1; // keep to the lane: the gates there take it anyway
     const g = L.gates.find((x) => x.z > z && !x.full);
     const o = L.obstacles.find((x) => x.z > z);
     const p = L.platforms.find((x) => x.z0 > z);
     const rc = L.recruits.find((x) => x.z > z);
+    const f = L.forks.find((x) => x.z0 > z);
     const gz = g ? g.z : Infinity;
     const oz = o ? o.z : Infinity;
     const pz = p ? p.z0 : Infinity;
     const rz = rc ? rc.z : Infinity;
-    const first = Math.min(gz, oz, pz, rz);
+    const fz = f ? f.z0 : Infinity;
+    const first = Math.min(gz, oz, pz, rz, fz);
     if (first === Infinity) return run.target;
     if (pz === first) return platformX(p, t + (pz - z) / SPEED);
+    if (fz === first) return forkLane(run, f, mode) === 'left' ? -1 : 1;
     if (oz === first) {
       const r = radius(run.count);
       const a = -(1 - r);
@@ -604,8 +876,16 @@
       if (la !== lb) return la < lb ? a : b;
       return Math.abs(run.x - a) <= Math.abs(run.x - b) ? a : b;
     }
+    // A counter gate ahead with nothing in the way: the recruits in its run-up are part of the plan (those before
+    // the run-up are picked up first, as anywhere).
+    if (g && g.counter && gz < Math.min(oz, pz, fz) && !(rz < g.counter.from)) {
+      const plan = counterPlan(run, g, mode);
+      if (plan === 'other' && rz < gz) return rc.x;
+      const side = plan === 'charge' ? g.counter.side : g.counter.side === 'left' ? 'right' : 'left';
+      return side === 'left' ? -1 : 1;
+    }
     if (rz === first) return mode === 'worst' ? (rc.x < 0 ? 1 : -1) : rc.x;
-    const s = (side) => { const r = applyOp(run.count, run.power, g[side]); return r.count * r.power; };
+    const s = (side) => { const r = sideOutcome(run, g, side); return r.count * r.power; };
     const sl = s('left');
     const sr = s('right');
     const left = mode === 'worst' ? sl <= sr : sl >= sr;
@@ -639,7 +919,8 @@
   }
 
   // Runs a level with the autopilot. Returns { run, ties } where ties counts gate pairs whose two sides were
-  // closer than TIE for the crowd that came to them.
+  // closer than TIE for the crowd that came to them; at a fork the two lanes count as one choice (its gates on
+  // their own do not).
   function autoplay(def, upgrades, mode) {
     const run = newRun(def, upgrades);
     let ties = 0;
@@ -647,15 +928,20 @@
       const gi = run.gateIdx;
       const c = run.count;
       const pw = run.power;
+      const ch = run.charge;
+      const wasFork = run.fork;
       step(run, TICK, pilotTarget(run, mode));
+      const near = (sa, sb) => Math.min(sa, sb) > 0 && Math.max(sa, sb) < TIE * Math.min(sa, sb);
+      if (!wasFork && run.fork) {
+        const crowd = { count: c, power: pw };
+        if (near(laneStrength(crowd, run.level, run.fork, 'left'), laneStrength(crowd, run.level, run.fork, 'right'))) ties++;
+      }
       for (let i = gi; i < run.gateIdx; i++) {
         const g = run.level.gates[i];
-        if (g.full) continue;
-        const a = applyOp(c, pw, g.left);
-        const b = applyOp(c, pw, g.right);
-        const sa = a.count * a.power;
-        const sb = b.count * b.power;
-        if (Math.min(sa, sb) > 0 && Math.max(sa, sb) < TIE * Math.min(sa, sb)) ties++;
+        if (g.full || forkAt(run.level, g.z)) continue;
+        const a = sideOutcome({ count: c, power: pw, charge: ch }, g, 'left');
+        const b = sideOutcome({ count: c, power: pw, charge: ch }, g, 'right');
+        if (near(a.count * a.power, b.count * b.power)) ties++;
       }
       run.events.length = 0;
     }
@@ -668,16 +954,36 @@
 
   // Track layout of a generated level (no enemy yet). It follows the expected count of the good path to pick gate
   // numbers that keep the crowd near a target size that grows with the level.
+  // The chances the generator plays with on level n. A slot that may hold something other than a gate is first
+  // offered to a zone (zone, its own roll from FIRST_CANNON on), else one roll picks a platform, an obstacle, recruits
+  // (plat + obst + recruit < 1) or, with what is left, a gate. A gate pair may get a guard or be a counter.
+  function layoutShares(n) {
+    return {
+      plat: Math.min(0.15, 0.05 + 0.005 * n),
+      obst: Math.min(0.45, 0.25 + 0.01 * n),
+      recruit: n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0,
+      zone: n >= FIRST_CANNON ? Math.min(0.15, 0.03 + 0.004 * n) : 0,
+      fork: n >= FIRST_FORK ? 0.6 : 0, // share of zones that are forks (the rest are cannons)
+      guard: n >= FIRST_SQUAD ? Math.min(0.3, 0.12 + 0.006 * n) : 0,
+      counter: n >= FIRST_COUNTER ? 0.2 : 0,
+    };
+  }
+
   function genLayout(n, rnd, u) {
     const length = Math.min(700, Math.round((280 + 14 * n) / 10) * 10);
     const target = Math.min(600, 30 + 10 * n);
     const powMax = Math.min(4, 1 + Math.floor(n / 8));
-    const pPlat = Math.min(0.15, 0.05 + 0.005 * n);
-    const pObst = Math.min(0.45, 0.25 + 0.01 * n);
+    const shares = layoutShares(n);
+    const pPlat = shares.plat;
+    const pObst = shares.obst;
     const pFull = 0.1;
     const pTwoGood = 0.35;
-    const pRecruit = n >= 4 ? Math.min(0.3, 0.16 + 0.005 * n) : 0;
+    const pRecruit = shares.recruit;
     const pMoving = n >= 8 ? Math.min(0.55, 0.3 + 0.01 * n) : 0;
+    const pGuard = shares.guard;     // drawn only from FIRST_SQUAD on, so earlier levels keep their rng
+    const pCounter = shares.counter; // drawn only from FIRST_COUNTER on
+    const pZone = shares.zone;       // drawn only from FIRST_CANNON on
+    const kCannon = clamp((n - FIRST_CANNON) / 18, 0, 1); // cannons get quicker up to level 35
     const shield = shieldMul(u);
     let c = BASE_COUNT + START_PER_LEVEL * u.start;
     let pw = BASE_POWER + WEAPON_PER_LEVEL * u.weapon;
@@ -686,8 +992,12 @@
     const obstacles = [];
     const platforms = [];
     const recruits = [];
+    const cannons = [];
+    const forks = [];
+    let trapped = false; // a trap fork placed already
     const end = length - 25;
     let z = 40 + Math.floor(rnd() * 10);
+    let prevZ = 0; // where the last thing placed ends
     let sinceGate = 0;
 
     const good = () => {
@@ -699,6 +1009,132 @@
       ? op('div', c >= 30 && rnd() < 0.35 ? 3 : 2)
       : op('sub', Math.max(2, nice(c * (0.3 + 0.4 * rnd())))));
     const strengthOf = (g) => { const a = applyOp(c, pw, g); return a.count * a.power; };
+    const sideStrength = (gate, side) => { const r = sideOutcome({ count: c, power: pw }, gate, side); return r.count * r.power; };
+    // A guard always stands on the side with the better op. It is sized against the gap between the two sides,
+    // so the fight is a real choice: in GUARD_WORTH of the cases fighting through still beats the free side, else
+    // it loses to it, either way by a ratio in [TIE + 0.05, TIE + 0.4] (never a near tie). The guard is the largest
+    // squad that leaves the guarded side at least that strong (the side's strength only falls as the guard grows).
+    const guardGate = (gate) => {
+      const best = strengthOf(gate.left) >= strengthOf(gate.right) ? 'left' : 'right';
+      const free = strengthOf(gate[best === 'left' ? 'right' : 'left']);
+      const k = TIE + 0.05 + 0.35 * rnd();
+      const goal = rnd() < GUARD_WORTH ? free * k : free / k;
+      if (!(free > 0)) return; // the free side wipes the crowd out: nothing to weigh the fight against
+      const power = enemyPower(n);
+      gate.guard = { side: best, count: 1, power };
+      if (sideStrength(gate, best) < goal) { delete gate.guard; return; }
+      let lo = 1;
+      let hi = Math.max(1, Math.floor((c * pw) / power));
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        gate.guard.count = mid;
+        if (sideStrength(gate, best) >= goal) lo = mid; else hi = mid - 1;
+      }
+      gate.guard.count = lo;
+      const l = sideStrength(gate, 'left');
+      const r = sideStrength(gate, 'right');
+      if (!(Math.min(l, r) > 0) || Math.max(l, r) < TIE * Math.min(l, r)) delete gate.guard;
+    };
+    // A counter gate: an add side with a small number that counts up over a long run-up against a good op on the
+    // other side, often with recruits there in the run-up. Holding the counter's side through the run-up beats the
+    // other way in COUNTER_WORTH of the cases, else loses to it, by a ratio in [TIE + 0.05, TIE + 0.4] either way;
+    // without the run-up the counter's side is always the worse one. Returns false (placing nothing) when the
+    // numbers can't make that choice.
+    const counterGate = () => {
+      const zz = z + COUNTER_EXTRA;
+      const from = prevZ + COUNTER_LEAD;
+      const T = (zz - from) / SPEED;
+      const side = rnd() < 0.5 ? 'left' : 'right';
+      const away = side === 'left' ? 'right' : 'left';
+      const otherOp = c < target * 0.35 ? op('mul', 2) : op('add', nice(c * (0.3 + 0.4 * rnd())));
+      let rc = null;
+      if (rnd() < 0.5) {
+        rc = { z: Math.round(from + (zz - from) * 0.35), x: (away === 'left' ? -1 : 1) * 0.85, n: Math.max(2, nice(c * (0.15 + 0.15 * rnd()))) };
+      }
+      const n0 = Math.max(1, nice(c * 0.05));
+      const aOther = applyOp(Math.min(MAX_COUNT, c + (rc ? rc.n : 0)), pw, otherOp);
+      const sOther = aOther.count * aOther.power;
+      const sNone = (c + n0) * pw;
+      if (sOther < TIE * sNone) return false;
+      const k = TIE + 0.05 + 0.35 * rnd();
+      let sFull = rnd() < COUNTER_WORTH ? sOther * k : sOther / k;
+      if (sFull < TIE * sNone) sFull = sOther * k; // too little to count: holding the side is the better way then
+      const rate = r2((sFull / pw - c - n0) / T);
+      if (!(rate > 0)) return false;
+      const gate = { z: zz, left: null, right: null, counter: { side, rate, from } };
+      gate[side] = op('add', n0);
+      gate[away] = otherOp;
+      gates.push(gate);
+      if (rc) recruits.push(rc);
+      const full = c + n0 + Math.floor(rate * T + 1e-9);
+      if (full * pw >= sOther) c = Math.min(MAX_COUNT, full);
+      else c = Math.max(1, aOther.count);
+      z = zz;
+      return true;
+    };
+
+    // A fork at z: 2–3 rows of plain gate pairs, a lane on each side. The lanes are drawn on counts (no weapon
+    // gates: strength is count · pw), the last gate of the other lane set so the better lane beats it by a ratio in
+    // [TIE, FORK_MAX]. A trap starts the better lane with a bad gate against a good one (then makes up for it);
+    // otherwise its first gate is strictly the better one too, so a level has one trap at most. Returns false (placing
+    // nothing) when the numbers don't come out.
+    const forkZone = () => {
+      const rows = rnd() < 0.5 ? 2 : 3;
+      const z0 = z;
+      const z1 = z0 + FORK_LEAD + FORK_ROW * (rows - 1) + FORK_TAIL;
+      if (z1 >= end) return false;
+      const trap = !trapped && rnd() < FORK_TRAP;
+      const ratio = TIE + 0.01 + (FORK_MAX - TIE - 0.02) * rnd();
+      const goodOp = (k) => (k < target * 0.35 && rnd() < 0.6 ? op('mul', rnd() < 0.4 ? 3 : 2) : op('add', nice(k * (0.3 + 0.4 * rnd()))));
+      const badOp = (k) => (rnd() < 0.4 ? op('div', 2) : op('sub', Math.max(2, nice(k * (0.2 + 0.3 * rnd())))));
+      const walk = (ops) => ops.reduce((k, o) => (k > 0 ? applyOp(k, 1, o).count : 0), c);
+      const best = [];
+      const other = [];
+      if (trap) {
+        best.push(badOp(c));
+        best.push(op('mul', rnd() < 0.5 ? 3 : 2));
+        other.push(op('add', nice(c * (0.3 + 0.4 * rnd()))));
+      }
+      if (!trap) best.push(goodOp(c));
+      while (best.length < rows) best.push(rnd() < 0.75 ? goodOp(walk(best)) : badOp(walk(best)));
+      while (other.length < rows - 1) other.push(rnd() < 0.65 ? goodOp(walk(other)) : badOp(walk(other)));
+      for (let i = 1; i <= rows; i++) if (!(walk(best.slice(0, i)) > 0)) return false;
+      const cb = walk(best);
+      if (cb < c) return false; // the better lane gains something
+      const before = walk(other);
+      if (!(before > 0)) return false;
+      const d = cb / ratio - before;
+      const fits = (o) => {
+        const cw = walk([...other, o]);
+        return cw > 0 && cb >= TIE * cw && cb <= FORK_MAX * cw;
+      };
+      const last = [nice(Math.abs(d)), Math.round(Math.abs(d))].map((k) => op(d > 0 ? 'add' : 'sub', k)).find((o) => o.n >= 1 && fits(o));
+      if (!last) return false;
+      other.push(last);
+      const first = (o) => applyOp(c, 1, o).count;
+      if (!trap && first(best[0]) <= first(other[0])) return false; // an unplanned trap (or a first row that can't tell)
+      if (trap) trapped = true;
+      const bestSide = rnd() < 0.5 ? 'left' : 'right';
+      for (let i = 0; i < rows; i++) {
+        const gate = { z: z0 + FORK_LEAD + FORK_ROW * i, left: null, right: null };
+        gate[bestSide] = best[i];
+        gate[bestSide === 'left' ? 'right' : 'left'] = other[i];
+        gates.push(gate);
+      }
+      forks.push({ z0, z1 });
+      c = Math.min(MAX_COUNT, cb);
+      z = z1;
+      return true;
+    };
+
+    // Takes the side of a guarded gate the smart autopilot would take.
+    const takeSide = (gate) => {
+      const side = sideStrength(gate, 'left') >= sideStrength(gate, 'right') ? 'left' : 'right';
+      const r = sideOutcome({ count: c, power: pw }, gate, side);
+      c = Math.max(1, r.count);
+      pw = r.power;
+      if (gate[side].op === 'pow') pows++;
+    };
     const take = (g) => {
       const a = applyOp(c, pw, g);
       c = Math.max(1, a.count);
@@ -707,6 +1143,29 @@
     };
 
     while (z < end) {
+      // A zone takes a slot of its own with a second roll, drawn only from FIRST_CANNON on: earlier levels keep
+      // their rng, and the thresholds of the roll below keep their sum under 1.
+      if (n >= FIRST_CANNON && gates.length > 0 && sinceGate < 2 && rnd() < pZone) {
+        // From FIRST_FORK on a zone may be a fork (one more roll, so the cannon levels before keep their rng).
+        if (n >= FIRST_FORK && rnd() < shares.fork && forkZone()) {
+          sinceGate = 0;
+          prevZ = z;
+          z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
+          continue;
+        }
+        const len = 25 + Math.round(rnd() * 15);
+        if (z + len < end) {
+          cannons.push({
+            z0: z, z1: z + len, side: rnd() < 0.5 ? -1 : 1,
+            every: r2(0.6 - 0.15 * kCannon), delay: r2(0.8 - 0.2 * kCannon), w: r2(0.7 + 0.2 * kCannon),
+          });
+          z += len;
+          sinceGate++;
+          prevZ = z;
+          z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
+          continue;
+        }
+      }
       const roll = rnd();
       let kind = 'gate';
       if (gates.length > 0 && sinceGate < 2) {
@@ -760,7 +1219,9 @@
         c = Math.max(1, c - Math.ceil(c * share * KIND_RATE[o.kind] * shield));
       }
       if (kind === 'gate') {
-        if (gates.length > 0 && rnd() < pFull) {
+        if (n >= FIRST_COUNTER && rnd() < pCounter && z + COUNTER_EXTRA < end && counterGate()) {
+          // placed by counterGate
+        } else if (gates.length > 0 && rnd() < pFull) {
           const g = rnd() < 0.5
             ? op('sub', Math.max(1, nice(c * (0.1 + 0.1 * rnd()))))
             : op('add', nice(c * (0.2 + 0.2 * rnd())));
@@ -776,16 +1237,22 @@
             sb = strengthOf(b);
           }
           const better = sa >= sb ? a : b;
-          if (rnd() < 0.5) gates.push({ z, left: a, right: b }); else gates.push({ z, left: b, right: a });
-          take(better);
+          const gate = rnd() < 0.5 ? { z, left: a, right: b } : { z, left: b, right: a };
+          gates.push(gate);
+          if (n >= FIRST_SQUAD && rnd() < pGuard) guardGate(gate);
+          if (gate.guard) takeSide(gate); else take(better);
         }
         sinceGate = 0;
       } else {
         sinceGate++;
       }
+      prevZ = z;
       z += Math.round(Math.max(26, 42 - 0.4 * n) + rnd() * 10);
     }
-    return { num: n, length, gates, obstacles, platforms, recruits };
+    const out = { num: n, length, gates, obstacles, platforms, recruits };
+    if (cannons.length) out.cannons = cannons; // a key only when there is something in it: older levels stay as they were
+    if (forks.length) out.forks = forks;
+    return out;
   }
 
   const isBossLevel = (n) => n % BOSS_EVERY === 0;
@@ -840,12 +1307,14 @@
   const api = {
     HZ, TICK, MAX_DT, SPEED, STEER, BASE_COUNT, BASE_POWER, MAX_COUNT, FALL_RATE, EPS,
     UPGRADES, MAX_UPGRADE, START_PER_LEVEL, WEAPON_PER_LEVEL, SHIELD_PER_LEVEL, OPS, KINDS, KIND_RATE,
-    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide,
+    radius, overlap, spanOverlap, parseLevel, cleanUpgrades, shieldMul, newRun, applyOp, gateSide, runSide, forkAt, sideOutcome, guardLoss, opOf, chargeOf,
+    CANNON_SHARE, cannonAt, roomU, laneStrength, forkLane, FIRST_FORK, FORK_MAX,
     obstacleLoss, platformX, platformAt, uncovered, step, progress, strength,
     finishBattle, COIN_PER_LEVEL, INCOME_PER_LEVEL, PRICE_BASE, PRICE_GROWTH, SAVE_KEY, MAX_LEVEL, MAX_COINS,
     price, reward, newSave, parseSave, loadSave, storeSave, nextPrice, buy, cheapest, record, bank,
     levelStars, totalStars, STAR_SHARES, par, starsFor,
-    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, rng, expectedUpgrades, pilotTarget, autoplay,
+    LEVEL_SEED, BOSS_EVERY, BOSS_SHARE, MARGIN, CAMPAIGN, TIE, FIRST_SQUAD, FIRST_COUNTER, FIRST_CANNON, counterPlan,
+    dodgeTarget, layoutShares, rng, expectedUpgrades, pilotTarget, autoplay,
     enemyPower, levelDef, isBossLevel, RECRUIT_REACH, obstacleSpan, crossTime, reaches,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
