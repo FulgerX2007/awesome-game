@@ -76,7 +76,7 @@ func _on_body(body: Node) -> void:
 	taken = true
 	set_deferred("monitoring", false)
 	Sfx.play("gem" if kind == "gem" else "collect", randf_range(0.95, 1.1))
-	Fx.burst(get_parent(), global_position + Vector3(0, 0.6, 0), Color("#ff8fd0") if kind == "gem" else Color("#fff1a0"), 16)
+	Fx.sparkle(get_parent(), global_position + Vector3(0, 0.6, 0), Color("#ff8fd0") if kind == "gem" else Color("#fff1a0"), 16)
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", (body as Node3D).global_position + Vector3(0, 1.0, 0), 0.25)
 	tw.parallel().tween_property(_visual, "scale", Vector3.ONE * 0.2, 0.25)

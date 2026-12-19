@@ -363,13 +363,13 @@ func _update_hazards(delta: float) -> void:
 						if absf(p.x - h.x) < 0.9 and p.y < 1.1:
 							level.hurt_player(h.x + 1.0)
 					if h.x < global_position.x + ARENA_LEFT:
-						Fx.burst(get_parent(), n.global_position, Color("#b8afa4"), 14)
+						Fx.burst(get_parent(), n.global_position, Color("#b8afa4"), 14, 4.0, 0.12, 0.7, "dirt")
 						_remove(h)
 
 
 func _impact(x: float, y: float, r: float) -> void:
 	Sfx.play("slam")
-	Fx.burst(get_parent(), Vector3(x, y + 0.2, 0), Color("#d8cfc4"), 18, 5.0, 0.15)
+	Fx.burst(get_parent(), Vector3(x, y + 0.2, 0), Color("#d8cfc4"), 18, 5.0, 0.15, 0.9, "smoke")
 	if level:
 		level.camera.shake(0.18, 0.3)
 		if level.player:
@@ -440,7 +440,7 @@ func rune_solved(p: int) -> void:
 	match p:
 		0:
 			Sfx.play("shield")
-			Fx.burst(get_parent(), global_position + Vector3(0, 2.6, 1.5), Color("#9ee8ff"), 40, 7.0)
+			Fx.burst(get_parent(), global_position + Vector3(0, 2.6, 1.5), Color("#9ee8ff"), 40, 7.0, 0.12, 0.7, "magic")
 			var st := create_tween()
 			st.tween_property(_shield, "scale", Vector3.ONE * 1.25, 0.15)
 			st.tween_property(_shield, "scale", Vector3.ZERO, 0.25)

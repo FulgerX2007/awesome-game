@@ -126,7 +126,7 @@ func _on_puzzle_solved(p: PuzzleBase) -> void:
 
 func _on_fell() -> void:
 	Sfx.play("splash")
-	Fx.burst(self, Vector3(player.global_position.x, LevelEnvironment.WATER_Y, 0), Color("#bfe9ff"), 24, 5.0)
+	Fx.burst(self, Vector3(player.global_position.x, LevelEnvironment.WATER_Y, 0), Color("#bfe9ff"), 24, 5.0, 0.12, 0.7, "glow")
 	player.respawn(respawn_point)
 	camera.snap()
 	say("Splash! Let's try again.")

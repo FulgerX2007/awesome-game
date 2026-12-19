@@ -175,4 +175,4 @@ func _play_solved() -> void:
 	_text.text = challenge.solved_text()
 	_text.modulate = Color("#c9ffd2")
 	Sfx.play("correct")
-	Fx.burst(self, global_position + Vector3(gap / 2.0, 0.5, 0), Color("#5be37d"), 30, 5.0)
+	Fx.sparkle(self, global_position + Vector3(gap / 2.0, 0.5, 0), Color("#5be37d"), 30, 5.0)

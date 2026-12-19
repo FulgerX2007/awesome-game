@@ -165,7 +165,7 @@ func _show_wrong(_value: int) -> void:
 
 func _play_solved() -> void:
 	Sfx.play("open")
-	Fx.burst(self, global_position + Vector3(0, HEIGHT, 0), Color("#5be37d"), 30, 5.0)
+	Fx.sparkle(self, global_position + Vector3(0, HEIGHT, 0), Color("#5be37d"), 30, 5.0)
 	_body.process_mode = Node.PROCESS_MODE_DISABLED
 	_body.get_child(0).set_deferred("disabled", true)
 	var tw := create_tween()

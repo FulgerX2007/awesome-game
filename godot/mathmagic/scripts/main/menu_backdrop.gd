@@ -55,4 +55,4 @@ func _show_hero() -> void:
 	_hero.rotation_degrees.y = 25
 	add_child(_hero)
 	(_hero.get_node("AnimationPlayer") as AnimationPlayer).play("Idle_B")
-	Fx.burst(self, _hero.global_position + Vector3(0, 1.0, 0), Color("#ffe066"), 18, 4.0)
+	Fx.sparkle(self, _hero.global_position + Vector3(0, 1.0, 0), Color("#ffe066"), 18, 4.0)
