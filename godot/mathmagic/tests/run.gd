@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_group_puzzles", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_group_puzzles", "test_grid_bridge", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -457,6 +457,61 @@ func test_group_puzzles():
 	return true
 
 
+## The bridge of equal spans: a × b spots along it, a post between spans, never more stones than allowed, and it
+## opens only with enough stones in the pouch. The plain bridge is what it was.
+func test_grid_bridge():
+	Math.reset()
+	for d in [1, 2, 3]:
+		Math.learning.mul.level = d
+		for cap in [4, 6, 9]:
+			for i in 5:
+				var b: Node = await _puzzle("grid_bridge_puzzle", {min_difficulty = d, max_difficulty = d, max_missing = cap})
+				var c: MathChallenge = b.challenge
+				check(c.op == MathChallenge.Op.MUL and c.answer <= cap, "grid bridge asks for at most %d stones: %s" % [cap, c.question_text()])
+				check(b._slots.size() == c.a * c.b, "%s: a spot for every stone" % c.question_text())
+				check(b._dividers.size() == (c.a - 1) * 2, "%s: a post on each side between spans" % c.question_text())
+				var xs: Array = b._slots.map(func(s): return s.position.x)
+				var sorted := xs.duplicate()
+				sorted.sort()
+				check(xs == sorted and xs[0] > 0.0 and xs[-1] < b.gap, "%s: the spots lie along the bridge, inside the gap" % c.question_text())
+				check(b._slots.all(func(s): return is_zero_approx(s.position.z)), "none of them across it")
+				check(b._count_label(c.b - 1) == str(c.b) and b._count_label(c.total - 1) == str(c.total), "%s: counted by groups" % c.question_text())
+				check(c.b == 1 or b._count_label(0) == "", "and not stone by stone")
+				check(b._spot_color(0) != b._spot_color(c.b) and b._spot_color(0) == b._spot_color(c.b - 1), "neighbouring spans differ in colour")
+				b.queue_free()
+				await process_frame
+	# inside a level: no stones, no bridge
+	var lvl: Node = load("res://scripts/gameplay/level.gd").new()
+	var bridge: Node = load("res://scripts/gameplay/grid_bridge_puzzle.gd").new()
+	bridge.max_missing = 6
+	lvl.add_child(bridge)
+	root.add_child(lvl)
+	await process_frame
+	check(lvl.puzzles.has(bridge), "the level knows its grid bridge as a puzzle")
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.IDLE and not Math.is_active(), "with an empty pouch the bridge does not open")
+	lvl.add_stones(bridge.challenge.answer - 1)
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.IDLE, "nor with one stone too few")
+	lvl.add_stones(1)
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.ACTIVE and Math.is_active(), "with enough stones it does")
+	Math.close(false)
+	lvl.queue_free()
+	await process_frame
+	# the plain bridge: planks for what is there, spots for what is missing
+	for i in 6:
+		var p: Node = await _puzzle("bridge_puzzle", {min_difficulty = 2, max_difficulty = 2, max_missing = 4})
+		var c: MathChallenge = p.challenge
+		var decks: int = p.get_children().filter(func(n): return n.scene_file_path.ends_with("kenney_platformer/platform.glb")).size()
+		check(c.op == MathChallenge.Op.MISSING and p._slots.size() == c.answer and decks == c.a, "plain bridge %s: %d planks, %d spots" % [c.question_text(), decks, p._slots.size()])
+		check(p._count_label(0) == str(c.a + 1), "it counts on from what is there")
+		p.queue_free()
+		await process_frame
+	Math.reset()
+	return true
+
+
 ## The save: five skills now. An old save knows three; the new ones start at level 1. Junk is dropped.
 func test_new_skills_in_saves():
 	Math.reset()
@@ -584,7 +639,8 @@ func test_translations():
 			check(row[2] != "" and row[3] != "", "%s is translated" % row[0])
 	var need: Array = ["Reach the flag!", "Great job!", "Every pile has the same. How many stones in all?",
 		"How many equal piles are there?", "Each crystal lights one row. How many crystals?",
-		"Almost! You need more groups.", "Almost! That is too many groups."]
+		"Almost! You need more groups.", "Almost! That is too many groups.",
+		"Every span needs the same. How many stones in all?"]
 	for w in LevelCatalog.WORLDS:
 		need.append(w.title)
 	for l in LevelCatalog.LEVELS:

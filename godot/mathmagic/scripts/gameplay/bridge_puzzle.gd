@@ -4,6 +4,8 @@ extends PuzzleBase
 ## are glowing empty spots to count. The child picks how many stones from the pouch to put in: the stones
 ## fly in, and a wrong number visibly leaves holes or has stones left over before they come back.
 ## Placed at the left edge of the gap, top of the ground at y = 0.
+## What differs between kinds of bridge is in small methods a subclass replaces (GridBridgePuzzle): the question,
+## how many slots there are, which of them still have their deck, their colours and the count that floats up.
 
 @export var gap := 6.0
 ## The question never asks for more than this many stones; the level puts at least this many before it.
@@ -40,8 +42,37 @@ func checkpoint_position() -> Vector3:
 	return global_position + Vector3(gap + 1.5, 0.5, 0)
 
 
+## Slots across the gap, left to right: the planks still there and the empty spots.
+func _slot_count() -> int:
+	return challenge.total
+
+
+## True for a slot whose old plank is still there.
+func _has_deck(i: int) -> bool:
+	return i < challenge.a
+
+
+## The glow of the k-th empty spot and the colour of the stone that fills it.
+func _spot_color(_k: int) -> Color:
+	return Color("#9ee8ff")
+
+
+func _stone_color(_k: int) -> Color:
+	return Art.STONE_COLOR
+
+
+## The number that floats up when the k-th empty spot is filled ("" for none): counting on, 5, 6, 7...
+func _count_label(k: int) -> String:
+	return str(challenge.a + k + 1)
+
+
+## Anything a kind of bridge adds once the slots are there.
+func _decorate() -> void:
+	pass
+
+
 func _w() -> float:
-	return gap / float(challenge.total)
+	return gap / float(_slot_count())
 
 
 func _slot_pos(i: int) -> Vector3:
@@ -65,8 +96,8 @@ func _build() -> void:
 		rope.material_override = rope_m
 		rope.position = Vector3(gap / 2.0, 1.1, z)
 		add_child(rope)
-	for i in challenge.total:
-		if i < challenge.a:
+	for i in _slot_count():
+		if _has_deck(i):
 			# what is left of the old bridge: Kenney's wooden deck, one per slot. The model fills a 1 x 1 cell
 			# from its corner (x 0..1, z -1..0, 0.1 thick), so it is stretched to the slot and moved onto it.
 			var deck := Art.kenney("kenney_platformer/platform", WOOD_TINT)
@@ -80,9 +111,10 @@ func _build() -> void:
 		slab.mesh = bm
 		slab.position = _slot_pos(i)
 		add_child(slab)
-		slab.material_override = Art.material(Color("#9ee8ff"), 0.6, 0.35)
+		slab.material_override = Art.material(_spot_color(_slots.size()), 0.6, 0.35)
 		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_slots.append(slab)
+	_decorate()
 	_body = StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -161,21 +193,23 @@ func _play_solved() -> void:
 	_reset_wrong()
 	var lvl := Level.of(self)
 	for i in _slots.size():
-		var slab := _stone_slab(Art.STONE_COLOR)
+		var slab := _stone_slab(_stone_color(i))
 		slab.position = _from()
 		var tw := slab.create_tween()
 		tw.tween_property(slab, "position", _slots[i].position, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		await tw.finished
 		_slots[i].visible = false
 		Sfx.play("place", 1.0 + i * 0.08)
-		var n := Art.label(str(challenge.a + i + 1), 90, Color("#fff4a8"))  # counting on: 5, 6, 7...
-		n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		n.position = _slots[i].position + Vector3(0, 0.8, 0)
-		add_child(n)
-		var nt := n.create_tween()
-		nt.tween_property(n, "position:y", 1.8, 0.8)
-		nt.parallel().tween_property(n, "modulate:a", 0.0, 0.8)
-		nt.tween_callback(n.queue_free)
+		var count := _count_label(i)
+		if count != "":
+			var n := Art.label(count, 90, Color("#fff4a8"))
+			n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			n.position = _slots[i].position + Vector3(0, 0.8, 0)
+			add_child(n)
+			var nt := n.create_tween()
+			nt.tween_property(n, "position:y", 1.8, 0.8)
+			nt.parallel().tween_property(n, "modulate:a", 0.0, 0.8)
+			nt.tween_callback(n.queue_free)
 		if lvl:
 			lvl.add_stones(-1)
 	_body.get_child(0).set_deferred("disabled", false)
