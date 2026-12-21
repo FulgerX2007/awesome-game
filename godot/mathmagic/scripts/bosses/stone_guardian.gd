@@ -10,19 +10,64 @@ extends Node3D
 ##   3. a last challenge on top of the stairs, in the child's weakest skill, calms the Guardian.
 ## Nothing moves while a challenge is open, a wrong answer only makes it laugh, and a hit only costs a heart.
 ## The scene places it at the right end of the arena, on ground level (y = 0).
+##
+## `kind` picks which guardian this is. Everything that differs between them is in KINDS: the words, the colours,
+## what the crystals ask and how the rocks fall. "stone" is the Stone Guardian of the first island; "crystal" is
+## the Crystal Guardian of the Island of Multiplication: crystals grow on it, its spells are about equal groups
+## and its rocks fall in equal groups too.
 
 signal changed(phase_text: String, progress: int)
 signal defeated
 
 enum State { WAITING, INTRO, ATTACK, TIRED, REACT, DEFEATED }
 
-const PHASE_TEXT := ["Stone Guardian: shield", "Stone Guardian: stairs", "Stone Guardian: last spell", "Stone Guardian is calm"]
-const EYE_COLORS := [Color("#5ee1ff"), Color("#ffb347"), Color("#ff5fd2")]
-const BODY_TINTS := [Color(0.9, 0.95, 1.1), Color(1.05, 0.9, 0.8), Color(0.8, 0.7, 0.95)]
+## Per kind. Texts are translation keys.
+##   phase_text: the HUD line of phases 1-3 and of the calm guardian;  objectives: what to do in each phase
+##   lines: what the level says when it wakes, gets tired, loses the shield, raises the stairs and calms down
+##   eye_colors, body_tints: per phase;  shield_color;  friend_eye: the eyes of the pebble it leaves behind
+##   rune_colors, rune_prompts: per crystal;  rune_skills: what each crystal asks ("" = the weakest skill of the
+##   level's world);  rune_difficulty: [min, max] per crystal
+##   attacks: per phase, "slam", "boulder" or "rain"
+##   rain: {} = a rock under the mage and one on each side; {size, step, away} = two equal groups of `size` rocks
+##   `step` apart, one over the mage and one `away` (min, max) metres to a side. `size` is per phase.
+##   crystals: grow crystals on the body
+const KINDS := {
+	stone = {
+		phase_text = ["Stone Guardian: shield", "Stone Guardian: stairs", "Stone Guardian: last spell", "Stone Guardian is calm"],
+		objectives = ["Dodge the attacks. Then touch the blue crystal!", "Dodge again. Then pull the orange crystal!", "Climb the stairs to the purple crystal!"],
+		lines = {wake = "The Stone Guardian wakes up!", tired = "The Guardian is tired. Find the glowing crystal!",
+			shield = "The shield is broken!", stairs = "Stone stairs! Climb up to the Guardian.",
+			calm = "The Stone Guardian is calm again. Thank you!"},
+		eye_colors = [Color("#5ee1ff"), Color("#ffb347"), Color("#ff5fd2")],
+		body_tints = [Color(0.9, 0.95, 1.1), Color(1.05, 0.9, 0.8), Color(0.8, 0.7, 0.95)],
+		shield_color = Color("#7fdcff"), friend_eye = Color("#5ee1ff"),
+		rune_colors = [Color("#4cc9f0"), Color("#ff9f1c"), Color("#c77dff")],
+		rune_prompts = ["Add to break the shield!", "Take away to start the stone stairs!", "The last spell! Solve it to calm the Guardian."],
+		rune_skills = ["add", "sub", ""], rune_difficulty = [[2, 3], [2, 3], [2, 4]],
+		attacks = ["slam", "boulder", "rain"], rain = {}, crystals = false,
+	},
+	crystal = {
+		phase_text = ["Crystal Guardian: shield", "Crystal Guardian: stairs", "Crystal Guardian: last spell", "Crystal Guardian is calm"],
+		objectives = ["Dodge the crystal rain. Then touch the pink crystal!", "Jump the boulder. Then touch the yellow crystal!", "Climb the stairs to the green crystal!"],
+		lines = {wake = "The Crystal Guardian wakes up!", tired = "The Guardian is tired. Find the glowing crystal!",
+			shield = "The shield is broken!", stairs = "Stone stairs! Climb up to the Guardian.",
+			calm = "The Crystal Guardian is calm again. Thank you!"},
+		eye_colors = [Color("#ff7ac8"), Color("#ffd23f"), Color("#5be3a0")],
+		body_tints = [Color(1.0, 0.85, 1.15), Color(1.1, 1.0, 0.8), Color(0.8, 1.1, 0.95)],
+		shield_color = Color("#ff9ad5"), friend_eye = Color("#ff7ac8"),
+		rune_colors = [Color("#ff7ac8"), Color("#ffd23f"), Color("#5be3a0")],
+		rune_prompts = ["Count the groups to break the shield!", "How many groups? Start the stone stairs!", "The last spell! Solve it to calm the Guardian."],
+		rune_skills = ["mul", "factor", ""], rune_difficulty = [[2, 3], [2, 3], [2, 4]],
+		attacks = ["rain", "boulder", "rain"], rain = {size = [2, 2, 3], step = 1.4, away = [6.0, 7.5]}, crystals = true,
+	},
+}
+const ROCK_R := 1.05             # how far from where a rock lands it still bumps the mage
 const ARENA_LEFT := -21.0        # arena start, relative to the Guardian
 const INTRO_X := -20.0           # the fight starts when the mage passes this
 const TELEGRAPH := 1.3           # seconds of warning before anything can hit
 const STAIRS := [[-10.0, 1.2], [-8.0, 2.4], [-6.0, 3.6]]  # x offset, height
+
+@export_enum("stone", "crystal") var kind := "stone"
 
 var state := State.WAITING
 var phase := 0
@@ -46,17 +91,29 @@ var _wall: StaticBody3D
 var _zz: Label3D
 var _parts: Array[Node3D] = []
 var _t := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+## This guardian's entry of KINDS.
+func cfg() -> Dictionary:
+	return KINDS.get(kind, KINDS.stone)
+
+
+## The HUD line for a phase (3 = calm).
+func phase_text(p: int) -> String:
+	return cfg().phase_text[clampi(p, 0, 3)]
 
 
 func _ready() -> void:
 	add_to_group("boss")
+	_rng.randomize()
 	_build_body()
 	for i in 3:
 		var r := BossRune.new()
 		r.name = "Rune%d" % (i + 1)
 		r.phase = i
 		r.guardian = self
-		r.objective = ["Dodge the attacks. Then touch the blue crystal!", "Dodge again. Then pull the orange crystal!", "Climb the stairs to the purple crystal!"][i]
+		r.objective = cfg().objectives[i]
 		r.position = [Vector3(-16, 0, 0), Vector3(-19, 0, 0), Vector3(STAIRS[2][0], STAIRS[2][1], 0)][i]
 		add_child(r)
 		runes.append(r)
@@ -137,7 +194,7 @@ func _build_body() -> void:
 	ss.radius = 3.6
 	ss.height = 7.2
 	_shield.mesh = ss
-	_shield.material_override = Art.material(Color("#7fdcff"), 0.6, 0.22)
+	_shield.material_override = Art.material(cfg().shield_color, 0.6, 0.22)
 	_shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shield.position.y = 2.6
 	_body_root.add_child(_shield)
@@ -147,7 +204,30 @@ func _build_body() -> void:
 	_zz.visible = false
 	_body_root.add_child(_zz)
 	_parts.append_array([_torso, belly])
+	if cfg().crystals:
+		_grow_crystals()
 	_paint()
+
+
+## The Crystal Guardian's crystals: clusters of glowing prisms on the head and shoulders, in its three colours.
+func _grow_crystals() -> void:
+	var spots := [  # parent, position, height, tilt (degrees around z)
+		[_head, Vector3(0.0, 1.0, 0.0), 1.5, 0.0], [_head, Vector3(-0.55, 0.8, 0.1), 1.0, 22.0], [_head, Vector3(0.6, 0.75, -0.1), 0.9, -25.0],
+		[_arm_l, Vector3(-0.5, 0.4, 0.0), 1.3, 30.0], [_arm_l, Vector3(-0.1, 0.6, 0.3), 0.9, 8.0],
+		[_arm_r, Vector3(0.5, 0.4, 0.0), 1.3, -30.0], [_arm_r, Vector3(0.1, 0.6, 0.3), 0.9, -8.0],
+		[_body_root, Vector3(-1.2, 1.2, 1.1), 0.8, 35.0], [_body_root, Vector3(1.3, 0.9, 1.0), 0.9, -30.0],
+	]
+	for i in spots.size():
+		var s: Array = spots[i]
+		var c := MeshInstance3D.new()
+		var pm := PrismMesh.new()
+		pm.size = Vector3(s[2] * 0.45, s[2], s[2] * 0.45)
+		c.mesh = pm
+		c.material_override = Art.material(cfg().rune_colors[i % 3], 0.9)
+		c.position = s[1] + Vector3(0, s[2] / 2.0, 0)
+		c.rotation_degrees.z = s[3]
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		(s[0] as Node3D).add_child(c)
 
 
 func _part(key: String, pos: Vector3, s: float, rot: Vector3) -> Node3D:
@@ -164,13 +244,13 @@ func _paint() -> void:
 	var p := mini(phase, 2)
 	var tired := state == State.TIRED
 	for e in _eyes:
-		e.material_override = Art.material(EYE_COLORS[p], 0.6 if tired else 3.0)
-	_core.material_override = Art.material(EYE_COLORS[p], 2.5)
+		e.material_override = Art.material(cfg().eye_colors[p], 0.6 if tired else 3.0)
+	_core.material_override = Art.material(cfg().eye_colors[p], 2.5)
 	for part in _parts:
 		for m in part.find_children("*", "MeshInstance3D", true, false):
 			var key: String = "hexagon/" + String(m.name)
 			if ResourceLoader.exists(Art.path(key)):
-				(m as MeshInstance3D).material_override = Art.tinted(key, BODY_TINTS[p])
+				(m as MeshInstance3D).material_override = Art.tinted(key, cfg().body_tints[p])
 
 
 func _physics_process(delta: float) -> void:
@@ -212,7 +292,7 @@ func _intro() -> void:
 		level.camera.max_x = global_position.x - 9.5
 		level.camera.zoom = 1.45
 		_wall.process_mode = Node.PROCESS_MODE_INHERIT  # the arena closes behind the mage until the end
-		level.say("The Stone Guardian wakes up!")
+		level.say(cfg().lines.wake)
 	Sfx.play("rumble")
 	var tw := create_tween()
 	tw.tween_property(_body_root, "position:y", 0.0, 2.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -231,7 +311,7 @@ func _start_phase() -> void:
 	attacks_left = 2
 	_wait = 1.2
 	_paint()
-	changed.emit(PHASE_TEXT[phase], phase)
+	changed.emit(phase_text(phase), phase)
 
 
 func _set_tired() -> void:
@@ -242,7 +322,7 @@ func _set_tired() -> void:
 	_paint()
 	runes[phase].set_awake(true)
 	if level:
-		level.say("The Guardian is tired. Find the glowing crystal!")
+		level.say(cfg().lines.tired)
 	Sfx.play("hint")
 
 
@@ -257,10 +337,10 @@ func _arena_x(x: float) -> float:
 
 
 func _start_attack() -> void:
-	match phase:
-		0:
+	match cfg().attacks[mini(phase, 2)]:
+		"slam":
 			_slam()
-		1:
+		"boulder":
 			_boulder()
 		_:
 			_rain()
@@ -293,21 +373,47 @@ func _boulder() -> void:
 	_hazards.append({kind = "boulder", t = TELEGRAPH, node = rock, arrow = arrow, x = global_position.x - 3.5, rolling = false})
 
 
-## Phase 3: shadows grow where rocks will fall; one is always under the mage, so it has to move.
+## Where the rocks of one volley fall, for a mage at px in an arena from lo to hi. One rock or group is always
+## over the mage, so it has to move. `rain` is the kind's setting: {} is a rock under the mage and one to each
+## side; {size, step, away} is two equal groups of `size` rocks `step` apart, the second `away` to whichever side
+## has room - which always leaves a clear stretch of ground between the groups.
+static func rain_xs(rain: Dictionary, p: int, px: float, lo: float, hi: float, rng: RandomNumberGenerator) -> Array:
+	var x0 := clampf(px, lo, hi)
+	if rain.is_empty():
+		var xs := [x0]
+		for i in 2:
+			var x := clampf(px + rng.randf_range(2.6, 4.5) * (1 if i == 0 else -1), lo, hi)
+			if absf(x - xs[0]) > 1.5:
+				xs.append(x)
+		return xs
+	var size: int = rain.size[clampi(p, 0, rain.size.size() - 1)]
+	var half: float = (size - 1) * rain.step / 2.0
+	var centre: float = clampf(px, lo + half, hi - half)
+	var away: float = rng.randf_range(rain.away[0], rain.away[1]) + (size - 2) * rain.step
+	var sides := [1.0, -1.0] if rng.randf() < 0.5 else [-1.0, 1.0]
+	var centres := [centre]
+	for s in sides:
+		var c: float = centre + s * away
+		if c - half >= lo and c + half <= hi:
+			centres.append(c)
+			break
+	var out := []
+	for c in centres:
+		for k in size:
+			out.append(c - half + k * rain.step)
+	return out
+
+
+## Shadows grow where rocks will fall.
 func _rain() -> void:
-	var px := _player_x()
-	var xs := [_arena_x(px)]
-	for i in 2:
-		var x := _arena_x(px + (randf_range(2.6, 4.5) * (1 if i == 0 else -1)))
-		if absf(x - xs[0]) > 1.5:
-			xs.append(x)
+	var xs := rain_xs(cfg().rain, phase, _player_x(), global_position.x + ARENA_LEFT + 1.0, global_position.x - 3.5, _rng)
 	Sfx.play("warn")
 	_arm_l.rotation.z = -1.5
 	_arm_r.rotation.z = 1.5
 	for x in xs:
 		var y := _ground_y(x)
 		var shadow := _ring(x, 1.0, Color("#3a2d55"), y)
-		_hazards.append({kind = "rock", x = x, y = y, t = TELEGRAPH + 0.2, node = shadow, r = 1.05})
+		_hazards.append({kind = "rock", x = x, y = y, t = TELEGRAPH + 0.2, node = shadow, r = ROCK_R})
 
 
 func _update_hazards(delta: float) -> void:
@@ -447,7 +553,7 @@ func rune_solved(p: int) -> void:
 			await st.finished
 			_shield.visible = false
 			if level:
-				level.say("The shield is broken!")
+				level.say(cfg().lines.shield)
 		1:
 			if level and level.player:  # keep the mage out from under the rising columns
 				var px := level.player.global_position.x
@@ -464,7 +570,7 @@ func rune_solved(p: int) -> void:
 				Sfx.play("place", 1.0 + i * 0.15)
 			runes[2].visible = true
 			if level:
-				level.say("Stone stairs! Climb up to the Guardian.")
+				level.say(cfg().lines.stairs)
 		2:
 			await _crumble()
 			return
@@ -484,7 +590,7 @@ func _clear_hazards() -> void:
 func _crumble() -> void:
 	state = State.DEFEATED
 	phase = 3
-	changed.emit(PHASE_TEXT[3], 3)
+	changed.emit(phase_text(3), 3)
 	Sfx.play("rumble")
 	for e in _eyes:
 		e.material_override = Art.material(Color("#333344"))
@@ -510,7 +616,7 @@ func _crumble() -> void:
 		level.camera.min_x = level.camera_min_x
 		level.camera.max_x = level.camera_max_x
 		level.camera.zoom = 1.0
-		level.say("The Stone Guardian is calm again. Thank you!")
+		level.say(cfg().lines.calm)
 		var goal: Goal = level.get_node_or_null("Goal")
 		if goal:
 			goal.reveal()
@@ -530,7 +636,7 @@ func _spawn_friend() -> void:
 		sm.radius = 0.09
 		sm.height = 0.18
 		eye.mesh = sm
-		eye.material_override = Art.material(Color("#5ee1ff"), 2.0)
+		eye.material_override = Art.material(cfg().friend_eye, 2.0)
 		eye.position = Vector3(side * 0.18, 0.45, 0.55)
 		f.add_child(eye)
 	var tw := f.create_tween().set_loops(8)  # happy hops

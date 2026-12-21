@@ -1,0 +1,236 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/bosses/stone_guardian.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/gameplay/checkpoint.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/gameplay/goal.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/gameplay/level.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/gameplay/pickup.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/world/ground.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/world/prop.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/world/sign_post.gd" id="8"]
+
+[node name="CrystalArena" type="Node3D"]
+script = ExtResource("4")
+level_index = 9
+camera_min_x = 7
+camera_max_x = 32
+intro = PackedStringArray("The Crystal Guardian guards the harbor.", "When it gets tired solve the crystal spells.")
+
+[node name="Spawn" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 1, 0.6, 0)
+
+[node name="Ground1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+script = ExtResource("6")
+length = 6
+height = 3
+rows = 3
+
+[node name="Sign1" type="Node3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 2.5, 0, -2.2)
+script = ExtResource("8")
+text = "Its rocks fall in equal groups. Stand between them!"
+
+[node name="Platform1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 5, 1.8, 0)
+script = ExtResource("6")
+length = 1
+height = 1
+rows = 1
+style = "island"
+
+[node name="Gem1" type="Area3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 5, 1.8, 0)
+script = ExtResource("5")
+kind = "gem"
+
+[node name="Ground2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 14, 0, 0)
+script = ExtResource("6")
+length = 3
+height = 3
+rows = 3
+
+[node name="Platform2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 15, 1.8, 0)
+script = ExtResource("6")
+length = 1
+height = 1
+rows = 1
+style = "island"
+
+[node name="Gem2" type="Area3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 15, 1.8, 0)
+script = ExtResource("5")
+kind = "gem"
+
+[node name="Ground3" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 20, 0, 0)
+script = ExtResource("6")
+length = 14
+height = 3
+rows = 5
+
+[node name="Checkpoint1" type="Area3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 21.5, 0, -0.9)
+script = ExtResource("2")
+
+[node name="Gem3" type="Area3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 33, 2.6, 0)
+script = ExtResource("5")
+kind = "gem"
+
+[node name="StoneGuardian" type="Node3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 41, 0, 0)
+script = ExtResource("1")
+kind = "crystal"
+
+[node name="Goal" type="Area3D" parent="."]
+transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 29, 0, 0)
+script = ExtResource("3")
+hidden = true
+
+[node name="Prop1" type="Node3D" parent="."]
+transform = Transform3D(-0.487754, 0, -0.806948, 0, 0.953312, 0, 0.806948, 0, -0.487754, 8.15974, 0, -1.973)
+script = ExtResource("7")
+model = "nature/Bush_Small"
+
+[node name="Prop2" type="Node3D" parent="."]
+transform = Transform3D(-1.18087, 0, 0.484949, 0, 1.27983, 0, -0.484949, 0, -1.18087, 0.630907, 0, 1.99742)
+script = ExtResource("7")
+model = "nature/Flower_2_Clump"
+
+[node name="Prop3" type="Node3D" parent="."]
+transform = Transform3D(-2.71939, 0, 0.489021, 0, 2.95432, 0, -0.489021, 0, -2.71939, 3.63229, 0, 2.01991)
+script = ExtResource("7")
+model = "hexagon/rock_single_D"
+
+[node name="Prop4" type="Node3D" parent="."]
+transform = Transform3D(-1.23762, 0, 0.254549, 0, 1.35364, 0, -0.254549, 0, -1.23762, 6.5593, 0, 1.83774)
+script = ExtResource("7")
+model = "nature/Flower_2_Clump"
+
+[node name="Prop5" type="Node3D" parent="."]
+transform = Transform3D(1.00401, 0, -0.914192, 0, 1.4028, 0, 0.914192, 0, 1.00401, 9.88414, 0, 2.19887)
+script = ExtResource("7")
+model = "nature/Grass_Small"
+
+[node name="Prop6" type="Node3D" parent="."]
+transform = Transform3D(-0.929361, 0, 0.213229, 0, 0.980561, 0, -0.213229, 0, -0.929361, 14.6068, 0, -2.29544)
+script = ExtResource("7")
+model = "nature/Bush_Large_Flowers"
+
+[node name="Prop7" type="Node3D" parent="."]
+transform = Transform3D(-0.855493, 0, -0.366449, 0, 0.916566, 0, 0.366449, 0, -0.855493, 17.2462, 0, -2.29339)
+script = ExtResource("7")
+model = "nature/Bush_Small"
+
+[node name="Prop8" type="Node3D" parent="."]
+transform = Transform3D(1.52874, 0, -0.0875801, 0, 1.69279, 0, 0.0875801, 0, 1.52874, 13.8789, 0, 2.0428)
+script = ExtResource("7")
+model = "nature/Flower_1_Clump"
+
+[node name="Prop9" type="Node3D" parent="."]
+transform = Transform3D(0.941862, 0, -0.931259, 0, 1.45935, 0, 0.931259, 0, 0.941862, 17.1032, 0, 2.09907)
+script = ExtResource("7")
+model = "nature/Flower_1_Clump"
+
+[node name="Prop10" type="Node3D" parent="."]
+transform = Transform3D(3.23395, 0, -0.644094, 0, 3.30076, 0, 0.644094, 0, 3.23395, -9, -1.2, -10.5722)
+script = ExtResource("7")
+model = "hexagon/mountain_B_grass"
+
+[node name="Prop11" type="Node3D" parent="."]
+transform = Transform3D(-3.84123, 0, -1.20916, 0, 4.14404, 0, 1.20916, 0, -3.84123, -2.72016, -1.2, -13.2041)
+script = ExtResource("7")
+model = "hexagon/mountain_B_grass"
+
+[node name="Prop12" type="Node3D" parent="."]
+transform = Transform3D(-1.65613, 0, 3.12434, 0, 3.54168, 0, -3.12434, 0, -1.65613, 2.92357, -1.2, -11.4307)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop13" type="Node3D" parent="."]
+transform = Transform3D(4.25089, 0, -0.509048, 0, 4.38693, 0, 0.509048, 0, 4.25089, 9.58887, -1.2, -13.0746)
+script = ExtResource("7")
+model = "hexagon/mountain_B_grass"
+
+[node name="Prop14" type="Node3D" parent="."]
+transform = Transform3D(-2.8348, 0, -3.13694, 0, 4.41509, 0, 3.13694, 0, -2.8348, 15.3279, -1.2, -13.3649)
+script = ExtResource("7")
+model = "hexagon/hills_A_trees"
+
+[node name="Prop15" type="Node3D" parent="."]
+transform = Transform3D(-0.581077, 0, 3.94998, 0, 4.22137, 0, -3.94998, 0, -0.581077, 22.2514, -1.2, -12.7083)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop16" type="Node3D" parent="."]
+transform = Transform3D(2.41161, 0, 2.69256, 0, 3.72674, 0, -2.69256, 0, 2.41161, 29.0897, -1.2, -13.3463)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop17" type="Node3D" parent="."]
+transform = Transform3D(-3.44113, 0, -0.354833, 0, 3.71222, 0, 0.354833, 0, -3.44113, 35.5978, -1.2, -11.2394)
+script = ExtResource("7")
+model = "hexagon/hill_single_A"
+
+[node name="Prop18" type="Node3D" parent="."]
+transform = Transform3D(-3.78161, 0, 1.29783, 0, 4.29692, 0, -1.29783, 0, -3.78161, 41.4625, -1.2, -12.3272)
+script = ExtResource("7")
+model = "hexagon/hill_single_A"
+
+[node name="Prop19" type="Node3D" parent="."]
+transform = Transform3D(-2.41829, 0, -2.46156, 0, 3.60314, 0, 2.46156, 0, -2.41829, 48.6806, -1.2, -11.9118)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop20" type="Node3D" parent="."]
+transform = Transform3D(-0.333248, 0, -3.47291, 0, 3.63162, 0, 3.47291, 0, -0.333248, 55.5709, -1.2, -11.4399)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop21" type="Node3D" parent="."]
+transform = Transform3D(0.0959598, 0, 3.89262, 0, 4.0027, 0, -3.89262, 0, 0.0959598, 62.2081, -1.2, -11.2211)
+script = ExtResource("7")
+model = "hexagon/mountain_A_grass_trees"
+
+[node name="Prop22" type="Node3D" parent="."]
+transform = Transform3D(2.26558, 0, 0, 0, 2.24547, 0, 0, 0, 1.79189, -6, 10.5348, -15.6987)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop23" type="Node3D" parent="."]
+transform = Transform3D(1.62492, 0, 0, 0, 1.66028, 0, 0, 0, 1.65079, 3.46581, 9.50207, -12.9861)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop24" type="Node3D" parent="."]
+transform = Transform3D(1.76696, 0, 0, 0, 1.76264, 0, 0, 0, 2.01113, 12.3441, 12.4131, -15.4762)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop25" type="Node3D" parent="."]
+transform = Transform3D(2.28995, 0, 0, 0, 2.07839, 0, 0, 0, 1.60864, 22.0032, 12.1509, -14.1499)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop26" type="Node3D" parent="."]
+transform = Transform3D(2.23533, 0, 0, 0, 1.9995, 0, 0, 0, 1.79275, 32.6098, 10.7799, -15.4003)
+script = ExtResource("7")
+model = "hexagon/cloud_small"
+
+[node name="Prop27" type="Node3D" parent="."]
+transform = Transform3D(2.29034, 0, 0, 0, 1.87189, 0, 0, 0, 2.24356, 42.6254, 11.4501, -15.4459)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop28" type="Node3D" parent="."]
+transform = Transform3D(1.7681, 0, 0, 0, 1.88558, 0, 0, 0, 1.7356, 52.6458, 12.2749, -14.6031)
+script = ExtResource("7")
+model = "hexagon/cloud_big"
+
+[node name="Prop29" type="Node3D" parent="."]
+transform = Transform3D(2.14426, 0, 0, 0, 2.22467, 0, 0, 0, 2.05078, 60.7409, 9.09522, -12.3597)
+script = ExtResource("7")
+model = "hexagon/cloud_small"

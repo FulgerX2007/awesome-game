@@ -120,6 +120,11 @@ func play(i: int) -> bool:
 	var t := 0.0
 	var falls := [0]
 	lvl.player.fell.connect(func(): falls[0] += 1)
+	var bumps := [0, lvl.hearts]  # how often the boss's rocks reached the bot (it never dodges)
+	lvl.hearts_changed.connect(func(h: int):
+		if h < bumps[1]:
+			bumps[0] += 1
+		bumps[1] = h)
 	var unlocked_before: int = Progress.unlocked
 	while t < LIMIT:
 		await get_tree().physics_frame
@@ -128,7 +133,8 @@ func play(i: int) -> bool:
 			for k in 30:
 				await get_tree().physics_frame
 			var gems := lvl.gems_found()
-			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left" % [lvl.level_id, t, falls[0], gems, lvl.stones])
+			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left%s" % [lvl.level_id, t, falls[0], gems, lvl.stones,
+				", %d hearts lost" % bumps[0] if LevelCatalog.is_last_of_world(i) else ""])
 			if i + 1 < LevelCatalog.count():
 				_check(Progress.unlocked >= mini(i + 2, LevelCatalog.count()) and Progress.unlocked >= unlocked_before, "level %d opens the next" % (i + 1))
 			if LevelCatalog.is_last_of_world(i):  # the island's boss: the card says so, with or without a next island

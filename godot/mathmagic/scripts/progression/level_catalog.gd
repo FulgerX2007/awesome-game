@@ -21,6 +21,7 @@ const LEVELS := [
 	{id = "rows", world = "multiplication", scene = "res://scenes/levels/level_7.tscn", title = "Stone Rows", goal = "Build the bridges span by span."},
 	{id = "batteries", world = "multiplication", scene = "res://scenes/levels/level_8.tscn", title = "Crystal Batteries", goal = "Find how many crystals each machine needs."},
 	{id = "harbor", world = "multiplication", scene = "res://scenes/levels/level_9.tscn", title = "Sunset Harbor", goal = "Use everything you learned about equal groups."},
+	{id = "crystal_guardian", world = "multiplication", scene = "res://scenes/levels/level_10.tscn", title = "Crystal Guardian", goal = "Calm the Crystal Guardian."},
 ]
 
 

@@ -178,7 +178,7 @@ func show_hud(level: Level) -> void:
 	var boss: StoneGuardian = level.find_children("*", "StoneGuardian", true, false).front() if level.find_children("*", "StoneGuardian", true, false).size() > 0 else null
 	if boss:
 		var refresh := func(_a = null, _b = null):
-			show_boss(StoneGuardian.PHASE_TEXT[mini(boss.phase, 3)], boss.phase, level.hearts)
+			show_boss(boss.phase_text(boss.phase), boss.phase, level.hearts)
 			set_objective(level.objective())
 		boss.changed.connect(refresh)
 		level.hearts_changed.connect(refresh)

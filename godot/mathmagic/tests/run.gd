@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -546,6 +546,76 @@ func test_grid_bridge():
 	return true
 
 
+## The two guardians are one script with two entries of KINDS. The Stone Guardian's is what the script used to say
+## in constants; the Crystal Guardian asks about equal groups and its rocks fall in equal groups with room between.
+func test_guardians():
+	var Guardian = load("res://scripts/bosses/stone_guardian.gd")
+	var stone: Dictionary = Guardian.KINDS.stone
+	check(stone.phase_text == ["Stone Guardian: shield", "Stone Guardian: stairs", "Stone Guardian: last spell", "Stone Guardian is calm"], "stone: HUD lines as before")
+	check(stone.objectives[0] == "Dodge the attacks. Then touch the blue crystal!" and stone.objectives[2] == "Climb the stairs to the purple crystal!", "stone: objectives as before")
+	check(stone.eye_colors == [Color("#5ee1ff"), Color("#ffb347"), Color("#ff5fd2")] and stone.rune_colors == [Color("#4cc9f0"), Color("#ff9f1c"), Color("#c77dff")], "stone: colours as before")
+	check(stone.rune_prompts[0] == "Add to break the shield!" and stone.rune_skills == ["add", "sub", ""] and stone.rune_difficulty == [[2, 3], [2, 3], [2, 4]], "stone: crystals ask what they asked")
+	check(stone.attacks == ["slam", "boulder", "rain"] and stone.rain.is_empty() and not stone.crystals, "stone: attacks as before")
+	check(stone.lines.wake == "The Stone Guardian wakes up!" and stone.lines.calm == "The Stone Guardian is calm again. Thank you!", "stone: lines as before")
+	for k in Guardian.KINDS:
+		check(Guardian.KINDS[k].keys() == stone.keys(), "%s has every setting the stone guardian has" % k)
+		for key in ["objectives", "eye_colors", "body_tints", "rune_colors", "rune_prompts", "rune_skills", "rune_difficulty", "attacks"]:
+			check(Guardian.KINDS[k][key].size() == 3, "%s.%s: one per phase" % [k, key])
+		check(Guardian.KINDS[k].phase_text.size() == 4 and Guardian.KINDS[k].lines.keys() == stone.lines.keys(), "%s: all the words" % k)
+	# rocks: the old volley is up to three rocks, one of them under the mage
+	var rng := _rng(21)
+	var lo := 21.0
+	var hi := 37.5
+	for i in 200:
+		var px := rng.randf_range(lo - 2.0, hi + 2.0)
+		var xs: Array = Guardian.rain_xs(stone.rain, 2, px, lo, hi, rng)
+		check(xs.size() >= 1 and xs.size() <= 3 and is_equal_approx(xs[0], clampf(px, lo, hi)), "stone rain: a rock under the mage")
+		check(xs.all(func(x): return x >= lo and x <= hi), "stone rain stays in the arena")
+		# the crystal volley: two equal groups (one over the mage), and a clear stretch of ground to stand on
+		for p in 3:
+			var c: Dictionary = Guardian.KINDS.crystal
+			var cx: Array = Guardian.rain_xs(c.rain, p, px, lo, hi, rng)
+			var size: int = c.rain.size[p]
+			check(cx.size() == size or cx.size() == size * 2, "crystal rain: one or two groups of %d (%d rocks)" % [size, cx.size()])
+			check(cx.all(func(x): return x >= lo - 0.01 and x <= hi + 0.01), "crystal rain stays in the arena")
+			var pc := clampf(px, lo, hi)
+			check(cx.any(func(x): return absf(x - pc) < Guardian.ROCK_R), "crystal rain: the mage has to move (%s at %.1f)" % [cx, pc])
+			var sorted := cx.duplicate()
+			sorted.sort()
+			var free := maxf(sorted[0] - Guardian.ROCK_R - lo, hi - sorted[-1] - Guardian.ROCK_R)  # ground left or right of all rocks
+			for j in range(1, sorted.size()):
+				free = maxf(free, sorted[j] - sorted[j - 1] - 2.0 * Guardian.ROCK_R)
+			check(free >= 2.0, "crystal rain leaves 2 m to stand on (%.1f for %s)" % [free, sorted])
+	# in its level, the crystal guardian's crystals ask about equal groups, the last one what the child finds hardest
+	Math.reset()
+	var fac := ChallengeGenerator.generate("factor", 1, _rng(3))
+	Math.record(fac, false)
+	Math.record(fac, false)
+	Math.record(fac, false)
+	var lvl = load(LevelCatalog.get_level(LevelCatalog.index_of("crystal_guardian")).scene).instantiate()
+	root.add_child(lvl)
+	await process_frame
+	var boss = lvl.find_children("*", "StoneGuardian", true, false)[0]
+	check(boss.kind == "crystal" and boss.phase_text(0) == "Crystal Guardian: shield" and boss.phase_text(9) == "Crystal Guardian is calm", "the arena holds the Crystal Guardian")
+	check(boss.runes[0].challenge.skill == "mul" and boss.runes[1].challenge.skill == "factor", "its first crystals ask mul, then factor")
+	check(boss.runes[2].challenge.skill == "factor", "the last asks the weakest skill of this island (%s)" % boss.runes[2].challenge.skill)
+	check(boss.runes[0].prompt() == "Count the groups to break the shield!" and boss.runes[0].color() == Color("#ff7ac8"), "with their own words and colours")
+	check(boss.runes[0].objective == "Dodge the crystal rain. Then touch the pink crystal!", "and objectives")
+	lvl.queue_free()
+	await process_frame
+	var old = load(LevelCatalog.get_level(LevelCatalog.index_of("guardian")).scene).instantiate()
+	root.add_child(old)
+	await process_frame
+	var sg = old.find_children("*", "StoneGuardian", true, false)[0]
+	check(sg.kind == "stone" and sg.runes[0].challenge.skill == "add" and sg.runes[1].challenge.skill == "sub", "the Stone Guardian asks add, then sub")
+	check(sg.runes[2].challenge.skill in ["add", "sub", "missing"], "and its last crystal a skill of the first island")
+	check(sg.phase_text(0) == "Stone Guardian: shield" and sg.runes[1].prompt() == "Take away to start the stone stairs!", "in its own words")
+	old.queue_free()
+	await process_frame
+	Math.reset()
+	return true
+
+
 ## The save: five skills now. An old save knows three; the new ones start at level 1. Junk is dropped.
 func test_new_skills_in_saves():
 	Math.reset()
@@ -702,8 +772,9 @@ func test_translations():
 			if n.get_script() and n.get_script().resource_path.ends_with("sign_post.gd"):
 				need.append(n.text)
 		lvl.free()
-	need.append_array(load("res://scripts/bosses/stone_guardian.gd").PHASE_TEXT)
-	need.append_array(load("res://scripts/bosses/boss_rune.gd").PROMPTS)
+	var kinds: Dictionary = load("res://scripts/bosses/stone_guardian.gd").KINDS
+	for k in kinds:
+		need.append_array(kinds[k].phase_text + kinds[k].objectives + kinds[k].rune_prompts + kinds[k].lines.values())
 	for op in MathChallenge.Op.values():
 		var c := MathChallenge.new()
 		c.op = op
