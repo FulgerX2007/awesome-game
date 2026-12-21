@@ -1,6 +1,6 @@
 class_name BridgePuzzle
 extends PuzzleBase
-## A broken stone bridge over the sea. It has `total` slots; some old slabs are still there and the rest
+## A broken bridge over the sea. It has `total` slots; some old wooden planks are still there and the rest
 ## are glowing empty spots to count. The child picks how many stones from the pouch to put in: the stones
 ## fly in, and a wrong number visibly leaves holes or has stones left over before they come back.
 ## Placed at the left edge of the gap, top of the ground at y = 0.
@@ -11,6 +11,8 @@ extends PuzzleBase
 
 const SLAB_H := 0.35
 const SLAB_D := 1.7
+const WOOD_TINT := Color(0.72, 0.62, 0.55)  # Kenney's pale wood, darkened to the island's sign posts
+const PLANK_H := 0.22  # the old wooden deck, flush with the top of the stone slabs
 
 var _slots: Array[MeshInstance3D] = []   # the empty spots, left to right
 var _temp: Array[Node3D] = []
@@ -64,18 +66,23 @@ func _build() -> void:
 		rope.position = Vector3(gap / 2.0, 1.1, z)
 		add_child(rope)
 	for i in challenge.total:
+		if i < challenge.a:
+			# what is left of the old bridge: Kenney's wooden deck, one per slot. The model fills a 1 x 1 cell
+			# from its corner (x 0..1, z -1..0, 0.1 thick), so it is stretched to the slot and moved onto it.
+			var deck := Art.kenney("kenney_platformer/platform", WOOD_TINT)
+			deck.scale = Vector3(_w() - 0.06, PLANK_H / 0.1, SLAB_D)
+			deck.position = _slot_pos(i) + Vector3(-(_w() - 0.06) / 2.0, SLAB_H / 2.0 - PLANK_H, SLAB_D / 2.0)
+			add_child(deck)
+			continue
 		var slab := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(_w() - 0.06, SLAB_H, SLAB_D)
 		slab.mesh = bm
 		slab.position = _slot_pos(i)
 		add_child(slab)
-		if i < challenge.a:
-			slab.material_override = Art.material(Color("#a59c92"))
-		else:
-			slab.material_override = Art.material(Color("#9ee8ff"), 0.6, 0.35)
-			slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_slots.append(slab)
+		slab.material_override = Art.material(Color("#9ee8ff"), 0.6, 0.35)
+		slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_slots.append(slab)
 	_body = StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()

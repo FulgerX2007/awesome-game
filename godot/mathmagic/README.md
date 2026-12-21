@@ -29,8 +29,9 @@ navigates them through Godot's default `ui_*` actions (not tested yet).
   `scenes/main/main.tscn`.
 - **Browser, through the site:** `go run . -addr :8080` in the repository root, then open
   `http://localhost:8080/mathmagic/` (`?lang=en`, `ru` or `ro` picks the language).
-- **Re-copy the Kenney sprites** (particles, icons, stars): `python3 -I tools/mathmagic/kenney.py kenney_particlePack.zip
-  Kenney_gameIcons.zip kenney_ui-pack.zip` (Pillow).
+- **Re-copy the Kenney sprites and models** (particles, icons, stars, the gem and the bridge planks):
+  `python3 -I tools/mathmagic/kenney.py kenney_particlePack.zip Kenney_gameIcons.zip kenney_ui-pack.zip
+  kenney_platformerKit_0.zip` (Pillow).
 - **Re-convert the Quaternius plants** (only if the `.blend` changes): `python -I tools/mathmagic/nature.py AllModels.blend`
   with Blender as a Python module (`pip install bpy==4.5.9`, Python 3.11).
 - **Rebuild the web version:** `GODOT=/path/to/godot-4.7.2 tools/mathmagic/build.sh` runs the tests and

@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""MathMagic: copies the few sprites the game uses out of three Kenney packs (CC0), straight from their zips.
+"""MathMagic: copies the few sprites and models the game uses out of four Kenney packs (CC0), straight from
+their zips.
 
-    python3 -I tools/mathmagic/kenney.py kenney_particlePack.zip Kenney_gameIcons.zip kenney_ui-pack.zip
+    python3 -I tools/mathmagic/kenney.py kenney_particlePack.zip Kenney_gameIcons.zip kenney_ui-pack.zip \
+        kenney_platformerKit_0.zip
 
-The packs (as uploaded by Kenney to OpenGameArt): Particle Pack, Game Icons, UI Pack. Which zip is which is
-told by its name. Output, with each pack's licence next to its files:
+The packs (as uploaded by Kenney to OpenGameArt): Particle Pack, Game Icons, UI Pack, Platformer Kit. Which zip
+is which is told by its name. Output, with each pack's licence next to its files:
   godot/mathmagic/assets/particles/<name>.png  particle textures: Kenney draws them white on black with no alpha,
                                                 so the brightness becomes the alpha and the colour is set to white
                                                 (Godot tints them); shrunk from 512 to 128 px
   godot/mathmagic/assets/ui/icons/<name>.png   white icons (Game Icons, 2x = 100 px) plus the heart from the
                                                 particle pack, tinted in the game
   godot/mathmagic/assets/ui/stars/<name>.png   the gold star and the empty star of the UI Pack
+  godot/mathmagic/assets/models/kenney_platformer/<name>.glb  Platformer Kit models, as they are (flat colours,
+                                                no textures; each sits in a 1 x 1 cell from its corner)
 Needs Pillow.
 """
 import io
@@ -45,6 +49,7 @@ ICONS = {
 }
 HEART = "PNG/symbol_01.png"  # from the particle pack
 ICON_SIZE = 100
+MODELS = ["jewel", "platform"]  # the gems; the old planks of the broken bridges
 STARS = {
     "star": "PNG/Yellow/Double/star.png",
     "star_empty": "PNG/Grey/Double/star_outline_depth.png",
@@ -81,12 +86,13 @@ def main(zips: list[str]) -> None:
     packs = {}
     for p in zips:
         low = os.path.basename(p).lower()
-        key = "particles" if "particle" in low else "icons" if "icon" in low else "ui" if "ui" in low else None
+        key = ("particles" if "particle" in low else "icons" if "icon" in low else "platformer" if "platformer" in low
+               else "ui" if "ui" in low else None)
         if key is None:
             sys.exit("unknown pack: " + p)
         packs[key] = zipfile.ZipFile(p)
-    if set(packs) != {"particles", "icons", "ui"}:
-        sys.exit("need the Particle Pack, Game Icons and UI Pack zips")
+    if set(packs) != {"particles", "icons", "ui", "platformer"}:
+        sys.exit("need the Particle Pack, Game Icons, UI Pack and Platformer Kit zips")
 
     z = packs["particles"]
     folder = os.path.join(ROOT, "particles")
@@ -120,8 +126,18 @@ def main(zips: list[str]) -> None:
         save(read(z, src).convert("RGBA"), os.path.join(folder, name + ".png"))
     licence(z, folder)
 
+    folder = os.path.join(ROOT, "models", "kenney_platformer")
+    os.makedirs(folder, exist_ok=True)
+    z = packs["platformer"]
+    for name in MODELS:
+        path = os.path.join(folder, name + ".glb")
+        with open(path, "wb") as f:
+            f.write(z.read("Models/GLTF format/%s.glb" % name))
+        print(os.path.relpath(path, ROOT))
+    licence(z, folder)
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
     main(sys.argv[1:])
