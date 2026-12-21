@@ -14,7 +14,7 @@ script = ExtResource("4")
 level_index = 6
 camera_min_x = 7
 camera_max_x = 56
-intro = PackedStringArray("These bridges are made of equal spans.", "Collect stones. Count how many all the spans need.")
+intro = Array[String](["These bridges are made of equal spans.", "Collect stones. Count how many all the spans need."])
 
 [node name="Spawn" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 1, 0.6, 0)

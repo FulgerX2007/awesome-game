@@ -19,7 +19,9 @@ const MAX_HEARTS := 3
 @export var camera_max_x := 60.0
 @export var kill_y := -3.5
 ## Short, simple lines shown one after another on the intro card (translation keys).
-@export var intro: PackedStringArray = []
+## An Array[String] on purpose: as a PackedStringArray it came out empty in the exported (web) build, so the
+## card there showed only the level's name.
+@export var intro: Array[String] = []
 
 var level_id := ""
 var stones := 0

@@ -750,6 +750,9 @@ func test_levels_load():
 		await process_frame
 		check(lvl.level_index == i, "%s has level_index %d" % [info.id, i])
 		check(lvl.get_node_or_null("Spawn") != null, "%s has a spawn" % info.id)
+		# an Array, not a PackedStringArray: that one came out empty in the exported build, and the card had no lines
+		check(typeof(lvl.intro) == TYPE_ARRAY and lvl.intro.size() >= 1, "%s has its intro lines, as an Array" % info.id)
+		check(not FileAccess.get_file_as_string(info.scene).contains("PackedStringArray"), "%s stores no PackedStringArray" % info.id)
 		check(lvl.camera_min_x < lvl.camera_max_x, "%s camera limits" % info.id)
 		check(lvl.player != null and lvl.camera != null, "%s spawns the mage and camera" % info.id)
 		var gems: Array = lvl.find_children("*", "Pickup", true, false).filter(func(p): return p.kind == "gem")
