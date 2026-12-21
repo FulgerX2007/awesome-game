@@ -322,7 +322,7 @@ func show_pause() -> void:
 func show_result(level: Level) -> void:
 	var c := _card()
 	var v: VBoxContainer = c[1]
-	var last := level.level_index >= LevelCatalog.count() - 1
+	var last := LevelCatalog.is_last_of_world(level.level_index)  # the island's boss
 	v.add_child(UiTheme.label("You saved the island!" if last else "Level complete!", "Title"))
 	var star := UiTheme.star(true, 120)
 	v.add_child(star)

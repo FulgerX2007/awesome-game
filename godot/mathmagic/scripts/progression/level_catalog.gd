@@ -17,6 +17,10 @@ const LEVELS := [
 	{id = "garden", world = "addition", scene = "res://scenes/levels/level_3.tscn", title = "Gate Garden", goal = "Add and take away to open the gates."},
 	{id = "windmill", world = "addition", scene = "res://scenes/levels/level_4.tscn", title = "Windmill Hill", goal = "Power the lift, then fix the bridge."},
 	{id = "guardian", world = "addition", scene = "res://scenes/levels/level_5.tscn", title = "Stone Guardian", goal = "Calm the Stone Guardian."},
+	{id = "orchard", world = "multiplication", scene = "res://scenes/levels/level_6.tscn", title = "Equal Orchards", goal = "Count the equal piles and open the gates."},
+	{id = "rows", world = "multiplication", scene = "res://scenes/levels/level_7.tscn", title = "Stone Rows", goal = "Build the bridges span by span."},
+	{id = "batteries", world = "multiplication", scene = "res://scenes/levels/level_8.tscn", title = "Crystal Batteries", goal = "Find how many crystals each machine needs."},
+	{id = "harbor", world = "multiplication", scene = "res://scenes/levels/level_9.tscn", title = "Sunset Harbor", goal = "Use everything you learned about equal groups."},
 ]
 
 

@@ -653,6 +653,21 @@ func test_levels_load():
 		check(has_goal or has_boss, "%s has a way to finish" % info.id)
 		for p in lvl.puzzles:
 			check(p.challenge != null and p.challenge.choices.has(p.challenge.answer), "%s/%s has a valid challenge" % [info.id, p.name])
+		# every bridge spends its stones, so the stones on the way must cover this bridge and all before it
+		var need := 0
+		for p in lvl.puzzles:
+			if p.get("max_missing") != null:
+				need += p.max_missing
+				var have: int = lvl.find_children("*", "Pickup", true, false).filter(func(s): return s.kind == "stone" and s.global_position.x < p.global_position.x).size()
+				check(have >= need, "%s/%s: %d stones on the way, the bridges up to here may need %d" % [info.id, p.name, have, need])
+		check(lvl.theme_name() == LevelCatalog.world_of(i).theme, "%s wears its island's theme" % info.id)
+		# A floating platform blocks the path under it: a stone under one may be out of reach (the bot got stuck on
+		# one). The rule is for levels made since; the first island has one stone that sticks out from under a
+		# platform (level 2) and is left as it is.
+		for pf in lvl.find_children("*", "StaticBody3D", true, false).filter(func(n): return n.get("style") == "island" and info.world != "addition"):
+			for st in lvl.find_children("*", "Pickup", true, false).filter(func(s): return s.kind == "stone"):
+				var under: bool = absf(st.global_position.x - pf.global_position.x) < pf.length + 0.3 and st.global_position.y < pf.global_position.y - 0.5 and st.global_position.y > pf.global_position.y - 2.5
+				check(not under, "%s/%s lies under the floating %s" % [info.id, st.name, pf.name])
 		for n in lvl.find_children("*", "Node3D", true, false):
 			if n.get_script() and n.get_script().resource_path.ends_with("world/prop.gd"):
 				check(ResourceLoader.exists(Art.path(n.model)), "%s/%s: model %s exists" % [info.id, n.name, n.model])

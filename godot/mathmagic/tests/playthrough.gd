@@ -131,6 +131,11 @@ func play(i: int) -> bool:
 			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left" % [lvl.level_id, t, falls[0], gems, lvl.stones])
 			if i + 1 < LevelCatalog.count():
 				_check(Progress.unlocked >= mini(i + 2, LevelCatalog.count()) and Progress.unlocked >= unlocked_before, "level %d opens the next" % (i + 1))
+			if LevelCatalog.is_last_of_world(i):  # the island's boss: the card says so, with or without a next island
+				for k in 150:
+					await get_tree().physics_frame
+				var titles: Array = main.ui.root.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+				_check(titles.has("You saved the island!") and not titles.has("Level complete!"), "level %d ends its island: You saved the island!" % (i + 1))
 			return true
 		_drive(lvl, 1.0 / 60.0)
 		if _stuck_t > 25.0:
