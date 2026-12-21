@@ -29,6 +29,8 @@ static func make(large := false) -> Theme:
 	t.set_color("font_hover_color", "PrimaryButton", Color.WHITE)
 	t.set_color("font_pressed_color", "PrimaryButton", Color.WHITE)
 	t.set_color("font_focus_color", "PrimaryButton", Color.WHITE)
+	for st in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		t.set_color(st, "PrimaryButton", Color.WHITE)
 
 	var card := StyleBoxFlat.new()
 	card.bg_color = Color(1, 1, 1, 0.96)
@@ -108,12 +110,20 @@ static func _button(t: Theme, type: String, bg: Color, border: Color, size: int,
 	t.set_color("font_pressed_color", type, INK)
 	t.set_color("font_focus_color", type, INK)
 	t.set_color("font_disabled_color", type, Color("#9aa3b2"))
+	# the icons are white (Kenney Game Icons), so the theme tints them like the text
+	for st in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		t.set_color(st, type, INK)
+	t.set_color("icon_disabled_color", type, Color("#9aa3b2"))
+	t.set_constant("icon_max_width", type, int(size * 1.1))
+	t.set_constant("h_separation", type, 12)
 
 
-## A button with text that is a translation key.
-static func button(text: String, variation := "") -> Button:
+## A button with text that is a translation key, and an optional icon from assets/ui/icons/ (see `icon()`).
+static func button(text: String, variation := "", icon_name := "") -> Button:
 	var b := Button.new()
 	b.text = text
+	if icon_name != "":
+		b.icon = icon(icon_name)
 	if variation != "":
 		b.theme_type_variation = variation
 	b.focus_mode = Control.FOCUS_ALL
@@ -128,3 +138,20 @@ static func label(text: String, variation := "", align := HORIZONTAL_ALIGNMENT_C
 	l.horizontal_alignment = align
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
+
+
+## A white icon from assets/ui/icons/ (Kenney Game Icons, plus the heart): pause, settings, map, back, play,
+## restart, hint, locked, hero, heart. Tint it with `modulate` or a button's icon colours.
+static func icon(name: String) -> Texture2D:
+	return load("res://assets/ui/icons/%s.png" % name)
+
+
+## The gold star of a finished level, or the empty one (Kenney UI Pack), at `side` pixels.
+static func star(filled: bool, side: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load("res://assets/ui/stars/%s.png" % ("star" if filled else "star_empty"))
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	r.custom_minimum_size = Vector2(side, side)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r

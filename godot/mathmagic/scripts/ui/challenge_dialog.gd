@@ -64,7 +64,7 @@ func _ready() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 16)
 	v.add_child(bottom)
-	_hint_btn = UiTheme.button("Hint (H)")
+	_hint_btn = UiTheme.button("Hint (H)", "", "hint")
 	_hint_btn.pressed.connect(show_hint)
 	_hint_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bottom.add_child(_hint_btn)

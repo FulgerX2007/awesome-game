@@ -12,6 +12,11 @@ var _visual: Node3D
 var _t := randf() * TAU
 var ghost := false
 
+const GEM_COLOR := Color("#ff5fb4")
+const GEM_SCALE := 2.6
+
+static var _gem_mat: StandardMaterial3D
+
 
 func _ready() -> void:
 	add_to_group("pickup")
@@ -26,20 +31,25 @@ func _ready() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	if kind == "gem":
-		var m := MeshInstance3D.new()
-		var p := PrismMesh.new()
-		p.size = Vector3(0.55, 0.7, 0.55)
-		m.mesh = p
-		m.material_override = Art.material(Color("#ff5fb4"), 1.6)
-		m.position.y = 0.95
-		var m2 := MeshInstance3D.new()
-		m2.mesh = p
-		m2.material_override = m.material_override
-		m2.rotation_degrees.z = 180
-		m2.position.y = -0.7
-		m.add_child(m2)
-		m.scale = Vector3(1, 0.6, 1)
-		_visual.add_child(m)
+		# Kenney's faceted jewel, recoloured magic pink. The model sits off-centre in its 1 x 1 cell, so it is
+		# moved onto a pivot that spins around its middle.
+		var pivot := Node3D.new()
+		pivot.position.y = 0.75
+		_visual.add_child(pivot)
+		var jewel := Art.kenney("kenney_platformer/jewel")
+		jewel.scale = Vector3.ONE * GEM_SCALE
+		jewel.position = Vector3(-0.5, -0.185, 0.5) * GEM_SCALE
+		pivot.add_child(jewel)
+		for m in jewel.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).material_override = _gem_material()
+		var halo := Sprite3D.new()  # a soft pink glow behind it, so a gem reads as treasure from afar
+		halo.texture = Fx.texture("glow")
+		halo.modulate = Color(GEM_COLOR, 0.55)
+		halo.pixel_size = 0.012
+		halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		halo.shaded = false
+		halo.position.y = 0.75
+		_visual.add_child(halo)
 	else:
 		var st := Art.counting_stone(1.6)
 		st.position.y = 0.45
@@ -56,10 +66,23 @@ func _ready() -> void:
 	body_entered.connect(_on_body)
 
 
+## Pink, glossy and faintly glowing, so the facets catch the light as it spins. Shared by every gem.
+static func _gem_material() -> StandardMaterial3D:
+	if _gem_mat == null:
+		_gem_mat = StandardMaterial3D.new()
+		_gem_mat.albedo_color = GEM_COLOR
+		_gem_mat.roughness = 0.2
+		_gem_mat.metallic_specular = 0.9
+		_gem_mat.emission_enabled = true
+		_gem_mat.emission = GEM_COLOR
+		_gem_mat.emission_energy_multiplier = 0.35
+	return _gem_mat
+
+
 func set_ghost() -> void:
 	ghost = true
-	for m in _visual.find_children("*", "MeshInstance3D", true, false):
-		(m as MeshInstance3D).transparency = 0.6
+	for m in _visual.find_children("*", "GeometryInstance3D", true, false):
+		(m as GeometryInstance3D).transparency = 0.6
 
 
 func _process(delta: float) -> void:
@@ -76,7 +99,7 @@ func _on_body(body: Node) -> void:
 	taken = true
 	set_deferred("monitoring", false)
 	Sfx.play("gem" if kind == "gem" else "collect", randf_range(0.95, 1.1))
-	Fx.burst(get_parent(), global_position + Vector3(0, 0.6, 0), Color("#ff8fd0") if kind == "gem" else Color("#fff1a0"), 16)
+	Fx.sparkle(get_parent(), global_position + Vector3(0, 0.6, 0), Color("#ff8fd0") if kind == "gem" else Color("#fff1a0"), 16)
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", (body as Node3D).global_position + Vector3(0, 1.0, 0), 0.25)
 	tw.parallel().tween_property(_visual, "scale", Vector3.ONE * 0.2, 0.25)

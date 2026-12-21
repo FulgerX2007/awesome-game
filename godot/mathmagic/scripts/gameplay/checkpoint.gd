@@ -29,7 +29,7 @@ func _on_body(b: Node) -> void:
 	if lvl:
 		lvl.set_checkpoint(global_position + Vector3(0, 0.5, 0))
 	Sfx.play("checkpoint")
-	Fx.burst(get_parent(), global_position + Vector3(0, 2.5, 0), Color("#7cf29a"), 18)
+	Fx.sparkle(get_parent(), global_position + Vector3(0, 2.5, 0), Color("#7cf29a"), 18)
 	var green := Art.instance("hexagon/flag_green")
 	green.scale = _flag.scale
 	add_child(green)

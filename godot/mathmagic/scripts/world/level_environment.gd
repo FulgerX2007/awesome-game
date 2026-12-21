@@ -20,9 +20,14 @@ static func build(parent: Node3D, min_x: float, max_x: float) -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#c9dcff")
-	env.ambient_light_energy = 0.45
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.9
+	env.ambient_light_energy = 0.3
+	# Linear, not Filmic: Filmic flattened the pastel packs into a washed-out look. A touch more saturation and
+	# contrast keeps the island as bright and toy-like as the models are meant to be.
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.tonemap_exposure = 1.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.05
 	env.glow_enabled = true
 	env.glow_intensity = 0.25
 	env.glow_hdr_threshold = 1.2
@@ -32,7 +37,7 @@ static func build(parent: Node3D, min_x: float, max_x: float) -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_energy = 1.0
+	sun.light_energy = 0.95
 	sun.light_color = Color("#fff4dd")
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.55

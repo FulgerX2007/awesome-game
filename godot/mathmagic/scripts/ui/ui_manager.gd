@@ -26,7 +26,7 @@ var _toast_tween: Tween
 var _boss_box: VBoxContainer
 var _boss_bar: ProgressBar
 var _boss_phase: Label
-var _hearts: Label
+var _hearts: HBoxContainer
 var _screen: Control           # the open overlay (intro, pause, result, title, map, settings)
 
 
@@ -91,9 +91,10 @@ func _build_hud() -> void:
 	_gems.autowrap_mode = TextServer.AUTOWRAP_OFF
 	gp.add_child(_gems)
 	right.add_child(gp)
-	var pause := UiTheme.button("II")
-	pause.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var pause := UiTheme.button("", "", "pause")
 	pause.custom_minimum_size = Vector2(70, 64)
+	pause.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause.expand_icon = true
 	pause.pressed.connect(func(): pause_pressed.emit())
 	right.add_child(pause)
 
@@ -136,10 +137,16 @@ func _build_hud() -> void:
 	_boss_bar.add_theme_stylebox_override("background", bg)
 	_boss_bar.add_theme_stylebox_override("fill", fill)
 	_boss_box.add_child(_boss_bar)
-	_hearts = UiTheme.label("", "Big")
-	_hearts.add_theme_color_override("font_color", Color("#ff4d6d"))
-	_hearts.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_hearts.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_hearts = HBoxContainer.new()
+	_hearts.alignment = BoxContainer.ALIGNMENT_CENTER
+	_hearts.add_theme_constant_override("separation", 6)
+	for i in 3:
+		var h := TextureRect.new()
+		h.texture = UiTheme.icon("heart")
+		h.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		h.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		h.custom_minimum_size = Vector2(44, 44)
+		_hearts.add_child(h)
 	_boss_box.add_child(_hearts)
 
 
@@ -217,7 +224,9 @@ func show_boss(phase_text: String, progress: int, hearts: int) -> void:
 	_boss_box.visible = true
 	_boss_phase.text = tr(phase_text)
 	_boss_bar.value = 3 - progress
-	_hearts.text = "♥".repeat(hearts) + "♡".repeat(maxi(0, 3 - hearts))
+	for i in _hearts.get_child_count():
+		# a full heart is red; a lost one stays as a pale ghost, so the child sees how many there were
+		(_hearts.get_child(i) as CanvasItem).modulate = Color("#ff4d6d") if i < hearts else Color(0.75, 0.78, 0.85, 0.6)
 
 
 # --- overlays -------------------------------------------------------------------------------------------------
@@ -283,7 +292,7 @@ func show_intro(level: Level) -> void:
 	v.add_child(UiTheme.label(info.title, "Title"))
 	for line in level.intro:
 		v.add_child(UiTheme.label(line, "Big"))
-	var go := UiTheme.button("Let's go!", "PrimaryButton")
+	var go := UiTheme.button("Let's go!", "PrimaryButton", "play")
 	go.pressed.connect(func():
 		close_screen()
 		intro_closed.emit())
@@ -295,16 +304,16 @@ func show_pause() -> void:
 	var c := _card()
 	var v: VBoxContainer = c[1]
 	v.add_child(UiTheme.label("Paused", "Title"))
-	var b1 := UiTheme.button("Keep playing", "PrimaryButton")
+	var b1 := UiTheme.button("Keep playing", "PrimaryButton", "play")
 	b1.pressed.connect(func(): resume_pressed.emit())
 	v.add_child(b1)
-	var b2 := UiTheme.button("Start the level again")
+	var b2 := UiTheme.button("Start the level again", "", "restart")
 	b2.pressed.connect(func(): restart_pressed.emit())
 	v.add_child(b2)
-	var b3 := UiTheme.button("Island map")
+	var b3 := UiTheme.button("Island map", "", "map")
 	b3.pressed.connect(func(): map_pressed.emit())
 	v.add_child(b3)
-	var b4 := UiTheme.button("Settings")
+	var b4 := UiTheme.button("Settings", "", "settings")
 	b4.pressed.connect(func(): show_settings(true))
 	v.add_child(b4)
 	_open(c[0])
@@ -315,20 +324,21 @@ func show_result(level: Level) -> void:
 	var v: VBoxContainer = c[1]
 	var last := level.level_index >= LevelCatalog.count() - 1
 	v.add_child(UiTheme.label("You saved the island!" if last else "Level complete!", "Title"))
-	var star := UiTheme.label("★", "Title")
-	star.add_theme_font_size_override("font_size", 110)
-	star.add_theme_color_override("font_color", Color("#ffc53d"))
-	star.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	var star := UiTheme.star(true, 120)
 	v.add_child(star)
+	star.pivot_offset = Vector2(60, 60)
+	star.scale = Vector2.ZERO
+	star.create_tween().tween_property(star, "scale", Vector2.ONE, 0.45).set_delay(0.15) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var g := level.gems_found()
 	v.add_child(UiTheme.label(tr("Magic gems found: %d of %d") % [g, ProgressManager.GEMS_PER_LEVEL], "Big"))
 	if g < ProgressManager.GEMS_PER_LEVEL:
 		v.add_child(UiTheme.label("Some gems are still hiding. You can come back for them!", "Small"))
 	if not last:
-		var n := UiTheme.button("Next level", "PrimaryButton")
+		var n := UiTheme.button("Next level", "PrimaryButton", "play")
 		n.pressed.connect(func(): next_pressed.emit())
 		v.add_child(n)
-	var m := UiTheme.button("Island map", "" if not last else "PrimaryButton")
+	var m := UiTheme.button("Island map", "" if not last else "PrimaryButton", "map")
 	m.pressed.connect(func(): map_pressed.emit())
 	v.add_child(m)
 	_open(c[0])
@@ -345,19 +355,19 @@ func show_title() -> void:
 	t.add_theme_color_override("font_color", Color("#6a4cff"))
 	v.add_child(t)
 	v.add_child(UiTheme.label("Island of Addition", "Big"))
-	var play := UiTheme.button("Play", "PrimaryButton")
+	var play := UiTheme.button("Play", "PrimaryButton", "play")
 	play.custom_minimum_size.y = 90
 	play.pressed.connect(func(): play_pressed.emit())
 	v.add_child(play)
-	var levels := UiTheme.button("Island map")
+	var levels := UiTheme.button("Island map", "", "map")
 	levels.pressed.connect(func(): map_pressed.emit())
 	v.add_child(levels)
-	var hero := UiTheme.button("")
+	var hero := UiTheme.button("", "", "hero")
 	hero.text = tr("Hero: %s") % tr(Art.hero_info(ProgressManager.settings.get("hero", "mage")).name)
 	hero.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	hero.pressed.connect(show_heroes)
 	v.add_child(hero)
-	var settings := UiTheme.button("Settings")
+	var settings := UiTheme.button("Settings", "", "settings")
 	settings.pressed.connect(func(): show_settings(false))
 	v.add_child(settings)
 	var gems := ProgressManager.total_gems()
@@ -391,15 +401,20 @@ func show_map() -> void:
 		var idx := i
 		b.pressed.connect(func(): level_chosen.emit(idx))
 		row.add_child(b)
+		if not open:
+			b.icon = UiTheme.icon("locked")
+		var star := UiTheme.star(ProgressManager.is_completed(i), 52)
+		star.modulate.a = 1.0 if open else 0.0
+		row.add_child(star)
 		var status := UiTheme.label("", "Big")
 		status.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		status.custom_minimum_size.x = 170
+		status.custom_minimum_size.x = 120
 		if open:
-			status.text = ("★ " if ProgressManager.is_completed(i) else "☆ ") + "◆ %d/3" % ProgressManager.gem_count(info.id)
+			status.text = "◆ %d/3" % ProgressManager.gem_count(info.id)
 		status.add_theme_color_override("font_color", Color("#e0459b"))
 		row.add_child(status)
 		grid.add_child(row)
-	var back := UiTheme.button("Back")
+	var back := UiTheme.button("Back", "", "back")
 	back.pressed.connect(func(): menu_pressed.emit())
 	v.add_child(back)
 	_open(c[0])
@@ -443,7 +458,7 @@ func show_heroes() -> void:
 			Sfx.play("collect")
 			show_heroes())
 		grid.add_child(b)
-	var back := UiTheme.button("Back", "PrimaryButton")
+	var back := UiTheme.button("Back", "PrimaryButton", "back")
 	back.pressed.connect(show_title)
 	v.add_child(back)
 	_open(shade)
@@ -495,7 +510,7 @@ func show_settings(from_pause: bool) -> void:
 	reset.pressed.connect(func(): _confirm_reset(from_pause))
 	reset.visible = not from_pause
 	v.add_child(reset)
-	var back := UiTheme.button("Back", "PrimaryButton")
+	var back := UiTheme.button("Back", "PrimaryButton", "back")
 	back.pressed.connect(func(): show_pause() if from_pause else show_title())
 	v.add_child(back)
 	_open(c[0])

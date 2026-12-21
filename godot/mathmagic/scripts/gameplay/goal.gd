@@ -28,8 +28,11 @@ func _ready() -> void:
 	banner.position = Vector3(0, 0, -1.6)
 	banner.scale = Vector3.ONE * 0.8
 	add_child(banner)
-	var star := Art.label("★", 140, Color("#ffd23f"))
+	var star := Sprite3D.new()  # the gold star of the Kenney UI Pack, always facing the camera
+	star.texture = load("res://assets/ui/stars/star.png")
+	star.pixel_size = 0.006
 	star.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	star.shaded = false
 	star.position.y = 2.4
 	star.name = "Star"
 	add_child(star)

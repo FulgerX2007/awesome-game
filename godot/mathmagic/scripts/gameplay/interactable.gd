@@ -13,7 +13,7 @@ signal interacted(player: Player)
 @export var radius := 1.6
 
 var _focused := false
-var _hint: Label3D
+var _hint: Sprite3D
 var _prompt: Label3D
 var _t := randf() * TAU
 
@@ -29,8 +29,12 @@ func _ready() -> void:
 		cs.shape = s
 		cs.position.y = 1.0
 		add_child(cs)
-	_hint = Art.label("✦", 72, Color("#ffe066"))
+	_hint = Sprite3D.new()  # a twinkling star from the particle pack, tinted gold
+	_hint.texture = Fx.texture("sparkle")
+	_hint.modulate = Color("#ffe066")
+	_hint.pixel_size = 0.0065
 	_hint.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_hint.shaded = false
 	_hint.position.y = prompt_height
 	add_child(_hint)
 	_prompt = Art.label("E", 96, Color.WHITE)
@@ -46,6 +50,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	var bob := sin(_t * 3.0) * 0.12
 	_hint.position.y = prompt_height + bob
+	_hint.scale = Vector3.ONE * (0.9 + 0.15 * sin(_t * 4.0))  # twinkles
 	_prompt.position.y = prompt_height + 0.1 + bob * 0.5
 	_prompt.scale = Vector3.ONE * (1.0 + 0.06 * sin(_t * 6.0))
 

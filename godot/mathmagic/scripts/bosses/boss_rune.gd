@@ -90,7 +90,7 @@ func _show_wrong(_value: int) -> void:
 
 func _play_solved() -> void:
 	set_awake(false)
-	Fx.burst(self, global_position + Vector3(0, 1.4, 0), COLORS[phase], 30, 6.0)
+	Fx.burst(self, global_position + Vector3(0, 1.4, 0), COLORS[phase], 30, 6.0, 0.12, 0.7, "magic")
 	if guardian:
 		await guardian.rune_solved(phase)
 	else:

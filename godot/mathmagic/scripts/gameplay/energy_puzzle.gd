@@ -155,7 +155,7 @@ func _play_solved() -> void:
 	Sfx.play("power")
 	_text.text = challenge.solved_text()
 	_text.modulate = Color("#c9ffd2")
-	Fx.burst(self, global_position + Vector3(0, 2.0, 0), Color("#ffe066"), 36, 6.0)
+	Fx.sparkle(self, global_position + Vector3(0, 2.0, 0), Color("#ffe066"), 36, 6.0)
 	var t := get_node_or_null(target)
 	if t and t.has_method("activate"):
 		t.activate()

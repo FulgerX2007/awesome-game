@@ -111,6 +111,20 @@ static func _find_mesh(n: Node) -> MeshInstance3D:
 	return null
 
 
+## A Kenney Platformer Kit model ("kenney_platformer/<name>") in the island's matte look. The kit's glTF files
+## leave metallicFactor out, which glTF reads as fully metallic, so the wood would mirror the sky; each surface
+## gets the shared flat material of its own colour (times `tint`) instead.
+static func kenney(key: String, tint := Color.WHITE) -> Node3D:
+	var n := instance(key)
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var src := m.mesh.surface_get_material(i)
+			var c: Color = src.albedo_color if src is BaseMaterial3D else Color.WHITE
+			m.set_surface_override_material(i, material(c * tint))
+	return n
+
+
 ## The model's own material with its color multiplied by tint (greener grass, deeper sea), shared per key.
 static func tinted(key: String, tint: Color) -> Material:
 	var k := "tint/%s/%s" % [key, tint.to_html()]
