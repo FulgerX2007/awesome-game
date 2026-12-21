@@ -17,7 +17,7 @@ func _initialize() -> void:
 	Save = root.get_node("SaveManager")
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
-			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_adaptation",
+			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
 			"test_weakest_skill", "test_worlds", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
@@ -210,6 +210,92 @@ func test_text():
 	c.answer = 3
 	check(c.question_text() == "? × 4 = 12", "factor text: " + c.question_text())
 	check(c.solved_text() == "3 × 4 = 12", "factor solved text")
+	return true
+
+
+func _challenge(op: int, a: int, b: int) -> MathChallenge:
+	var c := MathChallenge.new()
+	c.op = op
+	c.a = a
+	c.b = b
+	match op:
+		MathChallenge.Op.SUB:
+			c.total = a
+			c.answer = a - b
+		MathChallenge.Op.MUL:
+			c.total = a * b
+			c.answer = a * b
+		MathChallenge.Op.FACTOR:
+			c.total = a * b
+			c.answer = a
+		MathChallenge.Op.MISSING:
+			c.total = a + b
+			c.answer = b
+		_:
+			c.total = a + b
+			c.answer = a + b
+	return c
+
+
+## What the dialog draws: stones to count. Equal groups are columns with the count by groups under them.
+func test_counting_layout():
+	var View = load("res://scripts/ui/counting_view.gd")
+	var area := Vector2(300, 110)  # the smallest the dialog gives the view
+	var Op := MathChallenge.Op
+	# the old pictures keep their stones: a + b, a (b of them crossed), a and b empty spots
+	var add: Dictionary = View.layout(_challenge(Op.ADD, 3, 4), true, area)
+	check(add.stones.size() == 7 and add.columns == 0, "3 + 4 draws seven stones")
+	check(add.stones.map(func(s): return s.label) == ["1", "2", "3", "4", "5", "6", "7"], "all of them counted")
+	check(add.texts.size() == 1 and add.texts[0].text == "+", "with a plus between the piles")
+	var sub: Dictionary = View.layout(_challenge(Op.SUB, 7, 3), true, area)
+	check(sub.stones.size() == 7 and sub.stones.filter(func(s): return s.crossed).size() == 3, "7 − 3 crosses three of seven")
+	check(sub.stones.filter(func(s): return s.label != "").size() == 4, "and counts the four that are left")
+	var mis: Dictionary = View.layout(_challenge(Op.MISSING, 4, 3), true, area)
+	check(mis.stones.size() == 7 and mis.stones.filter(func(s): return s.empty).size() == 3, "4 + ? = 7 has three empty spots")
+	check(mis.stones.filter(func(s): return s.label != "").size() == 3, "and counts only those")
+	check(View.layout(_challenge(Op.ADD, 3, 4), false, area).stones.all(func(s): return s.label == ""), "no numbers before the hint")
+
+	# a × b: a clusters of b stones; with the hint, the count by groups under each cluster
+	var mul: Dictionary = View.layout(_challenge(Op.MUL, 3, 4), true, area)
+	check(mul.stones.size() == 12 and mul.columns == 3, "3 × 4 draws twelve stones in three groups")
+	var per := {}
+	var right_edge := {}
+	var left_edge := {}
+	for s in mul.stones:
+		per[s.group] = per.get(s.group, 0) + 1
+		right_edge[s.group] = maxf(right_edge.get(s.group, -INF), s.pos.x + s.r)
+		left_edge[s.group] = minf(left_edge.get(s.group, INF), s.pos.x - s.r)
+	check(per.size() == 3 and per.values() == [4, 4, 4], "four stones in each group")
+	check(left_edge[1] - right_edge[0] > mul.stones[0].r * 0.8 and left_edge[2] - right_edge[1] > mul.stones[0].r * 0.8, "with a gap between the groups")
+	var seen_at := {}
+	for s in mul.stones:
+		check(not seen_at.has(s.pos), "no two stones in one place")
+		seen_at[s.pos] = true
+	check(mul.texts.map(func(t): return t.text) == ["4", "8", "12"], "counted by fours: %s" % [mul.texts.map(func(t): return t.text)])
+	check(mul.stones[0].color != mul.stones[4].color and mul.stones[0].color == mul.stones[8].color, "neighbouring groups differ in colour")
+	check(View.layout(_challenge(Op.MUL, 3, 4), false, area).texts.is_empty(), "no numbers before the hint")
+	# ? × b: the same columns, a question mark over them, then the columns numbered
+	var fac: Dictionary = View.layout(_challenge(Op.FACTOR, 3, 4), false, area)
+	check(fac.stones.size() == 12 and fac.columns == 3, "? × 4 = 12 draws twelve stones in three groups")
+	check(fac.texts.size() == 1 and fac.texts[0].text == "?", "with a question mark")
+	var fac_hint: Dictionary = View.layout(_challenge(Op.FACTOR, 3, 4), true, area)
+	check(fac_hint.texts.map(func(t): return t.text) == ["1", "2", "3"], "the hint numbers the groups")
+	check(fac.stones[0].pos == fac_hint.stones[0].pos, "the stones do not move when the hint comes on")
+	# the biggest questions still fit the smallest view, with stones a child can see
+	for pair in [[9, 5], [6, 5], [9, 2], [2, 2], [5, 4], [3, 3]]:
+		for op in [Op.MUL, Op.FACTOR]:
+			for hint in [false, true]:
+				var d: Dictionary = View.layout(_challenge(op, pair[0], pair[1]), hint, area)
+				if pair == [3, 3] and op == Op.MUL:  # in a wide view a small question gets big stones
+					check(View.layout(_challenge(op, 3, 3), hint, Vector2(480, 110)).stones[0].r >= 14.0, "3 × 3: big stones in a wide view")
+				check(d.stones.size() == pair[0] * pair[1], "%d × %d: every stone is drawn" % pair)
+				for s in d.stones:
+					check(s.r >= View.MIN_R, "%d × %d: stones are not too small" % pair)
+					check(s.pos.x - s.r >= 0 and s.pos.x + s.r <= area.x and s.pos.y - s.r >= 0 and s.pos.y + s.r <= area.y,
+						"%d × %d: a stone leaves the view at %s" % [pair[0], pair[1], s.pos])
+				for t in d.texts:
+					check(t.pos.y - t.size * 0.5 >= -1 and t.pos.y + t.size * 0.5 <= area.y + 1, "%d × %d: text leaves the view at %s (size %d)" % [pair[0], pair[1], t.pos, t.size])
+	check(View.layout(null, true, area).stones.is_empty(), "no challenge, nothing to draw")
 	return true
 
 
