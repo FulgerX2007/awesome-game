@@ -105,6 +105,8 @@ func _set_state(s: State) -> void:
 
 ## "A little more" / "a little less": a direction, never a verdict. Missing-amount puzzles talk about the world.
 func _wrong_message(value: int) -> String:
+	if challenge.op == MathChallenge.Op.FACTOR:
+		return "Almost! You need more groups." if value < challenge.answer else "Almost! That is too many groups."
 	if value < challenge.answer:
 		return "Almost! You need a little more."
 	return "Almost! That is a little too many."

@@ -3,12 +3,17 @@ extends PuzzleBase
 ## A crystal machine with an energy meter laid out like a ten-frame (rows of five). Some cells already glow;
 ## the child works out how many more are needed to fill it. Too few leaves dark cells blinking, too many
 ## overflows in sparks; the right amount powers the machine and switches on whatever `target` points at.
+## With skill "factor" the meter is rows of equal length and starts dark: every battery crystal lights one row,
+## and the child works out how many batteries fill it (? × 4 = 12).
 
 @export var target: NodePath
 @export var windmill: NodePath
 
 const CELL := 0.42
+const MAX_BATTERIES := 5   # rows of the "factor" meter; more would leave the camera's frame
 
+var lit := 0               # cells glowing right now
+var _cols := 5
 var _cells: Array[MeshInstance3D] = []
 var _temp: Array[Node3D] = []
 var _crystal: MeshInstance3D
@@ -17,11 +22,29 @@ var _panel: Node3D
 
 
 func prompt() -> String:
+	if _batteries():
+		return "Each crystal lights one row. How many crystals?"
 	return "How much more energy fills the machine?"
 
 
+## The machine shows two questions: "missing" (the default, whatever else `skill` says) and "factor".
 func _make_challenge() -> MathChallenge:
+	if skill == "factor":
+		return MathChallengeManager.create("factor", min_difficulty, max_difficulty, {max_groups = MAX_BATTERIES})
 	return MathChallengeManager.create("missing", min_difficulty, max_difficulty)
+
+
+func _batteries() -> bool:
+	return challenge != null and challenge.op == MathChallenge.Op.FACTOR
+
+
+## Cells glowing before any answer, and cells one unit of the answer lights.
+func _base() -> int:
+	return 0 if _batteries() else challenge.a
+
+
+func _unit() -> int:
+	return challenge.b if _batteries() else 1
 
 
 func _interact_position() -> Vector3:
@@ -50,13 +73,14 @@ func _build() -> void:
 	_panel = Node3D.new()  # the meter faces the camera, behind and above the machine
 	_panel.position = Vector3(1.6, 0.4, -0.6)
 	add_child(_panel)
-	var rows := ceili(challenge.total / 5.0)
+	_cols = challenge.b if _batteries() else 5
+	var rows := ceili(challenge.total / float(_cols))
 	var back := MeshInstance3D.new()
 	var bk := BoxMesh.new()
-	bk.size = Vector3(5 * CELL + 0.3, rows * CELL + 0.3, 0.15)
+	bk.size = Vector3(_cols * CELL + 0.3, rows * CELL + 0.3, 0.15)
 	back.mesh = bk
 	back.material_override = Art.material(Color("#4b3f68"))
-	back.position = Vector3(2 * CELL, (rows - 1) * CELL / 2.0, -0.12)
+	back.position = Vector3((_cols - 1) * CELL / 2.0, (rows - 1) * CELL / 2.0, -0.12)
 	_panel.add_child(back)
 	for i in challenge.total:
 		var c := MeshInstance3D.new()
@@ -67,18 +91,19 @@ func _build() -> void:
 		_panel.add_child(c)
 		_cells.append(c)
 	_text = Art.label(challenge.question_text(), 100)
-	_text.position = Vector3(2.4, rows * CELL + 1.0, 0)
+	_text.position = Vector3(_panel.position.x + (_cols - 1) * CELL / 2.0, rows * CELL + 1.0, 0)
 	add_child(_text)
-	_paint(challenge.a)
+	_paint(_base())
 	_show_state()
 
 
 func _cell_pos(i: int) -> Vector3:
-	return Vector3((i % 5) * CELL, (i / 5) * CELL, 0)
+	return Vector3((i % _cols) * CELL, (i / _cols) * CELL, 0)
 
 
 ## Lights the first n cells; the extra ones (from a wrong try) glow orange.
 func _paint(n: int, extra_from := -1) -> void:
+	lit = clampi(n, 0, _cells.size())
 	for i in _cells.size():
 		var on := i < n
 		var col := Color("#ffd23f") if on else Color("#2a2340")
@@ -100,8 +125,9 @@ func _show_state() -> void:
 
 func _show_wrong(value: int) -> void:
 	_reset_wrong()
-	var a := challenge.a
+	var a := _base()
 	var total := challenge.total
+	value *= _unit()  # in cells: a battery is worth a whole row
 	_paint(mini(a + value, total), a)
 	if a + value < total:
 		Sfx.play("fizzle")
@@ -113,7 +139,7 @@ func _show_wrong(value: int) -> void:
 				tw.tween_property(c, "scale", Vector3.ONE, 0.12)
 	else:
 		Sfx.play("fizzle", 1.3)
-		for k in (a + value - total):  # overflow: the cells that do not fit pop out as sparks
+		for k in mini(a + value - total, 8):  # overflow: the cells that do not fit pop out as sparks
 			var spark := MeshInstance3D.new()
 			var sm := BoxMesh.new()
 			sm.size = Vector3.ONE * (CELL - 0.06)
@@ -135,14 +161,15 @@ func _reset_wrong() -> void:
 	for c in _cells:
 		c.scale = Vector3.ONE
 	if state != State.SOLVED:
-		_paint(challenge.a)
+		_paint(_base())
 
 
 func _play_solved() -> void:
 	_reset_wrong()
-	for i in range(challenge.a, challenge.total):
+	var unit := _unit()  # a cell at a time, or a row at a time with the count by groups: 4, 8, 12
+	for i in range(_base() + unit - 1, challenge.total, unit):
 		_paint(i + 1)
-		Sfx.play("place", 1.0 + (i - challenge.a) * 0.1)
+		Sfx.play("place", 1.0 + (i - _base()) / unit * 0.1)
 		var n := Art.label(str(i + 1), 80, Color("#fff4a8"))
 		n.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		n.position = _panel.position + _cell_pos(i) + Vector3(0, 0.5, 0.3)
@@ -151,7 +178,7 @@ func _play_solved() -> void:
 		nt.tween_property(n, "position:y", n.position.y + 1.0, 0.7)
 		nt.parallel().tween_property(n, "modulate:a", 0.0, 0.7)
 		nt.tween_callback(n.queue_free)
-		await get_tree().create_timer(0.18).timeout
+		await get_tree().create_timer(0.18 if unit == 1 else 0.35).timeout
 	Sfx.play("power")
 	_text.text = challenge.solved_text()
 	_text.modulate = Color("#c9ffd2")

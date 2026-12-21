@@ -2,12 +2,15 @@ class_name GatePuzzle
 extends PuzzleBase
 ## A wooden gate locked by a rune plate with a question on it. The right answer lifts the bars.
 ## With show_objects, stones on two pedestals in front of the gate show the numbers, so a child who
-## cannot add yet can walk up and count real things.
+## cannot add yet can walk up and count real things. Equal groups stand as equal piles: one pedestal per group
+## (four at most), every pile the same.
 
 @export var show_objects := true
 
 const WIDTH := 3.0
 const HEIGHT := 3.2
+const MAX_PILES := 4       # pedestals for equal groups; a fifth would stand inside the gate
+const PILE_STEP := 2.3
 
 var _vis: Node3D   # the gate turned toward the camera; the collider stays square to the path
 var _bars: Node3D
@@ -23,7 +26,15 @@ func prompt() -> String:
 			return "Some stones rolled away. How many are left?"
 		MathChallenge.Op.MISSING:
 			return "How many more stones do we need?"
+		MathChallenge.Op.MUL:
+			return "Every pile has the same. How many stones in all?"
+		MathChallenge.Op.FACTOR:
+			return "How many equal piles are there?"
 	return "How many stones are there in all?"
+
+
+func _make_challenge() -> MathChallenge:
+	return MathChallengeManager.create(skill, min_difficulty, max_difficulty, {mixed = world().mixed, max_groups = MAX_PILES})
 
 
 func _interact_position() -> Vector3:
@@ -105,9 +116,15 @@ func _build_objects() -> void:
 			groups = [[challenge.a, 0], [challenge.b, 0]]
 		MathChallenge.Op.SUB:
 			groups = [[challenge.a, challenge.b]]
+		MathChallenge.Op.MUL, MathChallenge.Op.FACTOR:
+			for i in challenge.a:
+				groups.append([challenge.b, 0])
 		_:
 			groups = [[challenge.a, 0], [0, challenge.b]]
+	var step := PILE_STEP if challenge.is_groups() else 2.8
 	var gx := -3.9 - (groups.size() - 1) * 1.4
+	if challenge.is_groups():  # equal piles: the last one stands 2.5 m before the gate, the others to its left
+		gx = -2.5 - (groups.size() - 1) * step
 	for g in groups:
 		var ped := Node3D.new()
 		ped.position = Vector3(gx, 0, 2.2)
@@ -138,7 +155,7 @@ func _build_objects() -> void:
 		lbl.position = Vector3(0, 1.5 + (count / 3) * 0.42, 0)
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		ped.add_child(lbl)
-		gx += 2.8
+		gx += step
 
 
 func _show_state() -> void:

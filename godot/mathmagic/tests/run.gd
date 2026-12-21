@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_group_puzzles", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -380,6 +380,83 @@ func test_worlds():
 	return true
 
 
+## A puzzle built on its own in the tree, as a level would build it.
+func _puzzle(script: String, props: Dictionary) -> Node:
+	var p: Node = load("res://scripts/gameplay/%s.gd" % script).new()  # loaded here: the autoloads exist by now
+	for k in props:
+		p.set(k, props[k])
+	root.add_child(p)
+	await process_frame
+	return p
+
+
+func _stones_on(pedestal: Node) -> int:
+	var stone_mesh: Mesh = Art.counting_stone().mesh
+	return pedestal.get_children().filter(func(n): return n is MeshInstance3D and n.mesh == stone_mesh).size()
+
+
+## Gates and machines show equal groups: equal piles on pedestals, a meter of equal rows that starts dark.
+func test_group_puzzles():
+	Math.reset()
+	for skill in ["mul", "factor"]:
+		for d in [1, 3, 5]:
+			for i in 6:
+				var gate: Node = await _puzzle("gate_puzzle", {skill = skill, min_difficulty = d, max_difficulty = d})
+				var c: MathChallenge = gate.challenge
+				check(c.skill == skill and c.a <= gate.MAX_PILES, "%s gate: at most four piles (%s)" % [skill, c.question_text()])
+				check(gate._pedestals.size() == c.a, "%s: one pedestal per group" % c.question_text())
+				for ped in gate._pedestals:
+					check(_stones_on(ped) == c.b, "%s: %d stones on every pedestal" % [c.question_text(), c.b])
+				var xs: Array = gate._pedestals.map(func(p): return p.position.x)
+				check(xs.max() <= -2.4 and xs.min() >= -2.5 - 3 * gate.PILE_STEP - 0.01, "%s: the piles stand before the gate" % c.question_text())
+				check(tr(gate.prompt()) != "", "it has a prompt")
+				gate.queue_free()
+				await process_frame
+				Math.learning[skill].level = d  # the machine's window is set below; keep the skill where the test wants it
+				var m: Node = await _puzzle("energy_puzzle", {skill = "factor", min_difficulty = d, max_difficulty = d})
+				var f: MathChallenge = m.challenge
+				check(f.op == MathChallenge.Op.FACTOR and f.a <= m.MAX_BATTERIES, "machine: at most five batteries (%s)" % f.question_text())
+				check(m._cells.size() == f.total and m._cols == f.b, "%s: %d rows of %d cells" % [f.question_text(), f.a, f.b])
+				check(m.lit == 0, "%s: the meter starts dark" % f.question_text())
+				m.state = m.State.ACTIVE
+				m._show_wrong(1)
+				check(m.lit == f.b, "one battery lights one row")
+				m._show_wrong(f.a + 1)
+				check(m.lit == f.total, "too many batteries cannot light more than there is")
+				m._reset_wrong()
+				check(m.lit == 0, "and a wrong try leaves it dark again")
+				m.queue_free()
+				await process_frame
+	# the first island's machine is what it was: cells of a ten-frame, the first a of them glowing
+	for i in 6:
+		var m: Node = await _puzzle("energy_puzzle", {skill = "missing", min_difficulty = 2, max_difficulty = 2})
+		var c: MathChallenge = m.challenge
+		check(c.op == MathChallenge.Op.MISSING and m._cells.size() == c.total and m._cols == 5 and m.lit == c.a, "missing machine: %s" % c.question_text())
+		m.state = m.State.ACTIVE
+		m._show_wrong(1)
+		check(m.lit == mini(c.a + 1, c.total), "one more cell for a wrong try of one")
+		m.queue_free()
+		await process_frame
+	var plain: Node = await _puzzle("energy_puzzle", {})  # the default skill is "add", which the machine cannot show
+	check(plain.challenge.op == MathChallenge.Op.MISSING, "a machine with no skill set asks for the missing part")
+	plain.queue_free()
+	# the first island's gates keep their pedestals: two piles for a + b, one for a − b
+	var add: Node = await _puzzle("gate_puzzle", {skill = "add"})
+	check(add._pedestals.size() == 2 and is_equal_approx(add._pedestals[0].position.x, -5.3) and is_equal_approx(add._pedestals[1].position.x, -2.5), "a + b: two piles where they were")
+	add.queue_free()
+	var sub: Node = await _puzzle("gate_puzzle", {skill = "sub"})
+	check(sub._pedestals.size() == 1 and is_equal_approx(sub._pedestals[0].position.x, -3.9), "a − b: one pile where it was")
+	sub.queue_free()
+	await process_frame
+	# wrong answers about groups talk about groups
+	var g: Node = await _puzzle("gate_puzzle", {skill = "factor"})
+	check(g._wrong_message(g.challenge.answer - 1) == "Almost! You need more groups." and g._wrong_message(g.challenge.answer + 1) == "Almost! That is too many groups.", "factor: more or fewer groups")
+	g.queue_free()
+	await process_frame
+	Math.reset()
+	return true
+
+
 ## The save: five skills now. An old save knows three; the new ones start at level 1. Junk is dropped.
 func test_new_skills_in_saves():
 	Math.reset()
@@ -505,7 +582,9 @@ func test_translations():
 		if row.size() >= 4 and row[0] != "":
 			keys[row[0]] = true
 			check(row[2] != "" and row[3] != "", "%s is translated" % row[0])
-	var need: Array = ["Reach the flag!", "Great job!"]
+	var need: Array = ["Reach the flag!", "Great job!", "Every pile has the same. How many stones in all?",
+		"How many equal piles are there?", "Each crystal lights one row. How many crystals?",
+		"Almost! You need more groups.", "Almost! That is too many groups."]
 	for w in LevelCatalog.WORLDS:
 		need.append(w.title)
 	for l in LevelCatalog.LEVELS:
