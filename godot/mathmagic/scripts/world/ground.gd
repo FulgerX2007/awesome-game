@@ -26,6 +26,11 @@ extends StaticBody3D
 const TILE_W := 2.0
 const ROW_Z := 1.732
 const GRASS_TINT := Color(0.62, 0.9, 0.55)
+## The earth under the grass gets darker and cooler with depth, so a tall cliff reads as rock in shade and not
+## as one bright yellow-green wall. Tints for the first layer below the grass and for DEEP_AT layers down.
+const EARTH_TOP := Color(0.8, 0.84, 0.7)
+const EARTH_DEEP := Color(0.42, 0.52, 0.5)
+const DEEP_AT := 5.0
 const ISLAND_SCALE := Vector3(2.0, 2.0, 2.1)   # the Kenney platform is 1 x 0.47 x 1, its top at 0.47
 const ISLAND_TOP := 0.47
 
@@ -55,6 +60,7 @@ func _build() -> void:
 		return
 	var top := []
 	var below := []
+	var shades := []
 	var mid := (rows - 1) / 2.0
 	for r in rows:
 		var shift := 1.0 if int(abs(r - mid)) % 2 == 1 else 0.0
@@ -65,8 +71,9 @@ func _build() -> void:
 			top.append(Vector3(x, 0, z))
 			for h in range(1, height):
 				below.append(Vector3(x, -h, z))
+				shades.append(EARTH_TOP.lerp(EARTH_DEEP, minf((h - 1) / (DEEP_AT - 1.0), 1.0)))
 	_add_multimesh("hexagon/hex_grass", top, GRASS_TINT)
-	_add_multimesh("hexagon/hex_grass_bottom", below, Color.WHITE)
+	_add_multimesh("hexagon/hex_grass_bottom", below, Color.WHITE, shades)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(length * TILE_W, height, maxf(rows, 1) * ROW_Z + 0.6)
@@ -93,18 +100,26 @@ func _build_islands() -> void:
 	add_child(col)
 
 
-func _add_multimesh(key: String, points: Array, tint: Color) -> void:
+## `colors`, when given, tints each tile on its own (one per point).
+func _add_multimesh(key: String, points: Array, tint: Color, colors := []) -> void:
 	if points.is_empty():
 		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = Art.mesh(key)
+	mm.use_colors = not colors.is_empty()
 	mm.instance_count = points.size()
 	for i in points.size():
 		mm.set_instance_transform(i, Transform3D(Basis(), points[i]))
+		if mm.use_colors:
+			mm.set_instance_color(i, colors[i])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	if tint != Color.WHITE:
+	if mm.use_colors:
+		var m := Art.tinted(key, Color.WHITE) as StandardMaterial3D  # its own copy of the pack's material
+		m.vertex_color_use_as_albedo = true
+		mmi.material_override = m
+	elif tint != Color.WHITE:
 		mmi.material_override = Art.tinted(key, tint)
 	mmi.set_meta("generated", true)
 	add_child(mmi)
