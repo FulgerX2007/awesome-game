@@ -49,6 +49,22 @@ func complete_level(index: int) -> void:
 	progress_changed.emit()
 
 
+## The island map as data, top to bottom: for every world a row {kind = "world", id, title, open, locked} and then
+## its levels {kind = "level", index, id, title, open, completed, gems}. An island is open once its first level is.
+func map_rows() -> Array:
+	var rows := []
+	for w in LevelCatalog.WORLDS:
+		var levels := LevelCatalog.levels_of(w.id)
+		if levels.is_empty():
+			continue
+		rows.append({kind = "world", id = w.id, title = w.title, open = is_unlocked(levels[0]), locked = w.locked})
+		for i in levels:
+			var info: Dictionary = LevelCatalog.get_level(i)
+			rows.append({kind = "level", index = i, id = info.id, title = info.title, open = is_unlocked(i),
+				completed = is_completed(i), gems = gem_count(info.id)})
+	return rows
+
+
 func has_gem(level_id: String, gem: String) -> bool:
 	return gems.get(level_id, []).has(gem)
 

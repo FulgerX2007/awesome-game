@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_map", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -377,6 +377,42 @@ func test_worlds():
 	check(gate.challenge.skill in ["add", "sub"], "so its mixed question adds or takes away: %s" % gate.challenge.question_text())
 	gate.queue_free()
 	await process_frame
+	return true
+
+
+## The island map as data: both islands with their levels; the second is closed until the Stone Guardian is calm.
+## An old save (version 1: five levels, three skills) opens it.
+func test_map():
+	Progress.reset()
+	var rows: Array = Progress.map_rows()
+	var worlds: Array = rows.filter(func(r): return r.kind == "world")
+	var levels: Array = rows.filter(func(r): return r.kind == "level")
+	check(worlds.map(func(w): return w.id) == ["addition", "multiplication"], "two islands on the map")
+	check(levels.size() == 10 and levels.map(func(l): return l.index) == range(10), "ten levels in order")
+	check(rows[0].kind == "world" and rows[6].kind == "world" and rows[6].id == "multiplication", "each island's levels under its title")
+	check(worlds[0].open and not worlds[1].open and worlds[1].locked != "", "a new game: the second island is closed and says why")
+	check(levels[0].open and not levels[1].open and not levels[5].open, "and only the first level is open")
+	for i in 4:
+		Progress.complete_level(i)
+	check(not Progress.map_rows()[6].open, "four levels done: still closed")
+	Progress.complete_level(4)
+	rows = Progress.map_rows()
+	check(rows[6].open and rows[7].open and rows[7].index == 5 and not rows[8].open, "the Stone Guardian opens the island and its first level")
+	check(rows[5].completed and not rows[7].completed, "done and not done are told apart")
+	check(LevelCatalog.world_of(Progress.next_level()).id == "multiplication", "Play goes on to the second island")
+	for w in LevelCatalog.WORLDS:
+		check(w.locked == "" or tr(w.locked) != "", "locked hint of %s" % w.id)
+	# a save written before the second island existed
+	var old := '{"version": 1, "progress": {"unlocked": 5, "completed": ["beach", "bridge", "garden", "windmill", "guardian"], "gems": {"beach": ["Gem1"]}, "settings": {"sfx": 0.8, "music": 0.5, "lang": "", "large_text": false, "hero": "mage"}}, "learning": {"add": {"level": 4, "history": [true, true], "streak": 2}, "sub": {"level": 3, "history": [], "streak": 0}, "missing": {"level": 2, "history": [false], "streak": -1}}}'
+	var data: Dictionary = Save.parse(old)
+	check(Save.last_error == "", "the old save is read")
+	Progress.from_dict(data.get("progress"))
+	Math.from_dict(data.get("learning"))
+	check(Progress.unlocked == 6 and Progress.is_unlocked(5) and not Progress.is_unlocked(6), "an old save with the Guardian calmed opens level 6")
+	check(Progress.completed.size() == 5 and Progress.gem_count("beach") == 1 and not Progress.all_completed(), "it keeps its levels and gems; the game is not finished any more")
+	check(Math.learning.add.level == 4 and Math.learning.missing.streak == -1 and Math.learning.mul.level == 1, "and its learning; the new skills start fresh")
+	Progress.reset()
+	Math.reset()
 	return true
 
 
@@ -760,8 +796,11 @@ func test_translations():
 		"How many equal piles are there?", "Each crystal lights one row. How many crystals?",
 		"Almost! You need more groups.", "Almost! That is too many groups.",
 		"Every span needs the same. How many stones in all?"]
+	need.append("Sail to the next island")
 	for w in LevelCatalog.WORLDS:
 		need.append(w.title)
+		if w.locked != "":
+			need.append(w.locked)
 	for l in LevelCatalog.LEVELS:
 		need.append_array([l.title, l.goal])
 		var lvl = load(l.scene).instantiate()

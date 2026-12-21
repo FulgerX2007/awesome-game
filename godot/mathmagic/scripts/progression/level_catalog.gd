@@ -5,10 +5,11 @@ extends RefCounted
 ## skills its puzzles and boss draw from, and a look. A new level is a new entry and a new scene.
 
 ## skills: what the world teaches (its boss picks the child's weakest of these). mixed: what a "mixed" puzzle
-## chooses between. theme: a key of LevelEnvironment.THEMES.
+## chooses between. theme: a key of LevelEnvironment.THEMES. locked: what the map says while the island is closed.
 const WORLDS := [
-	{id = "addition", title = "Island of Addition", skills = ["add", "sub", "missing"], mixed = ["add", "sub"], theme = "meadow"},
-	{id = "multiplication", title = "Island of Multiplication", skills = ["mul", "factor"], mixed = ["mul", "factor"], theme = "sunset"},
+	{id = "addition", title = "Island of Addition", skills = ["add", "sub", "missing"], mixed = ["add", "sub"], theme = "meadow", locked = ""},
+	{id = "multiplication", title = "Island of Multiplication", skills = ["mul", "factor"], mixed = ["mul", "factor"], theme = "sunset",
+		locked = "Calm the Stone Guardian to sail here."},
 ]
 
 const LEVELS := [

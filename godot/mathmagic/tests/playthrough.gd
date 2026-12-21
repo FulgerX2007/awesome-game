@@ -142,6 +142,15 @@ func play(i: int) -> bool:
 					await get_tree().physics_frame
 				var titles: Array = main.ui.root.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
 				_check(titles.has("You saved the island!") and not titles.has("Level complete!"), "level %d ends its island: You saved the island!" % (i + 1))
+				var sail: Array = main.ui.root.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == "Sail to the next island")
+				if i + 1 < LevelCatalog.count():
+					_check(sail.size() == 1, "level %d: a button sails to the next island" % (i + 1))
+					if sail.size() == 1:
+						sail[0].pressed.emit()
+						await get_tree().process_frame
+						_check(main.levels.index == i + 1 and main.levels.current != lvl, "and it starts level %d" % (i + 2))
+				else:
+					_check(sail.is_empty(), "the last island has nowhere to sail")
 			return true
 		_drive(lvl, 1.0 / 60.0)
 		if _stuck_t > 25.0:
