@@ -16,8 +16,8 @@ func _initialize() -> void:
 	Progress = root.get_node("ProgressManager")
 	Save = root.get_node("SaveManager")
 	Save.path = "user://test_save.json"
-	for name in ["test_addition", "test_subtraction", "test_missing", "test_answer_checking", "test_choices_unique",
-			"test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_adaptation",
+	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
+			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_adaptation",
 			"test_weakest_skill", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
@@ -77,6 +77,51 @@ func test_missing():
 	return true
 
 
+## Equal groups: both skills stay inside MUL_LEVELS at every difficulty and the numbers agree with each other.
+func test_multiplication():
+	for skill in ["mul", "factor"]:
+		_each(skill, func(c: MathChallenge, d: int):
+			var r := ChallengeGenerator.mul_range_for(d)
+			check(c.a >= r.groups[0] and c.a <= r.groups[1], "%s: groups in range at difficulty %d" % [c.question_text(), d])
+			check(r.sizes.has(c.b), "%s: group size allowed at difficulty %d" % [c.question_text(), d])
+			check(c.b <= 5 and c.total <= 45, "%s fits the dialog and the world" % c.question_text())
+			check(c.total == c.a * c.b, "%s: total is groups times size" % c.question_text())
+			check(c.answer == (c.total if skill == "mul" else c.a), "%s: the answer is what is asked" % c.question_text())
+			check(c.skill == skill and c.difficulty == d and c.is_groups(), "skill and difficulty recorded"))
+	var prev := 0
+	for d in range(1, ChallengeGenerator.MAX_DIFFICULTY + 1):
+		var m := ChallengeGenerator.mul_max_total(d)
+		check(m >= prev, "products never shrink as difficulty grows (%d at %d)" % [m, d])
+		prev = m
+	check(ChallengeGenerator.mul_range_for(0) == ChallengeGenerator.mul_range_for(1), "below 1 clamps to 1")
+	check(ChallengeGenerator.choices_for("mul", 4) == 4 and ChallengeGenerator.choices_for("add", 1) == 3, "buttons per skill")
+	# the slips a child makes come first: one group too many or too few
+	var c := ChallengeGenerator.generate("mul", 3, _rng(7))
+	var near := [c.total + c.b, c.total - c.b]
+	check(c.choices.has(near[0]) or c.choices.has(near[1]), "a neighbouring group is among the choices of %s" % c.question_text())
+	return true
+
+
+## A puzzle may cap the answer (stones in the pouch, batteries) and the number of groups (pedestals). The caps
+## hold at every difficulty; when nothing fits, the question is the smallest one, 2 × 2.
+func test_group_caps():
+	var rng := _rng(11)
+	for d in range(1, 6):
+		for i in 100:
+			for cap in [1, 2, 3, 5, 9]:
+				var c := ChallengeGenerator.generate("mul", d, rng, {max_unknown = cap})
+				check(c.total <= cap or (c.a == 2 and c.b == 2), "mul %s with %d stones" % [c.question_text(), cap])
+				check(cap < 4 or c.total <= cap, "a cap of four or more is always kept: %s cap %d" % [c.question_text(), cap])
+				var f := ChallengeGenerator.generate("factor", d, rng, {max_unknown = cap})
+				check(f.a <= cap or (f.a == 2 and f.b == 2), "factor %s with %d batteries" % [f.question_text(), cap])
+				check(f.total == f.a * f.b and f.answer == f.a, "still valid with a cap")
+			for groups in [4, 5]:
+				for skill in ["mul", "factor"]:
+					var g := ChallengeGenerator.generate(skill, d, rng, {max_groups = groups})
+					check(g.a <= groups, "%s: at most %d groups" % [g.question_text(), groups])
+	return true
+
+
 func test_answer_checking():
 	for skill in ChallengeGenerator.SKILLS:
 		_each(skill, func(c: MathChallenge, _d):
@@ -97,12 +142,12 @@ func test_choices_unique():
 				seen[v] = true
 				check(v >= 0, "negative choice")
 			check(c.choices.has(c.answer), "answer among the choices")
-			check(c.choices.size() == ChallengeGenerator.range_for(d).choices, "choice count at difficulty %d" % d))
+			check(c.choices.size() == ChallengeGenerator.choices_for(skill, d), "choice count at difficulty %d" % d))
 	return true
 
 
 func test_ranges():
-	for skill in ChallengeGenerator.SKILLS:
+	for skill in ["add", "sub", "missing"]:  # equal groups have their own table: test_multiplication
 		_each(skill, func(c: MathChallenge, d: int):
 			var r := ChallengeGenerator.range_for(d)
 			for n in [c.a, c.b, c.total, c.answer]:
@@ -154,6 +199,17 @@ func test_text():
 	c.total = 7
 	c.answer = 4
 	check(c.question_text() == "7 − 3 = ?", "sub text")
+	c.op = MathChallenge.Op.MUL
+	c.a = 3
+	c.b = 4
+	c.total = 12
+	c.answer = 12
+	check(c.question_text() == "3 × 4 = ?", "mul text: " + c.question_text())
+	check(c.solved_text() == "3 × 4 = 12", "mul solved text")
+	c.op = MathChallenge.Op.FACTOR
+	c.answer = 3
+	check(c.question_text() == "? × 4 = 12", "factor text: " + c.question_text())
+	check(c.solved_text() == "3 × 4 = 12", "factor solved text")
 	return true
 
 
@@ -315,7 +371,7 @@ func test_translations():
 		lvl.free()
 	need.append_array(load("res://scripts/bosses/stone_guardian.gd").PHASE_TEXT)
 	need.append_array(load("res://scripts/bosses/boss_rune.gd").PROMPTS)
-	for op in [MathChallenge.Op.ADD, MathChallenge.Op.SUB, MathChallenge.Op.MISSING]:
+	for op in MathChallenge.Op.values():
 		var c := MathChallenge.new()
 		c.op = op
 		need.append(c.hint_key())
