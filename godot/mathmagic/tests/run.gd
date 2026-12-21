@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_adaptation",
-			"test_weakest_skill", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -251,6 +251,67 @@ func test_weakest_skill():
 	return true
 
 
+## Worlds: the catalog groups the levels, and "mixed" and the boss draw from the skills of the puzzle's world.
+func test_worlds():
+	check(LevelCatalog.WORLDS.size() == 2 and LevelCatalog.WORLDS[0].id == "addition", "two worlds, addition first")
+	check(LevelCatalog.world_of(0).id == "addition" and LevelCatalog.world_of(4).id == "addition", "the first five levels are the Island of Addition")
+	check(LevelCatalog.world_of(-1).id == "addition" and LevelCatalog.world_of(999).id == "addition", "outside the list: the first world")
+	check(LevelCatalog.levels_of("addition").slice(0, 5) == [0, 1, 2, 3, 4], "levels of the first island in order")
+	check(LevelCatalog.levels_of("nowhere").is_empty(), "an unknown world has no levels")
+	check(LevelCatalog.is_last_of_world(4), "the Stone Guardian ends its island")
+	check(not LevelCatalog.is_last_of_world(0) and not LevelCatalog.is_last_of_world(3), "the others do not")
+	check(LevelCatalog.is_last_of_world(LevelCatalog.count() - 1), "the last level of the game ends its island")
+	var seen := {}
+	for l in LevelCatalog.LEVELS:
+		check(LevelCatalog.world(l.world).id == l.world, "%s names a real world" % l.id)
+		seen[l.world] = true
+	for w in LevelCatalog.WORLDS:
+		for sk in w.skills + w.mixed:
+			check(ChallengeGenerator.SKILLS.has(sk), "%s: %s is a skill" % [w.id, sk])
+	Math.reset()
+	var mul := ChallengeGenerator.generate("mul", 1, _rng(3))
+	var fac := ChallengeGenerator.generate("factor", 1, _rng(3))
+	for i in 4:
+		Math.record(mul, true)
+		Math.record(fac, i % 2 == 0)
+	var n := 0
+	for i in 400:
+		var c: MathChallenge = Math.create("mixed", 1, 5, {mixed = ["mul", "factor"]})
+		check(c.is_groups(), "a mixed puzzle of the second world asks about groups: %s" % c.question_text())
+		if c.skill == "factor":
+			n += 1
+	check(n > 220, "and brings the weak skill back more often (%d of 400)" % n)
+	Math.reset()
+	# a puzzle with no level around it (as in a test) belongs to the first world
+	var gate: Node = load("res://scripts/gameplay/gate_puzzle.gd").new()  # loaded here: the autoloads exist by now
+	gate.skill = "mixed"
+	root.add_child(gate)
+	await process_frame
+	check(gate.world().id == "addition", "a puzzle on its own is of the first world")
+	check(gate.challenge.skill in ["add", "sub"], "so its mixed question adds or takes away: %s" % gate.challenge.question_text())
+	gate.queue_free()
+	await process_frame
+	return true
+
+
+## The save: five skills now. An old save knows three; the new ones start at level 1. Junk is dropped.
+func test_new_skills_in_saves():
+	Math.reset()
+	check(Math.learning.size() == 5 and Math.learning.has("mul") and Math.learning.has("factor"), "five skills are tracked")
+	Math.from_dict({add = {level = 3, history = [true, false], streak = 1}, sub = {level = 2, history = [], streak = 0},
+		missing = {level = 1, history = [], streak = 0}})
+	check(Math.learning.add.level == 3 and Math.learning.sub.level == 2, "an old save keeps its three skills")
+	check(Math.learning.mul.level == 1 and Math.learning.mul.history.is_empty() and Math.learning.factor.level == 1, "the new skills start fresh")
+	Math.from_dict({mul = {level = 99, history = [true, "x", 3, false], streak = -9}, factor = "nonsense", cheat = {level = 5}})
+	check(Math.learning.mul.level == ChallengeGenerator.MAX_DIFFICULTY and Math.learning.mul.history == [true, false], "a broken new skill is tidied")
+	check(Math.learning.mul.streak == -Math.DOWN_STREAK and Math.learning.factor.level == 1, "its streak is clamped; nonsense starts fresh")
+	check(not Math.learning.has("cheat"), "unknown skills are dropped")
+	Math.record(ChallengeGenerator.generate("mul", 1, _rng(1)), true)
+	check(Math.learning.mul.history.size() == 3, "answers to the new skills are recorded")
+	Math.reset()
+	return true
+
+
 func test_save_roundtrip():
 	Progress.reset()
 	Math.reset()
@@ -359,6 +420,8 @@ func test_translations():
 			keys[row[0]] = true
 			check(row[2] != "" and row[3] != "", "%s is translated" % row[0])
 	var need: Array = ["Reach the flag!", "Great job!"]
+	for w in LevelCatalog.WORLDS:
+		need.append(w.title)
 	for l in LevelCatalog.LEVELS:
 		need.append_array([l.title, l.goal])
 		var lvl = load(l.scene).instantiate()
