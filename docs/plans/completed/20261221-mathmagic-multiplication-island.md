@@ -381,19 +381,24 @@
 - [x] импорт, тесты и прохождение — должны пройти до шага 10
 
 ### Task 10: Verify acceptance criteria
-- [ ] все требования из Overview выполнены: два навыка, четыре уровня и босс, открытие после Каменного Стража
-- [ ] первый остров не изменился: тесты уровней 1–5 и Каменного Стража проходят, кадры уровня 1 те же
-- [ ] буквальное сохранение версии 1 (`unlocked = 5`, пять id, `learning` из трёх навыков) загружается и открывает
+- [x] все требования из Overview выполнены: два навыка, четыре уровня и босс, открытие после Каменного Стража
+- [x] первый остров не изменился: тесты уровней 1–5 и Каменного Стража проходят, кадры уровня 1 те же
+- [x] буквальное сохранение версии 1 (`unlocked = 5`, пять id, `learning` из трёх навыков) загружается и открывает
   шестой уровень
-- [ ] полный прогон: `godot --headless --path godot/mathmagic --import`, затем `-s res://tests/run.gd`
-- [ ] прохождение: `godot --headless --fixed-fps 60 --path godot/mathmagic res://tests/playthrough.tscn`
-- [ ] пересобрать веб-версию: `tools/mathmagic/build.sh`, открыть `/mathmagic/` в Chromium без ошибок в консоли
+- [x] полный прогон: `godot --headless --path godot/mathmagic --import`, затем `-s res://tests/run.gd`
+- [x] прохождение: `godot --headless --fixed-fps 60 --path godot/mathmagic res://tests/playthrough.tscn`
+- [x] пересобрать веб-версию: `tools/mathmagic/build.sh`, открыть `/mathmagic/` в Chromium без ошибок в консоли
+- [x] ➕ в веб-сборке на карточке уровня не было строк вступления (и до этого плана): `intro` типа
+  `PackedStringArray` в экспорте приходил пустым. Тип заменён на `Array[String]` в скрипте и во всех десяти
+  сценах; проверено в Chromium на шестом уровне
+- [x] ➕ «Большой текст»: кадр карты просмотрен (она прокручивается); диалог с группами при большом тексте
+  не снимался — остаётся в ручной проверке ниже
 
 ### Task 11: [Final] Update documentation
-- [ ] `godot/mathmagic/README.md`: таблица уровней, новые навыки и головоломка, Кристальный Страж, миры
-- [ ] корневой `README.md` (раздел MathMagic) и `docs/roadmap.md`
-- [ ] `godot/mathmagic/docs/ASSETS.md`: новые «собранные кодом» элементы
-- [ ] перенести этот план в `docs/plans/completed/`
+- [x] `godot/mathmagic/README.md`: таблица уровней, новые навыки и головоломка, Кристальный Страж, миры
+- [x] корневой `README.md` (раздел MathMagic) и `docs/roadmap.md`
+- [x] `godot/mathmagic/docs/ASSETS.md`: новые «собранные кодом» элементы
+- [x] перенести этот план в `docs/plans/completed/`
 
 ## Post-Completion
 
