@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_group_puzzles", "test_grid_bridge", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -376,6 +376,40 @@ func test_worlds():
 	check(gate.world().id == "addition", "a puzzle on its own is of the first world")
 	check(gate.challenge.skill in ["add", "sub"], "so its mixed question adds or takes away: %s" % gate.challenge.question_text())
 	gate.queue_free()
+	await process_frame
+	return true
+
+
+## Island themes: every theme has every colour, the meadow is what the first island always was, and a level and
+## its grounds take the theme of the level's world.
+func test_themes():
+	var Env = load("res://scripts/world/level_environment.gd")
+	var keys: Array = Env.THEMES.meadow.keys()
+	for name in Env.THEMES:
+		check(Env.THEMES[name].keys() == keys, "theme %s has the same keys as the meadow" % name)
+		for k in keys:
+			check(Env.THEMES[name][k] is Color, "%s.%s is a colour" % [name, k])
+	var m: Dictionary = Env.THEMES.meadow
+	check(m.sky_top == Color("#4fa8f0") and m.sky_horizon == Color("#bfe6ff") and m.sky_bottom == Color("#2f7fb8"), "meadow sky as before")
+	check(m.ambient == Color("#c9dcff") and m.sun == Color("#fff4dd") and m.water_tint == Color(0.55, 0.75, 1.0), "meadow light and sea as before")
+	check(m.grass_tint == Color(0.62, 0.9, 0.55) and m.earth_top == Color(0.8, 0.84, 0.7) and m.earth_deep == Color(0.42, 0.52, 0.5), "meadow ground as before")
+	check(Env.theme("nowhere") == m, "an unknown theme is the meadow")
+	for w in LevelCatalog.WORLDS:
+		check(Env.THEMES.has(w.theme), "world %s names a real theme" % w.id)
+	var Ground = load("res://scripts/world/ground.gd")
+	var alone: Node = Ground.new()
+	root.add_child(alone)
+	check(alone.look() == m, "a ground with no level is a meadow")
+	alone.theme = "sunset"
+	check(alone.look() == Env.THEMES.sunset, "its own theme wins")
+	alone.queue_free()
+	var lvl: Node = load("res://scripts/gameplay/level.gd").new()
+	var g: Node = Ground.new()
+	lvl.add_child(g)
+	root.add_child(lvl)
+	await process_frame
+	check(lvl.theme_name() == "meadow" and g.look() == m, "a level of the first island and its ground are a meadow")
+	lvl.queue_free()
 	await process_frame
 	return true
 

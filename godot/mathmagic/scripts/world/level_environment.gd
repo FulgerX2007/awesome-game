@@ -5,21 +5,41 @@ extends RefCounted
 
 const WATER_Y := -1.1
 
+## The look of an island: the sky, the light, the sea and the ground (Ground reads the last three). "meadow" is the
+## Island of Addition, a bright noon; "sunset" is the Island of Multiplication, a warm evening over lilac hills.
+const THEMES := {
+	meadow = {
+		sky_top = Color("#4fa8f0"), sky_horizon = Color("#bfe6ff"), sky_bottom = Color("#2f7fb8"),
+		ambient = Color("#c9dcff"), sun = Color("#fff4dd"), water_tint = Color(0.55, 0.75, 1.0),
+		grass_tint = Color(0.62, 0.9, 0.55), earth_top = Color(0.8, 0.84, 0.7), earth_deep = Color(0.42, 0.52, 0.5),
+	},
+	sunset = {
+		sky_top = Color("#5c6fd6"), sky_horizon = Color("#ffc7a1"), sky_bottom = Color("#3b4a9c"),
+		ambient = Color("#ffd3dc"), sun = Color("#ffd7ae"), water_tint = Color(0.62, 0.6, 1.0),
+		grass_tint = Color(0.5, 0.86, 0.78), earth_top = Color(0.78, 0.72, 0.82), earth_deep = Color(0.44, 0.4, 0.6),
+	},
+}
 
-static func build(parent: Node3D, min_x: float, max_x: float) -> void:
+
+static func theme(name: String) -> Dictionary:
+	return THEMES.get(name, THEMES.meadow)
+
+
+static func build(parent: Node3D, min_x: float, max_x: float, theme_name := "meadow") -> void:
+	var look := theme(theme_name)
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("#4fa8f0")
-	sm.sky_horizon_color = Color("#bfe6ff")
-	sm.ground_bottom_color = Color("#2f7fb8")
-	sm.ground_horizon_color = Color("#bfe6ff")
+	sm.sky_top_color = look.sky_top
+	sm.sky_horizon_color = look.sky_horizon
+	sm.ground_bottom_color = look.sky_bottom
+	sm.ground_horizon_color = look.sky_horizon
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#c9dcff")
+	env.ambient_light_color = look.ambient
 	env.ambient_light_energy = 0.3
 	# Linear, not Filmic: Filmic flattened the pastel packs into a washed-out look. A touch more saturation and
 	# contrast keeps the island as bright and toy-like as the models are meant to be.
@@ -38,7 +58,7 @@ static func build(parent: Node3D, min_x: float, max_x: float) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -35, 0)
 	sun.light_energy = 0.95
-	sun.light_color = Color("#fff4dd")
+	sun.light_color = look.sun
 	sun.shadow_enabled = true
 	sun.shadow_opacity = 0.55
 	sun.directional_shadow_max_distance = 45.0
@@ -63,6 +83,6 @@ static func build(parent: Node3D, min_x: float, max_x: float) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis(), pts[i]))
 	var water := MultiMeshInstance3D.new()
 	water.multimesh = mm
-	water.material_override = Art.tinted("hexagon/hex_water", Color(0.55, 0.75, 1.0))
+	water.material_override = Art.tinted("hexagon/hex_water", look.water_tint)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(water)
