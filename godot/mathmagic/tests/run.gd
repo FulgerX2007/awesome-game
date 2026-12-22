@@ -18,7 +18,7 @@ func _initialize() -> void:
 	Save.path = "user://test_save.json"
 	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
 			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
-			"test_weakest_skill", "test_worlds", "test_map", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+			"test_weakest_skill", "test_worlds", "test_map", "test_stars", "test_shop", "test_outfits", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -416,6 +416,111 @@ func test_map():
 	return true
 
 
+## Stars: three for a level with no misses, two for one puzzle missed, else one; the best result stays.
+func test_stars():
+	Progress.reset()
+	check(Progress.stars_of(0) == 0, "no stars before the level is finished")
+	Progress.complete_level(0, 2)
+	check(Progress.stars_of(0) == 2, "stars are kept")
+	Progress.complete_level(0, 1)
+	check(Progress.stars_of(0) == 2, "a worse replay takes nothing away")
+	Progress.complete_level(0, 3)
+	check(Progress.stars_of(0) == 3 and Progress.map_rows()[1].stars == 3, "a better one adds, and the map shows it")
+	Progress.from_dict({completed = ["beach", "bridge", "garden"], stars = {beach = 2.0, bridge = 99, garden = "x", windmill = 3, nowhere = 3}})
+	check(Progress.stars == {beach = 2, bridge = 3}, "a broken save's stars are tidied: %s" % Progress.stars)
+	check(Progress.stars_of(2) == 1, "a level finished before there were stars has one")
+	check(Progress.stars_of(3) == 0, "no stars without finishing")
+	var lvl = load(LevelCatalog.get_level(2).scene).instantiate()
+	root.add_child(lvl)
+	await process_frame
+	check(lvl.puzzles.size() == 3 and lvl.stars() == 3, "nothing missed: three stars")
+	for i in 3:
+		var p = lvl.puzzles[i]
+		p._on_interact(lvl.player)
+		p.submit_answer(p.challenge.answer + 1)
+		check(p.missed, "a wrong answer is a miss")
+		Math.close(false)
+		p.dialog_closed(false)
+		p._on_interact(lvl.player)  # "Later" and opening it again does not wipe the miss
+		p.submit_answer(p.challenge.answer)
+		check(p.missed, "closing the dialog does not hide it")
+		check(lvl.stars() == [2, 1, 1][i], "%d missed: %d stars" % [i + 1, lvl.stars()])
+		Math.close(false)
+	lvl.queue_free()
+	await process_frame
+	Progress.reset()
+	Math.reset()
+	return true
+
+
+## The shop: everything can be had for the gems in the game; gems are never spent twice or below zero; what is
+## bought and worn survives saving, and a broken save cannot dress the hero in what is not owned.
+func test_shop():
+	Progress.reset()
+	var ids: Array = ShopCatalog.ITEMS.map(func(i): return i.id)
+	var slots: Array = ShopCatalog.SLOTS.map(func(s): return s.id)
+	for i in ShopCatalog.ITEMS:
+		check(ids.count(i.id) == 1 and slots.has(i.slot) and i.price > 0, "%s: one id, a real slot, a price" % i.id)
+	check(ShopCatalog.price_of(ids) <= LevelCatalog.count() * Progress.GEMS_PER_LEVEL, "the gems in the game buy everything")
+	check(ShopCatalog.item("nothing").is_empty() and ShopCatalog.price_of(["nothing"]) == 0, "unknown items are nothing")
+	check(not Progress.buy("party") and Progress.owned.is_empty(), "no gems, no hat")
+	for g in ["Gem1", "Gem2", "Gem3"]:
+		Progress.collect_gem("beach", g)
+	check(Progress.buy("party") and Progress.gems_to_spend() == 1 and Progress.is_worn("party"), "bought, paid and put on")
+	check(not Progress.buy("party") and Progress.gems_to_spend() == 1, "not bought twice")
+	check(not Progress.buy("wreath") and not Progress.buy("nothing"), "too expensive, unknown")
+	check(Progress.gem_count("beach") == 3, "a level's gems still count as found")
+	Progress.collect_gem("bridge", "Gem1")
+	Progress.buy("wreath")
+	check(Progress.worn == {hat = "wreath"} and Progress.owned == ["party", "wreath"], "a new hat takes the old one's place")
+	Progress.toggle_worn("party")
+	check(Progress.is_worn("party") and not Progress.is_worn("wreath"), "one hat at a time")
+	Progress.toggle_worn("crown")
+	check(Progress.worn == {hat = "party"}, "what is not owned cannot be worn")
+	var before: Dictionary = Progress.to_dict()
+	Progress.from_dict(JSON.parse_string(JSON.stringify(before)))
+	check(JSON.stringify(Progress.to_dict()) == JSON.stringify(before), "the shop survives saving")
+	Progress.toggle_worn("party")
+	check(Progress.worn.is_empty(), "a second press takes it off")
+	Progress.from_dict({owned = ["crown", "crown", 5, "nothing"], worn = {hat = "party", pet = "crown", cape = 3}})
+	check(Progress.owned == ["crown"] and Progress.worn.is_empty() and Progress.gems_to_spend() == 0, "a broken save is tidied, the purse never below zero")
+	Progress.from_dict({})
+	check(Progress.owned.is_empty() and Progress.stars.is_empty(), "an old save has an empty wardrobe")
+	Progress.reset()
+	return true
+
+
+## Every hero can wear everything, and every item for sale looks like something.
+func test_outfits():
+	for i in ShopCatalog.ITEMS:
+		match i.slot:
+			"hat":
+				var h: Node = Outfit.make_hat(i.id)
+				check(h != null and h.get_child_count() > 0, "%s is a hat" % i.id)
+				if h: h.free()
+			"cape":
+				check(Outfit.CAPES.has(i.id), "%s is a cape" % i.id)
+			"pet":
+				var p: Node = Outfit.make_pet(i.id)
+				check(p != null and p.get_child_count() > 0, "%s is a pet" % i.id)
+				if p: p.free()
+	check(Outfit.make_hat("") == null and Outfit.make_pet("nothing") == null, "nothing for an empty slot")
+	for id in Art.hero_ids():
+		var plain := Art.hero(id)
+		Outfit.dress(plain, {})
+		check(plain.find_children("ShopHat", "", true, false).is_empty(), "%s: no outfit, no change" % id)
+		plain.free()
+		var h := Art.hero(id)
+		Outfit.dress(h, {hat = "crown", cape = "cape_red"})
+		check(h.find_children("ShopHat", "BoneAttachment3D", true, false).size() == 1, "%s wears the hat on the head bone" % id)
+		for m in h.find_children("*", "MeshInstance3D", true, false):
+			check(not (Outfit.OWN_HATS.has(String(m.name)) and m.visible), "%s: the own hat is off" % id)
+		var capes := h.find_children("*_Cape", "MeshInstance3D", true, false)
+		check(capes.size() == 1 and capes[0].material_override != null and capes[0].material_override.albedo_color == Outfit.CAPES.cape_red, "%s has one red cape" % id)
+		h.free()
+	return true
+
+
 ## Island themes: every theme has every colour, the meadow is what the first island always was, and a level and
 ## its grounds take the theme of the level's world.
 func test_themes():
@@ -799,7 +904,12 @@ func test_translations():
 		"How many equal piles are there?", "Each crystal lights one row. How many crystals?",
 		"Almost! You need more groups.", "Almost! That is too many groups.",
 		"Every span needs the same. How many stones in all?"]
-	need.append("Sail to the next island")
+	need.append_array(["Sail to the next island", "Shop", "With you", "Yours", "Buy", "Press a thing to try it on.",
+		"Magic gems still to find: %d", "Play again", "Answer every question on the first try to get three stars."])
+	for i in ShopCatalog.SLOTS:
+		need.append(i.title)
+	for i in ShopCatalog.ITEMS:
+		need.append(i.name)
 	for w in LevelCatalog.WORLDS:
 		need.append(w.title)
 		if w.locked != "":

@@ -57,7 +57,11 @@ func _ready() -> void:
 
 	model = Art.hero(ProgressManager.settings.get("hero", "mage"))
 	model.scale = Vector3.ONE * MODEL_SCALE
+	Outfit.dress(model, ProgressManager.worn)
 	add_child(model)
+	var pet := Pet.create(ProgressManager.worn.get("pet", ""), self)
+	if pet:
+		add_child(pet)
 	anim = model.get_node("AnimationPlayer")
 	anim.play("Idle_A")
 

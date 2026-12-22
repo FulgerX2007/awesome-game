@@ -107,6 +107,28 @@ func flows() -> void:
 	main.start(0)
 	_check(main.levels.current.player.model.find_child("Knight_Body", true, false) != null, "the chosen hero walks into the level")
 	Progress.set_setting("hero", "mage")
+	# the shop: try on, buy, wear it into a level
+	main.show_title()
+	for g in ["Gem1", "Gem2", "Gem3"]:
+		Progress.collect_gem("beach", g)
+	main.ui.show_shop()
+	_press_item("pebble")
+	_check(Progress.owned.is_empty() and main.backdrop._worn.get("pet", "") == "pebble", "a press in the shop only tries the thing on")
+	for b in main.ui._screen.find_children("*", "Button", true, false):
+		if b.has_meta("buy"):
+			b.pressed.emit()
+			break
+	_check(Progress.owned == ["pebble"] and Progress.gems_to_spend() == 0, "Buy spends the gems")
+	main.start(0)
+	_check(main.levels.current.player.get_node_or_null("Pet") != null, "the friend walks into the level")
+	Progress.reset()
+
+
+func _press_item(id: String) -> void:
+	for b in main.ui._screen.find_children("*", "Button", true, false):
+		if b.get_meta("item", "") == id:
+			b.pressed.emit()
+			return
 
 
 func play(i: int) -> bool:
@@ -135,6 +157,8 @@ func play(i: int) -> bool:
 			var gems := lvl.gems_found()
 			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left%s" % [lvl.level_id, t, falls[0], gems, lvl.stones,
 				", %d hearts lost" % bumps[0] if LevelCatalog.is_last_of_world(i) else ""])
+			# the bot slips once at every puzzle, so it earns two stars with one puzzle and one with more
+			_check(Progress.stars_of(i) == lvl.stars() and lvl.stars() == (2 if lvl.puzzles.size() == 1 else 1), "level %d: %d star(s)" % [i + 1, Progress.stars_of(i)])
 			if i + 1 < LevelCatalog.count():
 				_check(Progress.unlocked >= mini(i + 2, LevelCatalog.count()) and Progress.unlocked >= unlocked_before, "level %d opens the next" % (i + 1))
 			if LevelCatalog.is_last_of_world(i):  # the island's boss: the card says so, with or without a next island

@@ -20,6 +20,7 @@ enum State { IDLE, ACTIVE, SOLVED }
 var state := State.IDLE
 var challenge: MathChallenge
 var attempts := 0
+var missed := false        # a wrong answer was given at least once, even if the dialog was closed since (for stars)
 var wrong: Array[int] = []
 var interactable: Interactable
 
@@ -76,6 +77,7 @@ func submit_answer(value: int) -> Dictionary:
 	if challenge.is_correct(value):
 		MathChallengeManager.record(challenge, attempts == 1)
 		return {correct = true, message = "Great job!"}
+	missed = true
 	if not wrong.has(value):
 		wrong.append(value)
 	_show_wrong(value)

@@ -46,6 +46,7 @@ ICONS = {
     "hint": "PNG/White/2x/question.png",
     "locked": "PNG/White/2x/locked.png",
     "hero": "PNG/White/2x/singleplayer.png",
+    "shop": "PNG/White/2x/shoppingBasket.png",
 }
 HEART = "PNG/symbol_01.png"  # from the particle pack
 ICON_SIZE = 100

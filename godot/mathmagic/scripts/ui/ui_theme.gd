@@ -141,9 +141,20 @@ static func label(text: String, variation := "", align := HORIZONTAL_ALIGNMENT_C
 
 
 ## A white icon from assets/ui/icons/ (Kenney Game Icons, plus the heart): pause, settings, map, back, play,
-## restart, hint, locked, hero, heart. Tint it with `modulate` or a button's icon colours.
+## restart, hint, locked, hero, shop, heart. Tint it with `modulate` or a button's icon colours.
 static func icon(name: String) -> Texture2D:
 	return load("res://assets/ui/icons/%s.png" % name)
+
+
+## A row of three stars, the first n of them gold.
+static func stars(n: int, side: float) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", int(side * 0.08))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in ProgressManager.MAX_STARS:
+		row.add_child(star(i < n, side))
+	return row
 
 
 ## The gold star of a finished level, or the empty one (Kenney UI Pack), at `side` pixels.

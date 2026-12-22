@@ -165,6 +165,12 @@ func _on_challenge_closed(_r: Object, _solved: bool) -> void:
 	camera.focus = null
 
 
+## Three stars when every question was answered on the first try, two when one of them was not, else one.
+## Hints, falls and lost hearts cost nothing.
+func stars() -> int:
+	return 3 - mini(2, puzzles.filter(func(p): return p.missed).size())
+
+
 ## Called by the goal. Plays the celebration and tells the level manager.
 func complete() -> void:
 	if done:
@@ -174,5 +180,5 @@ func complete() -> void:
 	player.play_action("cheer", 3.0)
 	Sfx.play("victory")
 	Fx.confetti(self, player.global_position + Vector3(0, 2, 0))
-	ProgressManager.complete_level(level_index)
+	ProgressManager.complete_level(level_index, stars())
 	completed.emit()
