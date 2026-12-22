@@ -178,7 +178,7 @@ func show_hud(level: Level) -> void:
 	var boss: StoneGuardian = level.find_children("*", "StoneGuardian", true, false).front() if level.find_children("*", "StoneGuardian", true, false).size() > 0 else null
 	if boss:
 		var refresh := func(_a = null, _b = null):
-			show_boss(StoneGuardian.PHASE_TEXT[mini(boss.phase, 3)], boss.phase, level.hearts)
+			show_boss(boss.phase_text(boss.phase), boss.phase, level.hearts)
 			set_objective(level.objective())
 		boss.changed.connect(refresh)
 		level.hearts_changed.connect(refresh)
@@ -322,7 +322,7 @@ func show_pause() -> void:
 func show_result(level: Level) -> void:
 	var c := _card()
 	var v: VBoxContainer = c[1]
-	var last := level.level_index >= LevelCatalog.count() - 1
+	var last := LevelCatalog.is_last_of_world(level.level_index)  # the island's boss
 	v.add_child(UiTheme.label("You saved the island!" if last else "Level complete!", "Title"))
 	var star := UiTheme.star(true, 120)
 	v.add_child(star)
@@ -334,11 +334,13 @@ func show_result(level: Level) -> void:
 	v.add_child(UiTheme.label(tr("Magic gems found: %d of %d") % [g, ProgressManager.GEMS_PER_LEVEL], "Big"))
 	if g < ProgressManager.GEMS_PER_LEVEL:
 		v.add_child(UiTheme.label("Some gems are still hiding. You can come back for them!", "Small"))
-	if not last:
-		var n := UiTheme.button("Next level", "PrimaryButton", "play")
+	var next := level.level_index + 1  # after an island's boss the next level, if there is one, is on another island
+	var sail := last and next < LevelCatalog.count() and ProgressManager.is_unlocked(next)
+	if not last or sail:
+		var n := UiTheme.button("Sail to the next island" if sail else "Next level", "PrimaryButton", "play")
 		n.pressed.connect(func(): next_pressed.emit())
 		v.add_child(n)
-	var m := UiTheme.button("Island map", "" if not last else "PrimaryButton", "map")
+	var m := UiTheme.button("Island map", "PrimaryButton" if last and not sail else "", "map")
 	m.pressed.connect(func(): map_pressed.emit())
 	v.add_child(m)
 	_open(c[0])
@@ -354,7 +356,7 @@ func show_title() -> void:
 	t.add_theme_font_size_override("font_size", 84)
 	t.add_theme_color_override("font_color", Color("#6a4cff"))
 	v.add_child(t)
-	v.add_child(UiTheme.label("Island of Addition", "Big"))
+	v.add_child(UiTheme.label(LevelCatalog.world_of(ProgressManager.next_level()).title, "Big"))  # the island the child is on
 	var play := UiTheme.button("Play", "PrimaryButton", "play")
 	play.custom_minimum_size.y = 90
 	play.pressed.connect(func(): play_pressed.emit())
@@ -377,47 +379,72 @@ func show_title() -> void:
 	_open(c[0])
 
 
+## The island map: one column per island (the canvas is never narrower than 1280, whatever the window), and it
+## scrolls when big text makes it taller than the screen. An island that is still closed shows its levels locked
+## and says how to open it.
 func show_map() -> void:
 	hide_hud()
 	var c := _card(false)
 	var v: VBoxContainer = c[1]
-	v.get_parent().custom_minimum_size.x = 760
+	var screen := get_viewport().get_visible_rect().size
+	v.get_parent().custom_minimum_size.x = 1120
 	v.add_child(UiTheme.label("Island map", "Title"))
-	var grid := GridContainer.new()
-	grid.columns = 1
-	grid.add_theme_constant_override("v_separation", 10)
-	v.add_child(grid)
-	for i in LevelCatalog.count():
-		var info: Dictionary = LevelCatalog.get_level(i)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var open := ProgressManager.is_unlocked(i)
-		var b := UiTheme.button("", "PrimaryButton" if open and not ProgressManager.is_completed(i) else "")
-		b.text = "%d. %s" % [i + 1, tr(info.title) if open else tr("Locked")]
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	v.add_child(scroll)
+	var islands := HBoxContainer.new()
+	islands.add_theme_constant_override("separation", 28)
+	islands.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(islands)
+	var column: VBoxContainer
+	for row in ProgressManager.map_rows():
+		if row.kind == "world":
+			column = VBoxContainer.new()
+			column.add_theme_constant_override("separation", 8)
+			column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			islands.add_child(column)
+			var head := UiTheme.label(row.title, "Big")
+			head.add_theme_color_override("font_color", Color("#6a4cff") if row.open else Color("#9aa3b2"))
+			column.add_child(head)
+			if not row.open and row.locked != "":
+				column.add_child(UiTheme.label(row.locked, "Small"))
+			continue
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		var b := UiTheme.button("", "PrimaryButton" if row.open and not row.completed else "")
+		b.text = "%d. %s" % [row.index + 1, tr(row.title) if row.open else tr("Locked")]
 		b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		b.disabled = not open
+		b.disabled = not row.open
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var idx := i
+		b.clip_text = true
+		var idx: int = row.index
 		b.pressed.connect(func(): level_chosen.emit(idx))
-		row.add_child(b)
-		if not open:
+		line.add_child(b)
+		if not row.open:
 			b.icon = UiTheme.icon("locked")
-		var star := UiTheme.star(ProgressManager.is_completed(i), 52)
-		star.modulate.a = 1.0 if open else 0.0
-		row.add_child(star)
-		var status := UiTheme.label("", "Big")
+		var star := UiTheme.star(row.completed, 44)
+		star.modulate.a = 1.0 if row.open else 0.0
+		line.add_child(star)
+		var status := UiTheme.label("", "")
 		status.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		status.custom_minimum_size.x = 120
-		if open:
-			status.text = "◆ %d/3" % ProgressManager.gem_count(info.id)
+		status.autowrap_mode = TextServer.AUTOWRAP_OFF
+		status.custom_minimum_size.x = 84
+		if row.open:
+			status.text = "◆ %d/3" % row.gems
 		status.add_theme_color_override("font_color", Color("#e0459b"))
-		row.add_child(status)
-		grid.add_child(row)
+		line.add_child(status)
+		column.add_child(line)
 	var back := UiTheme.button("Back", "", "back")
 	back.pressed.connect(func(): menu_pressed.emit())
 	v.add_child(back)
 	_open(c[0])
+	# as tall as its islands, but never taller than the screen leaves room for (title, Back and the card's edges)
+	for i in 2:  # wrapped lines know their height only once they have a width
+		await get_tree().process_frame
+	if is_instance_valid(scroll):
+		scroll.custom_minimum_size.y = minf(maxf(islands.size.y, islands.get_combined_minimum_size().y) + 4.0, maxf(200.0, screen.y - 250.0))
 
 
 ## Choose your hero: a strip along the bottom, so the hero in the 3D picture above changes as you pick.

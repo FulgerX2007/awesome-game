@@ -19,7 +19,9 @@ const MAX_HEARTS := 3
 @export var camera_max_x := 60.0
 @export var kill_y := -3.5
 ## Short, simple lines shown one after another on the intro card (translation keys).
-@export var intro: PackedStringArray = []
+## An Array[String] on purpose: as a PackedStringArray it came out empty in the exported (web) build, so the
+## card there showed only the level's name.
+@export var intro: Array[String] = []
 
 var level_id := ""
 var stones := 0
@@ -43,7 +45,7 @@ static func of(node: Node) -> Level:
 func _ready() -> void:
 	add_to_group("level")
 	level_id = LevelCatalog.get_level(level_index).id
-	LevelEnvironment.build(self, camera_min_x, camera_max_x)
+	LevelEnvironment.build(self, camera_min_x, camera_max_x, theme_name())
 	var spawn: Node3D = get_node_or_null("Spawn")
 	respawn_point = spawn.global_position if spawn else Vector3(0, 1, 0)
 
@@ -73,6 +75,11 @@ func _ready() -> void:
 	MathChallengeManager.challenge_opened.connect(_on_challenge_opened)
 	MathChallengeManager.challenge_closed.connect(_on_challenge_closed)
 	_update_objective.call_deferred()
+
+
+## The look of this level's island (a key of LevelEnvironment.THEMES). Its grounds ask for it as they build.
+func theme_name() -> String:
+	return LevelCatalog.world_of(level_index).theme
 
 
 func _exit_tree() -> void:

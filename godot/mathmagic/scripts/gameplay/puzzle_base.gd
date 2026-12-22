@@ -9,7 +9,7 @@ signal state_changed(state: int)
 
 enum State { IDLE, ACTIVE, SOLVED }
 
-@export_enum("add", "sub", "missing", "mixed") var skill := "add"
+@export_enum("add", "sub", "missing", "mixed", "mul", "factor") var skill := "add"
 @export_range(1, 5) var min_difficulty := 1
 @export_range(1, 5) var max_difficulty := 2
 ## Shown in the HUD while this is the next thing to do (a translation key).
@@ -105,6 +105,8 @@ func _set_state(s: State) -> void:
 
 ## "A little more" / "a little less": a direction, never a verdict. Missing-amount puzzles talk about the world.
 func _wrong_message(value: int) -> String:
+	if challenge.op == MathChallenge.Op.FACTOR:
+		return "Almost! You need more groups." if value < challenge.answer else "Almost! That is too many groups."
 	if value < challenge.answer:
 		return "Almost! You need a little more."
 	return "Almost! That is a little too many."
@@ -125,7 +127,13 @@ func _can_start() -> bool:
 
 
 func _make_challenge() -> MathChallenge:
-	return MathChallengeManager.create(skill, min_difficulty, max_difficulty)
+	return MathChallengeManager.create(skill, min_difficulty, max_difficulty, {mixed = world().mixed})
+
+
+## The world this puzzle stands in: its level's. A puzzle on its own (a test) belongs to the first world.
+func world() -> Dictionary:
+	var lvl := Level.of(self)
+	return LevelCatalog.world_of(lvl.level_index if lvl else 0)
 
 
 func _show_state() -> void:

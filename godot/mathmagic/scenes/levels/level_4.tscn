@@ -17,7 +17,7 @@ script = ExtResource("6")
 level_index = 3
 camera_min_x = 7
 camera_max_x = 45
-intro = PackedStringArray("The lift has no energy.", "Fill the machine, ride up and fix the bridge.")
+intro = Array[String](["The lift has no energy.", "Fill the machine, ride up and fix the bridge."])
 
 [node name="Spawn" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, -0, 0, 1, 0, 0, 0, 1, 1, 0.6, 0)

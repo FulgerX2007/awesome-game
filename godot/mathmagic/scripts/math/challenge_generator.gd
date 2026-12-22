@@ -4,7 +4,7 @@ extends RefCounted
 ## Every number range lives in LEVELS; level scripts never contain questions, only a skill and a difficulty window.
 
 const MAX_DIFFICULTY := 5
-const SKILLS := ["add", "sub", "missing"]
+const SKILLS := ["add", "sub", "missing", "mul", "factor"]
 
 ## Per difficulty: the largest number in the question (the sum, the start of a subtraction or the target of a
 ## missing addend), the smallest operand, and how many answer buttons. 1-2 stay within five and ten so the
@@ -18,15 +18,50 @@ const LEVELS := {
 }
 
 
+## The same for equal groups ("mul" and "factor"): how many groups, how big a group may be, how many buttons.
+## A group is never more than five and a product never more than 45, so every question fits the dialog (columns
+## of up to five stones), the pedestals in front of a gate and a bridge. 1 is the tables of 2 and 3 up to three
+## groups; 2 brings fives; 3 all of 2-5; 4 one more group; 5 the long tables of 2 and 5.
+const MUL_LEVELS := {
+	1: {groups = [2, 3], sizes = [2, 3], choices = 3},
+	2: {groups = [2, 5], sizes = [2, 5], choices = 3},
+	3: {groups = [2, 5], sizes = [2, 3, 4, 5], choices = 3},
+	4: {groups = [2, 6], sizes = [2, 3, 4, 5], choices = 4},
+	5: {groups = [2, 9], sizes = [2, 5], choices = 4},
+}
+
+
 static func range_for(difficulty: int) -> Dictionary:
 	return LEVELS[clampi(difficulty, 1, MAX_DIFFICULTY)]
 
 
-## skill: "add", "sub" or "missing". options:
+static func mul_range_for(difficulty: int) -> Dictionary:
+	return MUL_LEVELS[clampi(difficulty, 1, MAX_DIFFICULTY)]
+
+
+static func is_groups(skill: String) -> bool:
+	return skill == "mul" or skill == "factor"
+
+
+## How many answer buttons a question of this skill and difficulty has.
+static func choices_for(skill: String, difficulty: int) -> int:
+	return (mul_range_for(difficulty) if is_groups(skill) else range_for(difficulty)).choices
+
+
+## The largest product a "mul" or "factor" question can have at this difficulty.
+static func mul_max_total(difficulty: int) -> int:
+	var r := mul_range_for(difficulty)
+	return int(r.groups[1]) * int(r.sizes.max())
+
+
+## skill: "add", "sub", "missing", "mul" or "factor". options:
 ##   max_unknown: int - the answer may not exceed this (a bridge cannot ask for more stones than the pouch holds)
-##   min_total:   int - the question's largest number is at least this
+##   min_total:   int - the question's largest number is at least this (not for "mul" and "factor")
+##   max_groups:  int - "mul" and "factor" only: no more groups than this (pedestals in front of a gate, batteries)
 static func generate(skill: String, difficulty: int, rng: RandomNumberGenerator, options := {}) -> MathChallenge:
 	var d := clampi(difficulty, 1, MAX_DIFFICULTY)
+	if is_groups(skill):
+		return _generate_groups(skill, d, rng, options)
 	var r := range_for(d)
 	var max_total: int = r.max_total
 	var lo: int = r.min_operand
@@ -63,20 +98,49 @@ static func generate(skill: String, difficulty: int, rng: RandomNumberGenerator,
 	return c
 
 
+## Equal groups: every pair (groups, size) the difficulty and the caps allow, one of them at random. When the caps
+## leave nothing (a bridge that may ask for three stones at most), the smallest question there is: 2 × 2.
+static func _generate_groups(skill: String, d: int, rng: RandomNumberGenerator, options: Dictionary) -> MathChallenge:
+	var r := mul_range_for(d)
+	var factor := skill == "factor"
+	var max_unknown: int = options.get("max_unknown", 1 << 30)
+	var max_groups: int = options.get("max_groups", 1 << 30)
+	var pairs := []
+	for a in range(int(r.groups[0]), int(r.groups[1]) + 1):
+		for b in r.sizes:
+			if a <= max_groups and (a if factor else a * int(b)) <= max_unknown:
+				pairs.append([a, int(b)])
+	var pick: Array = pairs[rng.randi_range(0, pairs.size() - 1)] if not pairs.is_empty() else [2, 2]
+	var c := MathChallenge.new()
+	c.difficulty = d
+	c.skill = skill
+	c.visual = true
+	c.op = MathChallenge.Op.FACTOR if factor else MathChallenge.Op.MUL
+	c.a = pick[0]
+	c.b = pick[1]
+	c.total = c.a * c.b
+	c.answer = c.a if factor else c.total
+	c.choices = make_choices(c, r.choices, rng)
+	return c
+
+
 ## The answer plus near misses a child would really pick: one off, two off, and the typical slips
-## (adding instead of subtracting, giving the total instead of the missing part). Distinct, never negative.
+## (adding instead of subtracting, giving the total instead of the missing part; for equal groups one group too
+## many or too few, adding instead of multiplying, giving the group size). Distinct, never negative.
 static func make_choices(c: MathChallenge, count: int, rng: RandomNumberGenerator) -> Array[int]:
 	var pool: Array[int] = []
-	var slips: Array[int] = [c.answer + 1, c.answer - 1]
+	var slips: Array[int] = []
 	match c.op:
 		MathChallenge.Op.SUB:
-			slips.append(c.a + c.b)
-			slips.append(c.b)
+			slips = [c.answer + 1, c.answer - 1, c.a + c.b, c.b]
 		MathChallenge.Op.MISSING:
-			slips.append(c.total)
-			slips.append(c.a)
+			slips = [c.answer + 1, c.answer - 1, c.total, c.a]
+		MathChallenge.Op.MUL:
+			slips = [c.total + c.b, c.total - c.b, c.a + c.b, c.answer + 1, c.answer - 1]
+		MathChallenge.Op.FACTOR:
+			slips = [c.a + 1, c.a - 1, c.b, c.total]
 		_:
-			slips.append(c.a)
+			slips = [c.answer + 1, c.answer - 1, c.a]
 	slips.append_array([c.answer + 2, c.answer - 2, c.answer + 3, c.answer - 3])
 	for v in slips:
 		if v >= 0 and v != c.answer and not pool.has(v):

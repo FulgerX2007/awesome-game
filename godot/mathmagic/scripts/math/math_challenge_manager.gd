@@ -28,13 +28,16 @@ func reset() -> void:
 		learning[s] = _fresh()
 
 
-## Builds a challenge for a puzzle. skill may be "mixed": add or sub, leaning toward the one the child
-## finds harder so it comes back more often. The puzzle's [min_d, max_d] keeps early levels gentle.
+## Builds a challenge for a puzzle. skill may be "mixed": one of options.mixed (the skills of the puzzle's world;
+## add and sub when not given), leaning toward the one the child finds harder so it comes back more often.
+## The puzzle's [min_d, max_d] keeps early levels gentle.
 func create(skill: String, min_d := 1, max_d := ChallengeGenerator.MAX_DIFFICULTY, options := {}) -> MathChallenge:
 	var s := skill
 	if skill == "mixed":
-		var weak := weakest_skill(["add", "sub"])
-		s = weak if rng.randf() < 0.65 else ("sub" if weak == "add" else "add")
+		var pool: Array = options.get("mixed", ["add", "sub"])
+		var weak := weakest_skill(pool)
+		var others := pool.filter(func(k): return k != weak)
+		s = weak if others.is_empty() or rng.randf() < 0.65 else others[rng.randi_range(0, others.size() - 1)]
 	return ChallengeGenerator.generate(s, difficulty_for(s, min_d, max_d), rng, options)
 
 

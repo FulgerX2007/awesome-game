@@ -4,17 +4,19 @@ extends RefCounted
 ##   ADD:     a + b = ?
 ##   SUB:     a - b = ?
 ##   MISSING: a + ? = total   (how many more do we need?)
+##   MUL:     a × b = ?       (a equal groups of b: how many in all?)
+##   FACTOR:  ? × b = total   (how many groups of b make the total?)
 
-enum Op { ADD, SUB, MISSING }
+enum Op { ADD, SUB, MISSING, MUL, FACTOR }
 
 var op: Op = Op.ADD
-var a := 0
-var b := 0                     # for MISSING this is the unknown, so b == answer
-var total := 0                 # a + b for ADD and MISSING, a for SUB
+var a := 0                     # for MUL and FACTOR the number of groups; for FACTOR it is the unknown
+var b := 0                     # for MISSING this is the unknown, so b == answer; for MUL and FACTOR the group size
+var total := 0                 # a + b for ADD and MISSING, a for SUB, a × b for MUL and FACTOR
 var answer := 0
 var choices: Array[int] = []   # distinct, shuffled, contains answer
 var difficulty := 1            # 1..ChallengeGenerator.MAX_DIFFICULTY
-var skill := ""                # "add" | "sub" | "missing", the learning stat it counts toward
+var skill := ""                # "add" | "sub" | "missing" | "mul" | "factor", the learning stat it counts toward
 var visual := true             # show countable objects in the dialog
 
 
@@ -22,13 +24,22 @@ func is_correct(value: int) -> bool:
 	return value == answer
 
 
-## The question as the child reads it, e.g. "3 + 2 = ?" or "4 + ? = 7".
+## True for the questions about equal groups (the Island of Multiplication).
+func is_groups() -> bool:
+	return op == Op.MUL or op == Op.FACTOR
+
+
+## The question as the child reads it, e.g. "3 + 2 = ?", "4 + ? = 7", "3 × 4 = ?" or "? × 4 = 12".
 func question_text() -> String:
 	match op:
 		Op.ADD:
 			return "%d + %d = ?" % [a, b]
 		Op.SUB:
 			return "%d − %d = ?" % [a, b]
+		Op.MUL:
+			return "%d × %d = ?" % [a, b]
+		Op.FACTOR:
+			return "? × %d = %d" % [b, total]
 		_:
 			return "%d + ? = %d" % [a, total]
 
@@ -40,6 +51,8 @@ func solved_text() -> String:
 			return "%d + %d = %d" % [a, b, answer]
 		Op.SUB:
 			return "%d − %d = %d" % [a, b, answer]
+		Op.MUL, Op.FACTOR:
+			return "%d × %d = %d" % [a, b, total]
 		_:
 			return "%d + %d = %d" % [a, answer, total]
 
@@ -51,6 +64,10 @@ func hint_key() -> String:
 			return "Count all the stones together."
 		Op.SUB:
 			return "Start with all the stones. Cross some out. Count what is left."
+		Op.MUL:
+			return "Count the groups one by one."
+		Op.FACTOR:
+			return "How many groups make the total?"
 		_:
 			return "Count the empty spots."
 

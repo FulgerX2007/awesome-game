@@ -120,6 +120,11 @@ func play(i: int) -> bool:
 	var t := 0.0
 	var falls := [0]
 	lvl.player.fell.connect(func(): falls[0] += 1)
+	var bumps := [0, lvl.hearts]  # how often the boss's rocks reached the bot (it never dodges)
+	lvl.hearts_changed.connect(func(h: int):
+		if h < bumps[1]:
+			bumps[0] += 1
+		bumps[1] = h)
 	var unlocked_before: int = Progress.unlocked
 	while t < LIMIT:
 		await get_tree().physics_frame
@@ -128,9 +133,24 @@ func play(i: int) -> bool:
 			for k in 30:
 				await get_tree().physics_frame
 			var gems := lvl.gems_found()
-			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left" % [lvl.level_id, t, falls[0], gems, lvl.stones])
+			print("     %s in %.0f s, %d falls, %d/3 gems, %d stones left%s" % [lvl.level_id, t, falls[0], gems, lvl.stones,
+				", %d hearts lost" % bumps[0] if LevelCatalog.is_last_of_world(i) else ""])
 			if i + 1 < LevelCatalog.count():
 				_check(Progress.unlocked >= mini(i + 2, LevelCatalog.count()) and Progress.unlocked >= unlocked_before, "level %d opens the next" % (i + 1))
+			if LevelCatalog.is_last_of_world(i):  # the island's boss: the card says so, with or without a next island
+				for k in 150:
+					await get_tree().physics_frame
+				var titles: Array = main.ui.root.find_children("*", "Label", true, false).filter(func(l): return l.is_visible_in_tree()).map(func(l): return l.text)
+				_check(titles.has("You saved the island!") and not titles.has("Level complete!"), "level %d ends its island: You saved the island!" % (i + 1))
+				var sail: Array = main.ui.root.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and b.text == "Sail to the next island")
+				if i + 1 < LevelCatalog.count():
+					_check(sail.size() == 1, "level %d: a button sails to the next island" % (i + 1))
+					if sail.size() == 1:
+						sail[0].pressed.emit()
+						await get_tree().process_frame
+						_check(main.levels.index == i + 1 and main.levels.current != lvl, "and it starts level %d" % (i + 2))
+				else:
+					_check(sail.is_empty(), "the last island has nowhere to sail")
 			return true
 		_drive(lvl, 1.0 / 60.0)
 		if _stuck_t > 25.0:

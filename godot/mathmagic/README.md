@@ -1,9 +1,10 @@
-# MathMagic: Island of Addition
+# MathMagic
 
 A 2.5D math adventure for children aged 6–10, made with Godot 4.7 (GDScript). A young hero (six to choose
-from: mage, knight, ranger, barbarian, rogue, hooded rogue) walks across a colorful low-poly island.
-Counting, adding and subtracting are how the hero moves forward: the answers open
-gates, build bridges, power machines and calm the Stone Guardian. It runs on desktop and in the browser
+from: mage, knight, ranger, barbarian, rogue, hooded rogue) walks across two colorful low-poly islands: the
+Island of Addition and, once its guardian is calm, the Island of Multiplication.
+Counting, adding, subtracting and working with equal groups are how the hero moves forward: the answers open
+gates, build bridges, power machines and calm the guardians. It runs on desktop and in the browser
 (`/mathmagic/` on this site), in English, Russian and Romanian.
 
 ## Play
@@ -50,6 +51,18 @@ navigates them through Godot's default `ui_*` actions (not tested yet).
 | 4 | Windmill Hill | Puzzles combined: fill an energy machine to start the lift, use the stones from up there to fix a bridge, open a gate | machine + lift + bridge + gate |
 | 5 | Stone Guardian | Boss: everything learned, under gentle pressure | 3 phases |
 
+The Island of Multiplication opens when the Stone Guardian is calm. It is about equal groups: "how many in
+all" (`3 × 4 = ?`, skill `mul`) and "how many groups" (`? × 4 = 12`, skill `factor`). A group is never more
+than five and a product never more than 45, so every question can be counted on screen.
+
+| # | Level | New idea | Puzzles |
+|---|---|---|---|
+| 6 | Equal Orchards | Equal piles of stones on pedestals: count one pile, then the piles (`2 × 3 = ?`) | 3 gates, one pedestal per group |
+| 7 | Stone Rows | A bridge of equal spans: how many stones do all the spans take? | 2 bridges of spans, the stones for both on the way |
+| 8 | Crystal Batteries | How many groups: every battery crystal lights one row of the machine (`? × 3 = 6`) | machine + lift, a gate above |
+| 9 | Sunset Harbor | Everything about equal groups together | machine + lift + bridge of spans + a gate that picks the harder skill |
+| 10 | Crystal Guardian | Boss of the island | 3 phases |
+
 **Heroes.** "Hero" on the title screen opens a picker with the six KayKit Adventurers 2.0 characters; the
 choice is saved and the picked hero shows in the menu picture and plays every level. They all share one
 skeleton (`Rig_Medium`), so `Art.hero()` gives any of them the same animation library, built once from the
@@ -69,6 +82,19 @@ small, friendly pebble and the chest appears. Eye and core colors, body tint and
 A bar at the top shows progress. A hit costs a heart; with no hearts left the mage starts again at the arena
 entrance with full hearts, and the Guardian keeps its phase. Nothing moves while a challenge is open, and a
 wrong answer only makes it laugh.
+
+**Crystal Guardian.** The same script and the same rhythm with another entry of `StoneGuardian.KINDS`:
+crystals grow on its head and shoulders, its shield and crystals have their own colours, its spells are
+`mul`, then `factor`, then whichever of the two the child finds harder, and its rocks fall in two equal
+groups with at least 2 m of clear ground between them (the sign says: stand between them).
+
+**Equal groups on screen.** In the dialog a question about groups is drawn as clusters of stones in two
+colours by turns; the hint counts by groups under them (4, 8, 12) or numbers the groups. In the world a gate
+stands one pedestal per group in front of it, a bridge of spans takes two colours span by span with a post
+between spans, and the machine's meter is rows of equal length that light one row per battery.
+
+**The map** shows a column per island. A closed island shows its levels locked and says how to open it; the
+result card of an island's boss has a button that sails to the next island.
 
 **Learning design.** No timers anywhere. Unlimited tries: a wrong answer button greys out with "Almost! You
 need a little more / that is a little too many", and the world shows what that answer would do (stones
@@ -104,7 +130,8 @@ godot/mathmagic/
 | Piece | Responsibility |
 |---|---|
 | `MathChallenge` | One question as data: operation, operands, answer, choices, difficulty, skill, hint, visual flag. |
-| `ChallengeGenerator` | Builds valid questions for a skill and difficulty. Static and seeded; all number ranges live in its `LEVELS` table. Distinct, non-negative choices made of typical slips (±1, ±2, adding instead of subtracting, giving the total). |
+| `ChallengeGenerator` | Builds valid questions for a skill and difficulty. Static and seeded; all number ranges live in its `LEVELS` table and, for equal groups, `MUL_LEVELS`. Distinct, non-negative choices made of typical slips (±1, ±2, adding instead of subtracting, giving the total; for groups one group too many or too few, adding instead of multiplying). A puzzle can cap the answer and the number of groups; when nothing fits, the question is 2 × 2. |
+| `LevelCatalog` | The worlds (title, skills, theme, what the map says while closed) and the flat list of levels, each naming its world. |
 | `MathChallengeManager` (autoload) | Creates challenges at the right difficulty, records results, adapts per skill, finds the weakest skill, and keeps the single open challenge (a second request while one is open is refused). |
 | `PuzzleBase` | Puzzle lifecycle (idle → active → solved), signals `solved` / `state_changed`, answer checking, friendly messages, checkpoint. Subclasses only build visuals and say what an answer does to the world. |
 | `Level` | Root of each level scene: environment, mage, camera, stones and gems, objective, checkpoints, respawn, hearts, completion. |
@@ -112,15 +139,18 @@ godot/mathmagic/
 | `ProgressManager` (autoload) | Unlocked and completed levels, gems, settings. State plus signals only. |
 | `SaveManager` (autoload) | Writes ProgressManager + MathChallengeManager as one small JSON (desktop: `user://mathmagic_save.json`, browser: `localStorage["mathmagic.save"]`). Missing, broken or future-version saves load as defaults; every field is type- and range-checked. Saves once per frame when anything changes. |
 | `UIManager` | HUD, toasts, intro / pause / result / title / map / settings cards, the challenge dialog. Emits button signals; `main.gd` decides the flow. |
-| `StoneGuardian` | Boss phases, telegraphed attacks, tired state, reactions, victory. |
+| `StoneGuardian` | Boss phases, telegraphed attacks, tired state, reactions, victory. `kind` picks an entry of `KINDS` (words, colours, what the crystals ask, how the rocks fall): the Stone Guardian or the Crystal Guardian. |
+| `LevelEnvironment` | Sky, sun, sea. `THEMES` holds an island's colours ("meadow", "sunset"); a level takes its world's and its `Ground`s ask for it. |
 | `Sfx` (autoload) | Sound pool and music; loads every sound once at start. |
 
 Communication is by signals: a puzzle opens a challenge through the manager, the dialog listens and calls
 back `submit_answer()` / `dialog_closed()`; levels emit `objective_changed`, `stones_changed`, `message`,
 `completed`; the UI subscribes. The four autoloads are the only global state, and each is a real
 cross-scene service. Level scenes are plain `.tscn` files placing reusable pieces (Ground, Prop, puzzles,
-pickups, Checkpoint, Goal, StoneGuardian) and are editable in the editor. A new world means new level
-scenes and a `LevelCatalog` entry; a new puzzle type means a `PuzzleBase` subclass.
+pickups, Checkpoint, Goal, StoneGuardian) and are editable in the editor. A new world means an entry in
+`LevelCatalog.WORLDS`, new level scenes and their catalog entries (and, for a new look, a theme); a new puzzle
+type means a `PuzzleBase` subclass (`GridBridgePuzzle`, the bridge of spans, extends `BridgePuzzle` and
+replaces only what differs).
 
 **Decisions (simplest reasonable option, noted for review):**
 - Menus and HUD are built in code (`UIManager`, `UiTheme`) rather than hand-made Control scenes. One theme,
@@ -145,8 +175,11 @@ godot --headless --path godot/mathmagic -s res://tests/run.gd
 godot --headless --fixed-fps 60 --path godot/mathmagic res://tests/playthrough.tscn
 ```
 
-`tests/run.gd` (17 tests, about 1 s): addition, subtraction and missing-addend results over 300 random
-questions per skill and difficulty; right and wrong answer detection; distinct, non-negative choices that
+`tests/run.gd` (27 tests, a few seconds): addition, subtraction, missing-addend and equal-groups results over
+300 random questions per skill and difficulty; the equal-groups table, its caps and the 2 × 2 fallback; where
+the dialog draws every stone (`CountingView.layout`); worlds, the map as data and an old save opening the
+second island; island themes; gates, machines and bridges built for equal groups; both guardians' settings and
+the clear ground in every crystal volley; right and wrong answer detection; distinct, non-negative choices that
 contain the answer; number ranges per difficulty; difficulty clamping and monotonic ranges; the bridge's
 answer cap; question text; adaptation up and down and its bounds; weak-skill repetition; save/load round
 trip; broken, empty, wrong-version and missing saves; sanitizing bad values; every level scene loading with
@@ -156,10 +189,11 @@ decoration in every level pointing at a model that exists.
 
 `tests/playthrough.tscn` (about 5 s; `--fixed-fps 60` runs the physics as fast as the machine allows): first the menu flows (intro card, pause and
 resume with a frozen world, a double interaction ignored, "Later" closing and reopening the same question,
-restart, map, title, picking a hero and seeing that hero in the level), then a bot plays all five levels with the real scenes, physics and dialog. It walks,
+restart, map, title, picking a hero and seeing that hero in the level), then a bot plays all ten levels with the real scenes, physics and dialog (about 4 minutes of game time). It walks,
 jumps gaps and steps, waits for the lift, collects stones, answers one wrong and then right at every puzzle,
-and in the boss fight waits for the Guardian to tire before going to each crystal. Each level must end at its
-goal; afterwards the saved progress must load back identical. The bot found real layout bugs (platforms that
+and in the boss fights waits for the Guardian to tire before going to each crystal (it never dodges, and
+prints the hearts it lost). An island's boss must end with "You saved the island!", and the first one's card
+must sail to level 6. Each level must end at its goal; afterwards the saved progress must load back identical. The bot found real layout bugs (platforms that
 blocked the path, stones nobody could reach, a lift that could crush the mage) that are now fixed.
 
 CI runs both (`.github/workflows/release-image.yml`). They are also run by `tools/mathmagic/build.sh`.

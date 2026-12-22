@@ -16,9 +16,9 @@ func _initialize() -> void:
 	Progress = root.get_node("ProgressManager")
 	Save = root.get_node("SaveManager")
 	Save.path = "user://test_save.json"
-	for name in ["test_addition", "test_subtraction", "test_missing", "test_answer_checking", "test_choices_unique",
-			"test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_adaptation",
-			"test_weakest_skill", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
+	for name in ["test_addition", "test_subtraction", "test_missing", "test_multiplication", "test_group_caps",
+			"test_answer_checking", "test_choices_unique", "test_ranges", "test_difficulty_boundaries", "test_max_unknown", "test_text", "test_counting_layout", "test_adaptation",
+			"test_weakest_skill", "test_worlds", "test_map", "test_themes", "test_group_puzzles", "test_grid_bridge", "test_guardians", "test_new_skills_in_saves", "test_save_roundtrip", "test_save_invalid", "test_progress_sanitize",
 			"test_levels_load", "test_translations", "test_heroes"]:
 		var before := failed
 		var finished = await call(name)
@@ -77,6 +77,51 @@ func test_missing():
 	return true
 
 
+## Equal groups: both skills stay inside MUL_LEVELS at every difficulty and the numbers agree with each other.
+func test_multiplication():
+	for skill in ["mul", "factor"]:
+		_each(skill, func(c: MathChallenge, d: int):
+			var r := ChallengeGenerator.mul_range_for(d)
+			check(c.a >= r.groups[0] and c.a <= r.groups[1], "%s: groups in range at difficulty %d" % [c.question_text(), d])
+			check(r.sizes.has(c.b), "%s: group size allowed at difficulty %d" % [c.question_text(), d])
+			check(c.b <= 5 and c.total <= 45, "%s fits the dialog and the world" % c.question_text())
+			check(c.total == c.a * c.b, "%s: total is groups times size" % c.question_text())
+			check(c.answer == (c.total if skill == "mul" else c.a), "%s: the answer is what is asked" % c.question_text())
+			check(c.skill == skill and c.difficulty == d and c.is_groups(), "skill and difficulty recorded"))
+	var prev := 0
+	for d in range(1, ChallengeGenerator.MAX_DIFFICULTY + 1):
+		var m := ChallengeGenerator.mul_max_total(d)
+		check(m >= prev, "products never shrink as difficulty grows (%d at %d)" % [m, d])
+		prev = m
+	check(ChallengeGenerator.mul_range_for(0) == ChallengeGenerator.mul_range_for(1), "below 1 clamps to 1")
+	check(ChallengeGenerator.choices_for("mul", 4) == 4 and ChallengeGenerator.choices_for("add", 1) == 3, "buttons per skill")
+	# the slips a child makes come first: one group too many or too few
+	var c := ChallengeGenerator.generate("mul", 3, _rng(7))
+	var near := [c.total + c.b, c.total - c.b]
+	check(c.choices.has(near[0]) or c.choices.has(near[1]), "a neighbouring group is among the choices of %s" % c.question_text())
+	return true
+
+
+## A puzzle may cap the answer (stones in the pouch, batteries) and the number of groups (pedestals). The caps
+## hold at every difficulty; when nothing fits, the question is the smallest one, 2 × 2.
+func test_group_caps():
+	var rng := _rng(11)
+	for d in range(1, 6):
+		for i in 100:
+			for cap in [1, 2, 3, 5, 9]:
+				var c := ChallengeGenerator.generate("mul", d, rng, {max_unknown = cap})
+				check(c.total <= cap or (c.a == 2 and c.b == 2), "mul %s with %d stones" % [c.question_text(), cap])
+				check(cap < 4 or c.total <= cap, "a cap of four or more is always kept: %s cap %d" % [c.question_text(), cap])
+				var f := ChallengeGenerator.generate("factor", d, rng, {max_unknown = cap})
+				check(f.a <= cap or (f.a == 2 and f.b == 2), "factor %s with %d batteries" % [f.question_text(), cap])
+				check(f.total == f.a * f.b and f.answer == f.a, "still valid with a cap")
+			for groups in [4, 5]:
+				for skill in ["mul", "factor"]:
+					var g := ChallengeGenerator.generate(skill, d, rng, {max_groups = groups})
+					check(g.a <= groups, "%s: at most %d groups" % [g.question_text(), groups])
+	return true
+
+
 func test_answer_checking():
 	for skill in ChallengeGenerator.SKILLS:
 		_each(skill, func(c: MathChallenge, _d):
@@ -97,12 +142,12 @@ func test_choices_unique():
 				seen[v] = true
 				check(v >= 0, "negative choice")
 			check(c.choices.has(c.answer), "answer among the choices")
-			check(c.choices.size() == ChallengeGenerator.range_for(d).choices, "choice count at difficulty %d" % d))
+			check(c.choices.size() == ChallengeGenerator.choices_for(skill, d), "choice count at difficulty %d" % d))
 	return true
 
 
 func test_ranges():
-	for skill in ChallengeGenerator.SKILLS:
+	for skill in ["add", "sub", "missing"]:  # equal groups have their own table: test_multiplication
 		_each(skill, func(c: MathChallenge, d: int):
 			var r := ChallengeGenerator.range_for(d)
 			for n in [c.a, c.b, c.total, c.answer]:
@@ -154,6 +199,103 @@ func test_text():
 	c.total = 7
 	c.answer = 4
 	check(c.question_text() == "7 − 3 = ?", "sub text")
+	c.op = MathChallenge.Op.MUL
+	c.a = 3
+	c.b = 4
+	c.total = 12
+	c.answer = 12
+	check(c.question_text() == "3 × 4 = ?", "mul text: " + c.question_text())
+	check(c.solved_text() == "3 × 4 = 12", "mul solved text")
+	c.op = MathChallenge.Op.FACTOR
+	c.answer = 3
+	check(c.question_text() == "? × 4 = 12", "factor text: " + c.question_text())
+	check(c.solved_text() == "3 × 4 = 12", "factor solved text")
+	return true
+
+
+func _challenge(op: int, a: int, b: int) -> MathChallenge:
+	var c := MathChallenge.new()
+	c.op = op
+	c.a = a
+	c.b = b
+	match op:
+		MathChallenge.Op.SUB:
+			c.total = a
+			c.answer = a - b
+		MathChallenge.Op.MUL:
+			c.total = a * b
+			c.answer = a * b
+		MathChallenge.Op.FACTOR:
+			c.total = a * b
+			c.answer = a
+		MathChallenge.Op.MISSING:
+			c.total = a + b
+			c.answer = b
+		_:
+			c.total = a + b
+			c.answer = a + b
+	return c
+
+
+## What the dialog draws: stones to count. Equal groups are columns with the count by groups under them.
+func test_counting_layout():
+	var View = load("res://scripts/ui/counting_view.gd")
+	var area := Vector2(300, 110)  # the smallest the dialog gives the view
+	var Op := MathChallenge.Op
+	# the old pictures keep their stones: a + b, a (b of them crossed), a and b empty spots
+	var add: Dictionary = View.layout(_challenge(Op.ADD, 3, 4), true, area)
+	check(add.stones.size() == 7 and add.columns == 0, "3 + 4 draws seven stones")
+	check(add.stones.map(func(s): return s.label) == ["1", "2", "3", "4", "5", "6", "7"], "all of them counted")
+	check(add.texts.size() == 1 and add.texts[0].text == "+", "with a plus between the piles")
+	var sub: Dictionary = View.layout(_challenge(Op.SUB, 7, 3), true, area)
+	check(sub.stones.size() == 7 and sub.stones.filter(func(s): return s.crossed).size() == 3, "7 − 3 crosses three of seven")
+	check(sub.stones.filter(func(s): return s.label != "").size() == 4, "and counts the four that are left")
+	var mis: Dictionary = View.layout(_challenge(Op.MISSING, 4, 3), true, area)
+	check(mis.stones.size() == 7 and mis.stones.filter(func(s): return s.empty).size() == 3, "4 + ? = 7 has three empty spots")
+	check(mis.stones.filter(func(s): return s.label != "").size() == 3, "and counts only those")
+	check(View.layout(_challenge(Op.ADD, 3, 4), false, area).stones.all(func(s): return s.label == ""), "no numbers before the hint")
+
+	# a × b: a clusters of b stones; with the hint, the count by groups under each cluster
+	var mul: Dictionary = View.layout(_challenge(Op.MUL, 3, 4), true, area)
+	check(mul.stones.size() == 12 and mul.columns == 3, "3 × 4 draws twelve stones in three groups")
+	var per := {}
+	var right_edge := {}
+	var left_edge := {}
+	for s in mul.stones:
+		per[s.group] = per.get(s.group, 0) + 1
+		right_edge[s.group] = maxf(right_edge.get(s.group, -INF), s.pos.x + s.r)
+		left_edge[s.group] = minf(left_edge.get(s.group, INF), s.pos.x - s.r)
+	check(per.size() == 3 and per.values() == [4, 4, 4], "four stones in each group")
+	check(left_edge[1] - right_edge[0] > mul.stones[0].r * 0.8 and left_edge[2] - right_edge[1] > mul.stones[0].r * 0.8, "with a gap between the groups")
+	var seen_at := {}
+	for s in mul.stones:
+		check(not seen_at.has(s.pos), "no two stones in one place")
+		seen_at[s.pos] = true
+	check(mul.texts.map(func(t): return t.text) == ["4", "8", "12"], "counted by fours: %s" % [mul.texts.map(func(t): return t.text)])
+	check(mul.stones[0].color != mul.stones[4].color and mul.stones[0].color == mul.stones[8].color, "neighbouring groups differ in colour")
+	check(View.layout(_challenge(Op.MUL, 3, 4), false, area).texts.is_empty(), "no numbers before the hint")
+	# ? × b: the same columns, a question mark over them, then the columns numbered
+	var fac: Dictionary = View.layout(_challenge(Op.FACTOR, 3, 4), false, area)
+	check(fac.stones.size() == 12 and fac.columns == 3, "? × 4 = 12 draws twelve stones in three groups")
+	check(fac.texts.size() == 1 and fac.texts[0].text == "?", "with a question mark")
+	var fac_hint: Dictionary = View.layout(_challenge(Op.FACTOR, 3, 4), true, area)
+	check(fac_hint.texts.map(func(t): return t.text) == ["1", "2", "3"], "the hint numbers the groups")
+	check(fac.stones[0].pos == fac_hint.stones[0].pos, "the stones do not move when the hint comes on")
+	# the biggest questions still fit the smallest view, with stones a child can see
+	for pair in [[9, 5], [6, 5], [9, 2], [2, 2], [5, 4], [3, 3]]:
+		for op in [Op.MUL, Op.FACTOR]:
+			for hint in [false, true]:
+				var d: Dictionary = View.layout(_challenge(op, pair[0], pair[1]), hint, area)
+				if pair == [3, 3] and op == Op.MUL:  # in a wide view a small question gets big stones
+					check(View.layout(_challenge(op, 3, 3), hint, Vector2(480, 110)).stones[0].r >= 14.0, "3 × 3: big stones in a wide view")
+				check(d.stones.size() == pair[0] * pair[1], "%d × %d: every stone is drawn" % pair)
+				for s in d.stones:
+					check(s.r >= View.MIN_R, "%d × %d: stones are not too small" % pair)
+					check(s.pos.x - s.r >= 0 and s.pos.x + s.r <= area.x and s.pos.y - s.r >= 0 and s.pos.y + s.r <= area.y,
+						"%d × %d: a stone leaves the view at %s" % [pair[0], pair[1], s.pos])
+				for t in d.texts:
+					check(t.pos.y - t.size * 0.5 >= -1 and t.pos.y + t.size * 0.5 <= area.y + 1, "%d × %d: text leaves the view at %s (size %d)" % [pair[0], pair[1], t.pos, t.size])
+	check(View.layout(null, true, area).stones.is_empty(), "no challenge, nothing to draw")
 	return true
 
 
@@ -191,6 +333,339 @@ func test_weakest_skill():
 		if Math.create("mixed").skill == "sub":
 			n += 1
 	check(n > 220, "mixed puzzles bring the weak skill back more often (%d of 400)" % n)
+	Math.reset()
+	return true
+
+
+## Worlds: the catalog groups the levels, and "mixed" and the boss draw from the skills of the puzzle's world.
+func test_worlds():
+	check(LevelCatalog.WORLDS.size() == 2 and LevelCatalog.WORLDS[0].id == "addition", "two worlds, addition first")
+	check(LevelCatalog.world_of(0).id == "addition" and LevelCatalog.world_of(4).id == "addition", "the first five levels are the Island of Addition")
+	check(LevelCatalog.world_of(-1).id == "addition" and LevelCatalog.world_of(999).id == "addition", "outside the list: the first world")
+	check(LevelCatalog.levels_of("addition").slice(0, 5) == [0, 1, 2, 3, 4], "levels of the first island in order")
+	check(LevelCatalog.levels_of("nowhere").is_empty(), "an unknown world has no levels")
+	check(LevelCatalog.is_last_of_world(4), "the Stone Guardian ends its island")
+	check(not LevelCatalog.is_last_of_world(0) and not LevelCatalog.is_last_of_world(3), "the others do not")
+	check(LevelCatalog.is_last_of_world(LevelCatalog.count() - 1), "the last level of the game ends its island")
+	var seen := {}
+	for l in LevelCatalog.LEVELS:
+		check(LevelCatalog.world(l.world).id == l.world, "%s names a real world" % l.id)
+		seen[l.world] = true
+	for w in LevelCatalog.WORLDS:
+		for sk in w.skills + w.mixed:
+			check(ChallengeGenerator.SKILLS.has(sk), "%s: %s is a skill" % [w.id, sk])
+	Math.reset()
+	var mul := ChallengeGenerator.generate("mul", 1, _rng(3))
+	var fac := ChallengeGenerator.generate("factor", 1, _rng(3))
+	for i in 4:
+		Math.record(mul, true)
+		Math.record(fac, i % 2 == 0)
+	var n := 0
+	for i in 400:
+		var c: MathChallenge = Math.create("mixed", 1, 5, {mixed = ["mul", "factor"]})
+		check(c.is_groups(), "a mixed puzzle of the second world asks about groups: %s" % c.question_text())
+		if c.skill == "factor":
+			n += 1
+	check(n > 220, "and brings the weak skill back more often (%d of 400)" % n)
+	Math.reset()
+	# a puzzle with no level around it (as in a test) belongs to the first world
+	var gate: Node = load("res://scripts/gameplay/gate_puzzle.gd").new()  # loaded here: the autoloads exist by now
+	gate.skill = "mixed"
+	root.add_child(gate)
+	await process_frame
+	check(gate.world().id == "addition", "a puzzle on its own is of the first world")
+	check(gate.challenge.skill in ["add", "sub"], "so its mixed question adds or takes away: %s" % gate.challenge.question_text())
+	gate.queue_free()
+	await process_frame
+	return true
+
+
+## The island map as data: both islands with their levels; the second is closed until the Stone Guardian is calm.
+## An old save (version 1: five levels, three skills) opens it.
+func test_map():
+	Progress.reset()
+	var rows: Array = Progress.map_rows()
+	var worlds: Array = rows.filter(func(r): return r.kind == "world")
+	var levels: Array = rows.filter(func(r): return r.kind == "level")
+	check(worlds.map(func(w): return w.id) == ["addition", "multiplication"], "two islands on the map")
+	check(levels.size() == 10 and levels.map(func(l): return l.index) == range(10), "ten levels in order")
+	check(rows[0].kind == "world" and rows[6].kind == "world" and rows[6].id == "multiplication", "each island's levels under its title")
+	check(worlds[0].open and not worlds[1].open and worlds[1].locked != "", "a new game: the second island is closed and says why")
+	check(levels[0].open and not levels[1].open and not levels[5].open, "and only the first level is open")
+	for i in 4:
+		Progress.complete_level(i)
+	check(not Progress.map_rows()[6].open, "four levels done: still closed")
+	Progress.complete_level(4)
+	rows = Progress.map_rows()
+	check(rows[6].open and rows[7].open and rows[7].index == 5 and not rows[8].open, "the Stone Guardian opens the island and its first level")
+	check(rows[5].completed and not rows[7].completed, "done and not done are told apart")
+	check(LevelCatalog.world_of(Progress.next_level()).id == "multiplication", "Play goes on to the second island")
+	for w in LevelCatalog.WORLDS:
+		check(w.locked == "" or tr(w.locked) != "", "locked hint of %s" % w.id)
+	# a save written before the second island existed
+	var old := '{"version": 1, "progress": {"unlocked": 5, "completed": ["beach", "bridge", "garden", "windmill", "guardian"], "gems": {"beach": ["Gem1"]}, "settings": {"sfx": 0.8, "music": 0.5, "lang": "", "large_text": false, "hero": "mage"}}, "learning": {"add": {"level": 4, "history": [true, true], "streak": 2}, "sub": {"level": 3, "history": [], "streak": 0}, "missing": {"level": 2, "history": [false], "streak": -1}}}'
+	var data: Dictionary = Save.parse(old)
+	check(Save.last_error == "", "the old save is read")
+	Progress.from_dict(data.get("progress"))
+	Math.from_dict(data.get("learning"))
+	check(Progress.unlocked == 6 and Progress.is_unlocked(5) and not Progress.is_unlocked(6), "an old save with the Guardian calmed opens level 6")
+	check(Progress.completed.size() == 5 and Progress.gem_count("beach") == 1 and not Progress.all_completed(), "it keeps its levels and gems; the game is not finished any more")
+	check(Math.learning.add.level == 4 and Math.learning.missing.streak == -1 and Math.learning.mul.level == 1, "and its learning; the new skills start fresh")
+	Progress.reset()
+	Math.reset()
+	return true
+
+
+## Island themes: every theme has every colour, the meadow is what the first island always was, and a level and
+## its grounds take the theme of the level's world.
+func test_themes():
+	var Env = load("res://scripts/world/level_environment.gd")
+	var keys: Array = Env.THEMES.meadow.keys()
+	for name in Env.THEMES:
+		check(Env.THEMES[name].keys() == keys, "theme %s has the same keys as the meadow" % name)
+		for k in keys:
+			check(Env.THEMES[name][k] is Color, "%s.%s is a colour" % [name, k])
+	var m: Dictionary = Env.THEMES.meadow
+	check(m.sky_top == Color("#4fa8f0") and m.sky_horizon == Color("#bfe6ff") and m.sky_bottom == Color("#2f7fb8"), "meadow sky as before")
+	check(m.ambient == Color("#c9dcff") and m.sun == Color("#fff4dd") and m.water_tint == Color(0.55, 0.75, 1.0), "meadow light and sea as before")
+	check(m.grass_tint == Color(0.62, 0.9, 0.55) and m.earth_top == Color(0.8, 0.84, 0.7) and m.earth_deep == Color(0.42, 0.52, 0.5), "meadow ground as before")
+	check(Env.theme("nowhere") == m, "an unknown theme is the meadow")
+	for w in LevelCatalog.WORLDS:
+		check(Env.THEMES.has(w.theme), "world %s names a real theme" % w.id)
+	var Ground = load("res://scripts/world/ground.gd")
+	var alone: Node = Ground.new()
+	root.add_child(alone)
+	check(alone.look() == m, "a ground with no level is a meadow")
+	alone.theme = "sunset"
+	check(alone.look() == Env.THEMES.sunset, "its own theme wins")
+	alone.queue_free()
+	var lvl: Node = load("res://scripts/gameplay/level.gd").new()
+	var g: Node = Ground.new()
+	lvl.add_child(g)
+	root.add_child(lvl)
+	await process_frame
+	check(lvl.theme_name() == "meadow" and g.look() == m, "a level of the first island and its ground are a meadow")
+	lvl.queue_free()
+	await process_frame
+	return true
+
+
+## A puzzle built on its own in the tree, as a level would build it.
+func _puzzle(script: String, props: Dictionary) -> Node:
+	var p: Node = load("res://scripts/gameplay/%s.gd" % script).new()  # loaded here: the autoloads exist by now
+	for k in props:
+		p.set(k, props[k])
+	root.add_child(p)
+	await process_frame
+	return p
+
+
+func _stones_on(pedestal: Node) -> int:
+	var stone_mesh: Mesh = Art.counting_stone().mesh
+	return pedestal.get_children().filter(func(n): return n is MeshInstance3D and n.mesh == stone_mesh).size()
+
+
+## Gates and machines show equal groups: equal piles on pedestals, a meter of equal rows that starts dark.
+func test_group_puzzles():
+	Math.reset()
+	for skill in ["mul", "factor"]:
+		for d in [1, 3, 5]:
+			for i in 6:
+				var gate: Node = await _puzzle("gate_puzzle", {skill = skill, min_difficulty = d, max_difficulty = d})
+				var c: MathChallenge = gate.challenge
+				check(c.skill == skill and c.a <= gate.MAX_PILES, "%s gate: at most four piles (%s)" % [skill, c.question_text()])
+				check(gate._pedestals.size() == c.a, "%s: one pedestal per group" % c.question_text())
+				for ped in gate._pedestals:
+					check(_stones_on(ped) == c.b, "%s: %d stones on every pedestal" % [c.question_text(), c.b])
+				var xs: Array = gate._pedestals.map(func(p): return p.position.x)
+				check(xs.max() <= -2.4 and xs.min() >= -2.5 - 3 * gate.PILE_STEP - 0.01, "%s: the piles stand before the gate" % c.question_text())
+				check(tr(gate.prompt()) != "", "it has a prompt")
+				gate.queue_free()
+				await process_frame
+				Math.learning[skill].level = d  # the machine's window is set below; keep the skill where the test wants it
+				var m: Node = await _puzzle("energy_puzzle", {skill = "factor", min_difficulty = d, max_difficulty = d})
+				var f: MathChallenge = m.challenge
+				check(f.op == MathChallenge.Op.FACTOR and f.a <= m.MAX_BATTERIES, "machine: at most five batteries (%s)" % f.question_text())
+				check(m._cells.size() == f.total and m._cols == f.b, "%s: %d rows of %d cells" % [f.question_text(), f.a, f.b])
+				check(m.lit == 0, "%s: the meter starts dark" % f.question_text())
+				m.state = m.State.ACTIVE
+				m._show_wrong(1)
+				check(m.lit == f.b, "one battery lights one row")
+				m._show_wrong(f.a + 1)
+				check(m.lit == f.total, "too many batteries cannot light more than there is")
+				m._reset_wrong()
+				check(m.lit == 0, "and a wrong try leaves it dark again")
+				m.queue_free()
+				await process_frame
+	# the first island's machine is what it was: cells of a ten-frame, the first a of them glowing
+	for i in 6:
+		var m: Node = await _puzzle("energy_puzzle", {skill = "missing", min_difficulty = 2, max_difficulty = 2})
+		var c: MathChallenge = m.challenge
+		check(c.op == MathChallenge.Op.MISSING and m._cells.size() == c.total and m._cols == 5 and m.lit == c.a, "missing machine: %s" % c.question_text())
+		m.state = m.State.ACTIVE
+		m._show_wrong(1)
+		check(m.lit == mini(c.a + 1, c.total), "one more cell for a wrong try of one")
+		m.queue_free()
+		await process_frame
+	var plain: Node = await _puzzle("energy_puzzle", {})  # the default skill is "add", which the machine cannot show
+	check(plain.challenge.op == MathChallenge.Op.MISSING, "a machine with no skill set asks for the missing part")
+	plain.queue_free()
+	# the first island's gates keep their pedestals: two piles for a + b, one for a − b
+	var add: Node = await _puzzle("gate_puzzle", {skill = "add"})
+	check(add._pedestals.size() == 2 and is_equal_approx(add._pedestals[0].position.x, -5.3) and is_equal_approx(add._pedestals[1].position.x, -2.5), "a + b: two piles where they were")
+	add.queue_free()
+	var sub: Node = await _puzzle("gate_puzzle", {skill = "sub"})
+	check(sub._pedestals.size() == 1 and is_equal_approx(sub._pedestals[0].position.x, -3.9), "a − b: one pile where it was")
+	sub.queue_free()
+	await process_frame
+	# wrong answers about groups talk about groups
+	var g: Node = await _puzzle("gate_puzzle", {skill = "factor"})
+	check(g._wrong_message(g.challenge.answer - 1) == "Almost! You need more groups." and g._wrong_message(g.challenge.answer + 1) == "Almost! That is too many groups.", "factor: more or fewer groups")
+	g.queue_free()
+	await process_frame
+	Math.reset()
+	return true
+
+
+## The bridge of equal spans: a × b spots along it, a post between spans, never more stones than allowed, and it
+## opens only with enough stones in the pouch. The plain bridge is what it was.
+func test_grid_bridge():
+	Math.reset()
+	for d in [1, 2, 3]:
+		Math.learning.mul.level = d
+		for cap in [4, 6, 9]:
+			for i in 5:
+				var b: Node = await _puzzle("grid_bridge_puzzle", {min_difficulty = d, max_difficulty = d, max_missing = cap})
+				var c: MathChallenge = b.challenge
+				check(c.op == MathChallenge.Op.MUL and c.answer <= cap, "grid bridge asks for at most %d stones: %s" % [cap, c.question_text()])
+				check(b._slots.size() == c.a * c.b, "%s: a spot for every stone" % c.question_text())
+				check(b._dividers.size() == (c.a - 1) * 2, "%s: a post on each side between spans" % c.question_text())
+				var xs: Array = b._slots.map(func(s): return s.position.x)
+				var sorted := xs.duplicate()
+				sorted.sort()
+				check(xs == sorted and xs[0] > 0.0 and xs[-1] < b.gap, "%s: the spots lie along the bridge, inside the gap" % c.question_text())
+				check(b._slots.all(func(s): return is_zero_approx(s.position.z)), "none of them across it")
+				check(b._count_label(c.b - 1) == str(c.b) and b._count_label(c.total - 1) == str(c.total), "%s: counted by groups" % c.question_text())
+				check(c.b == 1 or b._count_label(0) == "", "and not stone by stone")
+				check(b._spot_color(0) != b._spot_color(c.b) and b._spot_color(0) == b._spot_color(c.b - 1), "neighbouring spans differ in colour")
+				b.queue_free()
+				await process_frame
+	# inside a level: no stones, no bridge
+	var lvl: Node = load("res://scripts/gameplay/level.gd").new()
+	var bridge: Node = load("res://scripts/gameplay/grid_bridge_puzzle.gd").new()
+	bridge.max_missing = 6
+	lvl.add_child(bridge)
+	root.add_child(lvl)
+	await process_frame
+	check(lvl.puzzles.has(bridge), "the level knows its grid bridge as a puzzle")
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.IDLE and not Math.is_active(), "with an empty pouch the bridge does not open")
+	lvl.add_stones(bridge.challenge.answer - 1)
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.IDLE, "nor with one stone too few")
+	lvl.add_stones(1)
+	bridge._on_interact(lvl.player)
+	check(bridge.state == bridge.State.ACTIVE and Math.is_active(), "with enough stones it does")
+	Math.close(false)
+	lvl.queue_free()
+	await process_frame
+	# the plain bridge: planks for what is there, spots for what is missing
+	for i in 6:
+		var p: Node = await _puzzle("bridge_puzzle", {min_difficulty = 2, max_difficulty = 2, max_missing = 4})
+		var c: MathChallenge = p.challenge
+		var decks: int = p.get_children().filter(func(n): return n.scene_file_path.ends_with("kenney_platformer/platform.glb")).size()
+		check(c.op == MathChallenge.Op.MISSING and p._slots.size() == c.answer and decks == c.a, "plain bridge %s: %d planks, %d spots" % [c.question_text(), decks, p._slots.size()])
+		check(p._count_label(0) == str(c.a + 1), "it counts on from what is there")
+		p.queue_free()
+		await process_frame
+	Math.reset()
+	return true
+
+
+## The two guardians are one script with two entries of KINDS. The Stone Guardian's is what the script used to say
+## in constants; the Crystal Guardian asks about equal groups and its rocks fall in equal groups with room between.
+func test_guardians():
+	var Guardian = load("res://scripts/bosses/stone_guardian.gd")
+	var stone: Dictionary = Guardian.KINDS.stone
+	check(stone.phase_text == ["Stone Guardian: shield", "Stone Guardian: stairs", "Stone Guardian: last spell", "Stone Guardian is calm"], "stone: HUD lines as before")
+	check(stone.objectives[0] == "Dodge the attacks. Then touch the blue crystal!" and stone.objectives[2] == "Climb the stairs to the purple crystal!", "stone: objectives as before")
+	check(stone.eye_colors == [Color("#5ee1ff"), Color("#ffb347"), Color("#ff5fd2")] and stone.rune_colors == [Color("#4cc9f0"), Color("#ff9f1c"), Color("#c77dff")], "stone: colours as before")
+	check(stone.rune_prompts[0] == "Add to break the shield!" and stone.rune_skills == ["add", "sub", ""] and stone.rune_difficulty == [[2, 3], [2, 3], [2, 4]], "stone: crystals ask what they asked")
+	check(stone.attacks == ["slam", "boulder", "rain"] and stone.rain.is_empty() and not stone.crystals, "stone: attacks as before")
+	check(stone.lines.wake == "The Stone Guardian wakes up!" and stone.lines.calm == "The Stone Guardian is calm again. Thank you!", "stone: lines as before")
+	for k in Guardian.KINDS:
+		check(Guardian.KINDS[k].keys() == stone.keys(), "%s has every setting the stone guardian has" % k)
+		for key in ["objectives", "eye_colors", "body_tints", "rune_colors", "rune_prompts", "rune_skills", "rune_difficulty", "attacks"]:
+			check(Guardian.KINDS[k][key].size() == 3, "%s.%s: one per phase" % [k, key])
+		check(Guardian.KINDS[k].phase_text.size() == 4 and Guardian.KINDS[k].lines.keys() == stone.lines.keys(), "%s: all the words" % k)
+	# rocks: the old volley is up to three rocks, one of them under the mage
+	var rng := _rng(21)
+	var lo := 21.0
+	var hi := 37.5
+	for i in 200:
+		var px := rng.randf_range(lo - 2.0, hi + 2.0)
+		var xs: Array = Guardian.rain_xs(stone.rain, 2, px, lo, hi, rng)
+		check(xs.size() >= 1 and xs.size() <= 3 and is_equal_approx(xs[0], clampf(px, lo, hi)), "stone rain: a rock under the mage")
+		check(xs.all(func(x): return x >= lo and x <= hi), "stone rain stays in the arena")
+		# the crystal volley: two equal groups (one over the mage), and a clear stretch of ground to stand on
+		for p in 3:
+			var c: Dictionary = Guardian.KINDS.crystal
+			var cx: Array = Guardian.rain_xs(c.rain, p, px, lo, hi, rng)
+			var size: int = c.rain.size[p]
+			check(cx.size() == size or cx.size() == size * 2, "crystal rain: one or two groups of %d (%d rocks)" % [size, cx.size()])
+			check(cx.all(func(x): return x >= lo - 0.01 and x <= hi + 0.01), "crystal rain stays in the arena")
+			var pc := clampf(px, lo, hi)
+			check(cx.any(func(x): return absf(x - pc) < Guardian.ROCK_R), "crystal rain: the mage has to move (%s at %.1f)" % [cx, pc])
+			var sorted := cx.duplicate()
+			sorted.sort()
+			var free := maxf(sorted[0] - Guardian.ROCK_R - lo, hi - sorted[-1] - Guardian.ROCK_R)  # ground left or right of all rocks
+			for j in range(1, sorted.size()):
+				free = maxf(free, sorted[j] - sorted[j - 1] - 2.0 * Guardian.ROCK_R)
+			check(free >= 2.0, "crystal rain leaves 2 m to stand on (%.1f for %s)" % [free, sorted])
+	# in its level, the crystal guardian's crystals ask about equal groups, the last one what the child finds hardest
+	Math.reset()
+	var fac := ChallengeGenerator.generate("factor", 1, _rng(3))
+	Math.record(fac, false)
+	Math.record(fac, false)
+	Math.record(fac, false)
+	var lvl = load(LevelCatalog.get_level(LevelCatalog.index_of("crystal_guardian")).scene).instantiate()
+	root.add_child(lvl)
+	await process_frame
+	var boss = lvl.find_children("*", "StoneGuardian", true, false)[0]
+	check(boss.kind == "crystal" and boss.phase_text(0) == "Crystal Guardian: shield" and boss.phase_text(9) == "Crystal Guardian is calm", "the arena holds the Crystal Guardian")
+	check(boss.runes[0].challenge.skill == "mul" and boss.runes[1].challenge.skill == "factor", "its first crystals ask mul, then factor")
+	check(boss.runes[2].challenge.skill == "factor", "the last asks the weakest skill of this island (%s)" % boss.runes[2].challenge.skill)
+	check(boss.runes[0].prompt() == "Count the groups to break the shield!" and boss.runes[0].color() == Color("#ff7ac8"), "with their own words and colours")
+	check(boss.runes[0].objective == "Dodge the crystal rain. Then touch the pink crystal!", "and objectives")
+	lvl.queue_free()
+	await process_frame
+	var old = load(LevelCatalog.get_level(LevelCatalog.index_of("guardian")).scene).instantiate()
+	root.add_child(old)
+	await process_frame
+	var sg = old.find_children("*", "StoneGuardian", true, false)[0]
+	check(sg.kind == "stone" and sg.runes[0].challenge.skill == "add" and sg.runes[1].challenge.skill == "sub", "the Stone Guardian asks add, then sub")
+	check(sg.runes[2].challenge.skill in ["add", "sub", "missing"], "and its last crystal a skill of the first island")
+	check(sg.phase_text(0) == "Stone Guardian: shield" and sg.runes[1].prompt() == "Take away to start the stone stairs!", "in its own words")
+	old.queue_free()
+	await process_frame
+	Math.reset()
+	return true
+
+
+## The save: five skills now. An old save knows three; the new ones start at level 1. Junk is dropped.
+func test_new_skills_in_saves():
+	Math.reset()
+	check(Math.learning.size() == 5 and Math.learning.has("mul") and Math.learning.has("factor"), "five skills are tracked")
+	Math.from_dict({add = {level = 3, history = [true, false], streak = 1}, sub = {level = 2, history = [], streak = 0},
+		missing = {level = 1, history = [], streak = 0}})
+	check(Math.learning.add.level == 3 and Math.learning.sub.level == 2, "an old save keeps its three skills")
+	check(Math.learning.mul.level == 1 and Math.learning.mul.history.is_empty() and Math.learning.factor.level == 1, "the new skills start fresh")
+	Math.from_dict({mul = {level = 99, history = [true, "x", 3, false], streak = -9}, factor = "nonsense", cheat = {level = 5}})
+	check(Math.learning.mul.level == ChallengeGenerator.MAX_DIFFICULTY and Math.learning.mul.history == [true, false], "a broken new skill is tidied")
+	check(Math.learning.mul.streak == -Math.DOWN_STREAK and Math.learning.factor.level == 1, "its streak is clamped; nonsense starts fresh")
+	check(not Math.learning.has("cheat"), "unknown skills are dropped")
+	Math.record(ChallengeGenerator.generate("mul", 1, _rng(1)), true)
+	check(Math.learning.mul.history.size() == 3, "answers to the new skills are recorded")
 	Math.reset()
 	return true
 
@@ -275,6 +750,9 @@ func test_levels_load():
 		await process_frame
 		check(lvl.level_index == i, "%s has level_index %d" % [info.id, i])
 		check(lvl.get_node_or_null("Spawn") != null, "%s has a spawn" % info.id)
+		# an Array, not a PackedStringArray: that one came out empty in the exported build, and the card had no lines
+		check(typeof(lvl.intro) == TYPE_ARRAY and lvl.intro.size() >= 1, "%s has its intro lines, as an Array" % info.id)
+		check(not FileAccess.get_file_as_string(info.scene).contains("PackedStringArray"), "%s stores no PackedStringArray" % info.id)
 		check(lvl.camera_min_x < lvl.camera_max_x, "%s camera limits" % info.id)
 		check(lvl.player != null and lvl.camera != null, "%s spawns the mage and camera" % info.id)
 		var gems: Array = lvl.find_children("*", "Pickup", true, false).filter(func(p): return p.kind == "gem")
@@ -284,6 +762,21 @@ func test_levels_load():
 		check(has_goal or has_boss, "%s has a way to finish" % info.id)
 		for p in lvl.puzzles:
 			check(p.challenge != null and p.challenge.choices.has(p.challenge.answer), "%s/%s has a valid challenge" % [info.id, p.name])
+		# every bridge spends its stones, so the stones on the way must cover this bridge and all before it
+		var need := 0
+		for p in lvl.puzzles:
+			if p.get("max_missing") != null:
+				need += p.max_missing
+				var have: int = lvl.find_children("*", "Pickup", true, false).filter(func(s): return s.kind == "stone" and s.global_position.x < p.global_position.x).size()
+				check(have >= need, "%s/%s: %d stones on the way, the bridges up to here may need %d" % [info.id, p.name, have, need])
+		check(lvl.theme_name() == LevelCatalog.world_of(i).theme, "%s wears its island's theme" % info.id)
+		# A floating platform blocks the path under it: a stone under one may be out of reach (the bot got stuck on
+		# one). The rule is for levels made since; the first island has one stone that sticks out from under a
+		# platform (level 2) and is left as it is.
+		for pf in lvl.find_children("*", "StaticBody3D", true, false).filter(func(n): return n.get("style") == "island" and info.world != "addition"):
+			for st in lvl.find_children("*", "Pickup", true, false).filter(func(s): return s.kind == "stone"):
+				var under: bool = absf(st.global_position.x - pf.global_position.x) < pf.length + 0.3 and st.global_position.y < pf.global_position.y - 0.5 and st.global_position.y > pf.global_position.y - 2.5
+				check(not under, "%s/%s lies under the floating %s" % [info.id, st.name, pf.name])
 		for n in lvl.find_children("*", "Node3D", true, false):
 			if n.get_script() and n.get_script().resource_path.ends_with("world/prop.gd"):
 				check(ResourceLoader.exists(Art.path(n.model)), "%s/%s: model %s exists" % [info.id, n.name, n.model])
@@ -302,7 +795,15 @@ func test_translations():
 		if row.size() >= 4 and row[0] != "":
 			keys[row[0]] = true
 			check(row[2] != "" and row[3] != "", "%s is translated" % row[0])
-	var need: Array = ["Reach the flag!", "Great job!"]
+	var need: Array = ["Reach the flag!", "Great job!", "Every pile has the same. How many stones in all?",
+		"How many equal piles are there?", "Each crystal lights one row. How many crystals?",
+		"Almost! You need more groups.", "Almost! That is too many groups.",
+		"Every span needs the same. How many stones in all?"]
+	need.append("Sail to the next island")
+	for w in LevelCatalog.WORLDS:
+		need.append(w.title)
+		if w.locked != "":
+			need.append(w.locked)
 	for l in LevelCatalog.LEVELS:
 		need.append_array([l.title, l.goal])
 		var lvl = load(l.scene).instantiate()
@@ -313,9 +814,10 @@ func test_translations():
 			if n.get_script() and n.get_script().resource_path.ends_with("sign_post.gd"):
 				need.append(n.text)
 		lvl.free()
-	need.append_array(load("res://scripts/bosses/stone_guardian.gd").PHASE_TEXT)
-	need.append_array(load("res://scripts/bosses/boss_rune.gd").PROMPTS)
-	for op in [MathChallenge.Op.ADD, MathChallenge.Op.SUB, MathChallenge.Op.MISSING]:
+	var kinds: Dictionary = load("res://scripts/bosses/stone_guardian.gd").KINDS
+	for k in kinds:
+		need.append_array(kinds[k].phase_text + kinds[k].objectives + kinds[k].rune_prompts + kinds[k].lines.values())
+	for op in MathChallenge.Op.values():
 		var c := MathChallenge.new()
 		c.op = op
 		need.append(c.hint_key())

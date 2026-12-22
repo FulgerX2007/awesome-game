@@ -1,7 +1,8 @@
 class_name BossRune
 extends PuzzleBase
-## A crystal in the Stone Guardian's arena. It wakes up only while the Guardian is tired in this rune's
-## phase; its challenge is what the phase is about (addition, subtraction, then the child's weakest skill).
+## A crystal in a Guardian's arena. It wakes up only while the Guardian is tired in this rune's phase; its
+## challenge is what the phase is about (for the Stone Guardian addition, subtraction, then the child's weakest
+## skill). What it asks, says and looks like comes from the guardian's kind (StoneGuardian.KINDS).
 ## The right answer hurts nothing but the Guardian's magic: the guardian decides what happens in the world.
 
 var guardian: StoneGuardian
@@ -10,12 +11,17 @@ var _crystal: MeshInstance3D
 var _beam: MeshInstance3D
 var _ready_t := 0.0
 
-const PROMPTS := ["Add to break the shield!", "Take away to start the stone stairs!", "The last spell! Solve it to calm the Guardian."]
-const COLORS := [Color("#4cc9f0"), Color("#ff9f1c"), Color("#c77dff")]
+
+func cfg() -> Dictionary:
+	return guardian.cfg() if guardian else StoneGuardian.KINDS.stone
+
+
+func color() -> Color:
+	return cfg().rune_colors[phase]
 
 
 func prompt() -> String:
-	return PROMPTS[phase]
+	return cfg().rune_prompts[phase]
 
 
 func sort_key() -> float:
@@ -28,12 +34,11 @@ func checkpoint_position() -> Vector3:
 
 
 func _make_challenge() -> MathChallenge:
-	match phase:
-		0:
-			return MathChallengeManager.create("add", 2, 3)
-		1:
-			return MathChallengeManager.create("sub", 2, 3)
-	return MathChallengeManager.create(MathChallengeManager.weakest_skill(["add", "sub", "missing"]), 2, 4)
+	var skill: String = cfg().rune_skills[phase]
+	if skill == "":  # the last spell: whatever of this island the child finds hardest
+		skill = MathChallengeManager.weakest_skill(world().skills)
+	var d: Array = cfg().rune_difficulty[phase]
+	return MathChallengeManager.create(skill, d[0], d[1])
 
 
 func _build() -> void:
@@ -59,7 +64,7 @@ func _build() -> void:
 	bm.bottom_radius = 0.35
 	bm.height = 8.0
 	_beam.mesh = bm
-	_beam.material_override = Art.material(COLORS[phase], 1.5, 0.25)
+	_beam.material_override = Art.material(color(), 1.5, 0.25)
 	_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_beam.position.y = 4.5
 	add_child(_beam)
@@ -77,7 +82,7 @@ func set_awake(on: bool) -> void:
 		on = false
 	interactable.enabled = on
 	_beam.visible = on
-	_crystal.material_override = Art.material(COLORS[phase] if on or state == State.SOLVED else Color("#5b5670"), 2.0 if on else 0.3)
+	_crystal.material_override = Art.material(color() if on or state == State.SOLVED else Color("#5b5670"), 2.0 if on else 0.3)
 	if state == State.SOLVED:
 		_crystal.material_override = Art.material(Color("#5be37d"), 1.2)
 
@@ -90,7 +95,7 @@ func _show_wrong(_value: int) -> void:
 
 func _play_solved() -> void:
 	set_awake(false)
-	Fx.burst(self, global_position + Vector3(0, 1.4, 0), COLORS[phase], 30, 6.0, 0.12, 0.7, "magic")
+	Fx.burst(self, global_position + Vector3(0, 1.4, 0), color(), 30, 6.0, 0.12, 0.7, "magic")
 	if guardian:
 		await guardian.rune_solved(phase)
 	else:

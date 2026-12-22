@@ -33,6 +33,8 @@ are copied; the rest of each pack (weapons, the Kenney archer) is not in the pro
 | Sound effects (23) and the music loop | `assets/audio/*.wav` | Synthesized by `tools/mathmagic/sounds.py` (numpy): tones, sweeps and filtered noise | CC0, part of this repository |
 | Counting stones, gate bars and rune plate, the stone slabs and empty spots of the bridges, energy machine and meter, lift, rune crystals, Stone Guardian's eyes, core and shield, warning rings | built in code (`scripts/`) from Godot primitive meshes | Original | Same as the code |
 | The Stone Guardian | `scripts/bosses/stone_guardian.gd` assembles it from the hexagon pack's rocks and mountain plus primitives | Original design | Same as the code |
+| The Crystal Guardian | the same script with `kind = "crystal"`: the same rocks in other tints, with prism crystals grown on the head and shoulders | Original design | Same as the code |
+| The Island of Multiplication | levels 6–10 use the packs above and no new files; its sunset look is colours in `LevelEnvironment.THEMES`. The posts and coloured spots of the bridges of spans are primitives (`grid_bridge_puzzle.gd`) | Original | Same as the code |
 | UI theme, buttons, counting view, HUD, menus | `scripts/ui/*` | Drawn in code; the icons, hearts and stars on them are the Kenney sprites above | Same as the code |
 
 ## Placeholder geometry
