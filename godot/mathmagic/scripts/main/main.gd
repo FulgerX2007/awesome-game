@@ -32,6 +32,7 @@ func _ready() -> void:
 	ui.restart_pressed.connect(func(): start(levels.index))
 	ui.next_pressed.connect(func(): start(levels.index + 1))
 	ui.intro_closed.connect(_on_intro_closed)
+	ui.outfit_tried.connect(func(worn): if backdrop: backdrop.show_outfit(worn))
 	levels.level_completed.connect(_on_completed)
 	Sfx.music(true)
 	show_title()

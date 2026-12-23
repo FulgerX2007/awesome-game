@@ -93,6 +93,17 @@ colours by turns; the hint counts by groups under them (4, 8, 12) or numbers the
 stands one pedestal per group in front of it, a bridge of spans takes two colours span by span with a post
 between spans, and the machine's meter is rows of equal length that light one row per battery.
 
+**Stars.** A finished level earns three stars when every question was answered on the first try, two when one
+puzzle was missed, else one. Hints, falls and lost hearts cost nothing, closing the dialog does not hide a miss,
+and a replay can only add stars. The result card shows them and offers "Play again" while a star or a gem is
+missing; the map shows the best result. A level finished before there were stars counts as one.
+
+**The shop** (title screen) sells what the magic gems buy: three hats, three capes and three friends that float
+along behind the hero. They change only the look. A press tries a thing on at once, on the hero beside the card;
+"Buy" takes the gems; a press on something owned puts it on or off. All of it costs 26 of the 30 gems in the
+game, so a child can have everything. The gems a level shows as found are never taken away: what is left to
+spend is the gems found minus the price of what is owned.
+
 **The map** shows a column per island. A closed island shows its levels locked and says how to open it; the
 result card of an island's boss has a button that sails to the next island.
 
@@ -135,8 +146,9 @@ godot/mathmagic/
 | `MathChallengeManager` (autoload) | Creates challenges at the right difficulty, records results, adapts per skill, finds the weakest skill, and keeps the single open challenge (a second request while one is open is refused). |
 | `PuzzleBase` | Puzzle lifecycle (idle → active → solved), signals `solved` / `state_changed`, answer checking, friendly messages, checkpoint. Subclasses only build visuals and say what an answer does to the world. |
 | `Level` | Root of each level scene: environment, mage, camera, stones and gems, objective, checkpoints, respawn, hearts, completion. |
+| `ShopCatalog`, `Outfit`, `Pet` | What the shop sells and for how much; how a hat, a cape or a friend looks on any of the six heroes (hats ride the head bone, the barbarian borrows the knight's cape); the friend that follows the hero. A new item is a catalog entry and a branch in `Outfit`. |
 | `LevelManager` | Loads (and caches) level scenes, restarts, reports completion. |
-| `ProgressManager` (autoload) | Unlocked and completed levels, gems, settings. State plus signals only. |
+| `ProgressManager` (autoload) | Unlocked and completed levels, stars, gems, what they bought and what is worn, settings. State plus signals only. |
 | `SaveManager` (autoload) | Writes ProgressManager + MathChallengeManager as one small JSON (desktop: `user://mathmagic_save.json`, browser: `localStorage["mathmagic.save"]`). Missing, broken or future-version saves load as defaults; every field is type- and range-checked. Saves once per frame when anything changes. |
 | `UIManager` | HUD, toasts, intro / pause / result / title / map / settings cards, the challenge dialog. Emits button signals; `main.gd` decides the flow. |
 | `StoneGuardian` | Boss phases, telegraphed attacks, tired state, reactions, victory. `kind` picks an entry of `KINDS` (words, colours, what the crystals ask, how the rocks fall): the Stone Guardian or the Crystal Guardian. |
@@ -175,11 +187,11 @@ godot --headless --path godot/mathmagic -s res://tests/run.gd
 godot --headless --fixed-fps 60 --path godot/mathmagic res://tests/playthrough.tscn
 ```
 
-`tests/run.gd` (27 tests, a few seconds): addition, subtraction, missing-addend and equal-groups results over
+`tests/run.gd` (30 tests, a few seconds): addition, subtraction, missing-addend and equal-groups results over
 300 random questions per skill and difficulty; the equal-groups table, its caps and the 2 × 2 fallback; where
 the dialog draws every stone (`CountingView.layout`); worlds, the map as data and an old save opening the
 second island; island themes; gates, machines and bridges built for equal groups; both guardians' settings and
-the clear ground in every crystal volley; right and wrong answer detection; distinct, non-negative choices that
+the clear ground in every crystal volley; stars, the shop's purse and wardrobe, every item on every hero; right and wrong answer detection; distinct, non-negative choices that
 contain the answer; number ranges per difficulty; difficulty clamping and monotonic ranges; the bridge's
 answer cap; question text; adaptation up and down and its bounds; weak-skill repetition; save/load round
 trip; broken, empty, wrong-version and missing saves; sanitizing bad values; every level scene loading with

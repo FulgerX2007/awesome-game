@@ -4,7 +4,8 @@ extends Node3D
 
 var _cam: Camera3D
 var _hero: Node3D
-var _hero_id := ""
+var _look := []               # hero id and outfit on show
+var _worn := {}
 var _t := 0.0
 
 
@@ -27,8 +28,9 @@ func _ready() -> void:
 		var s := Art.counting_stone(1.4)
 		s.position = Vector3(-1.9 + i * 0.55, 0.25, 1.6)
 		add_child(s)
-	_show_hero()
+	show_outfit(ProgressManager.worn)
 	ProgressManager.settings_changed.connect(_show_hero)
+	ProgressManager.outfit_changed.connect(func(): show_outfit(ProgressManager.worn))
 	_cam = Camera3D.new()
 	_cam.fov = 45
 	add_child(_cam)
@@ -41,18 +43,29 @@ func _process(delta: float) -> void:
 	_cam.look_at(Vector3(0, -0.6, 0))
 
 
+## Dresses the hero: in what is worn, or in what the child is trying on in the shop.
+func show_outfit(worn: Dictionary) -> void:
+	_worn = worn.duplicate()
+	_show_hero()
+
+
 ## The chosen hero stands in the middle and waves; picking another hero swaps it at once.
 func _show_hero() -> void:
 	var id: String = ProgressManager.settings.get("hero", "mage")
-	if id == _hero_id:
+	if _look == [id, _worn]:
 		return
-	_hero_id = id
+	_look = [id, _worn.duplicate()]
 	if _hero:
 		_hero.queue_free()
 	_hero = Art.hero(id)
 	_hero.scale = Vector3.ONE * 0.72
 	_hero.position = Vector3(-3.6, 0, 1.2)  # left of the menu cards, high enough to stay above the hero picker
 	_hero.rotation_degrees.y = 25
+	Outfit.dress(_hero, _worn)
 	add_child(_hero)
+	var pet := Pet.create(_worn.get("pet", ""), _hero)
+	if pet:
+		pet.offset = Vector3(-0.95, 0.35, 0.5)
+		_hero.add_child(pet)
 	(_hero.get_node("AnimationPlayer") as AnimationPlayer).play("Idle_B")
 	Fx.sparkle(self, _hero.global_position + Vector3(0, 1.0, 0), Color("#ffe066"), 18, 4.0)

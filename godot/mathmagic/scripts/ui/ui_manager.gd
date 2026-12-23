@@ -12,6 +12,7 @@ signal map_pressed
 signal menu_pressed
 signal next_pressed
 signal intro_closed
+signal outfit_tried(worn: Dictionary)   # the shop shows this on the hero behind the menu
 signal pause_pressed
 
 var root: Control
@@ -324,15 +325,20 @@ func show_result(level: Level) -> void:
 	var v: VBoxContainer = c[1]
 	var last := LevelCatalog.is_last_of_world(level.level_index)  # the island's boss
 	v.add_child(UiTheme.label("You saved the island!" if last else "Level complete!", "Title"))
-	var star := UiTheme.star(true, 120)
-	v.add_child(star)
-	star.pivot_offset = Vector2(60, 60)
-	star.scale = Vector2.ZERO
-	star.create_tween().tween_property(star, "scale", Vector2.ONE, 0.45).set_delay(0.15) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var earned := level.stars()
+	var row := UiTheme.stars(earned, 104)
+	v.add_child(row)
+	for i in earned:  # the gold ones pop in one after another
+		var star: Control = row.get_child(i)
+		star.pivot_offset = Vector2(52, 52)
+		star.scale = Vector2.ZERO
+		star.create_tween().tween_property(star, "scale", Vector2.ONE, 0.45).set_delay(0.15 + i * 0.25) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var g := level.gems_found()
 	v.add_child(UiTheme.label(tr("Magic gems found: %d of %d") % [g, ProgressManager.GEMS_PER_LEVEL], "Big"))
-	if g < ProgressManager.GEMS_PER_LEVEL:
+	if earned < ProgressManager.MAX_STARS:
+		v.add_child(UiTheme.label("Answer every question on the first try to get three stars.", "Small"))
+	elif g < ProgressManager.GEMS_PER_LEVEL:
 		v.add_child(UiTheme.label("Some gems are still hiding. You can come back for them!", "Small"))
 	var next := level.level_index + 1  # after an island's boss the next level, if there is one, is on another island
 	var sail := last and next < LevelCatalog.count() and ProgressManager.is_unlocked(next)
@@ -342,8 +348,23 @@ func show_result(level: Level) -> void:
 		v.add_child(n)
 	var m := UiTheme.button("Island map", "PrimaryButton" if last and not sail else "", "map")
 	m.pressed.connect(func(): map_pressed.emit())
-	v.add_child(m)
+	if earned < ProgressManager.MAX_STARS or g < ProgressManager.GEMS_PER_LEVEL:  # something is left to come back for
+		var again := UiTheme.button("Play again", "", "restart")
+		again.pressed.connect(func(): restart_pressed.emit())
+		v.add_child(_pair(again, m))
+	else:
+		v.add_child(m)
 	_open(c[0])
+
+
+## Two buttons side by side, each half of the card.
+func _pair(a: Button, b: Button) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	for x in [a, b]:
+		x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(x)
+	return row
 
 
 # --- menu screens ---------------------------------------------------------------------------------------------
@@ -371,11 +392,11 @@ func show_title() -> void:
 	v.add_child(hero)
 	var settings := UiTheme.button("Settings", "", "settings")
 	settings.pressed.connect(func(): show_settings(false))
-	v.add_child(settings)
-	var gems := ProgressManager.total_gems()
-	if gems > 0:
-		var gl := UiTheme.label(tr("Magic gems: %d") % gems, "Small")
-		v.add_child(gl)
+	var shop := UiTheme.button("", "", "shop")
+	shop.text = "%s  ◆ %d" % [tr("Shop"), ProgressManager.gems_to_spend()]
+	shop.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	shop.pressed.connect(func(): show_shop())
+	v.add_child(_pair(shop, settings))
 	_open(c[0])
 
 
@@ -424,17 +445,19 @@ func show_map() -> void:
 		line.add_child(b)
 		if not row.open:
 			b.icon = UiTheme.icon("locked")
-		var star := UiTheme.star(row.completed, 44)
-		star.modulate.a = 1.0 if row.open else 0.0
-		line.add_child(star)
+		var result := VBoxContainer.new()  # the best stars over the gems found
+		result.add_theme_constant_override("separation", -4)
+		result.alignment = BoxContainer.ALIGNMENT_CENTER
+		result.modulate.a = 1.0 if row.open else 0.0
+		result.add_child(UiTheme.stars(row.stars, 30))
+		line.add_child(result)
 		var status := UiTheme.label("", "")
 		status.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		status.autowrap_mode = TextServer.AUTOWRAP_OFF
-		status.custom_minimum_size.x = 84
-		if row.open:
-			status.text = "◆ %d/3" % row.gems
+		status.custom_minimum_size.x = 96
+		status.text = "◆ %d/3" % row.gems
 		status.add_theme_color_override("font_color", Color("#e0459b"))
-		line.add_child(status)
+		result.add_child(status)
 		column.add_child(line)
 	var back := UiTheme.button("Back", "", "back")
 	back.pressed.connect(func(): menu_pressed.emit())
@@ -491,6 +514,98 @@ func show_heroes() -> void:
 	_open(shade)
 	if chosen:
 		chosen.grab_focus.call_deferred()  # after _open's own focus, so the chosen hero has it
+
+
+## The shop: everything the gems buy, one column per kind, beside the hero in the 3D picture. A press on something
+## new tries it on at once; it is bought only with the button below. A press on something owned puts it on or off.
+func show_shop(trying := "") -> void:
+	var shade := Control.new()
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var center := VBoxContainer.new()  # right of the hero, in the middle of the height
+	center.anchor_left = 1.0
+	center.anchor_right = 1.0
+	center.anchor_bottom = 1.0
+	center.offset_right = -24
+	center.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(center)
+	var card := PanelContainer.new()
+	card.theme_type_variation = "Card"
+	card.custom_minimum_size.x = 850
+	center.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	card.add_child(v)
+	var head := HBoxContainer.new()
+	v.add_child(head)
+	var title := UiTheme.label("Shop", "Title", HORIZONTAL_ALIGNMENT_LEFT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var purse := UiTheme.label("◆ %d" % ProgressManager.gems_to_spend(), "Big")
+	purse.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	purse.autowrap_mode = TextServer.AUTOWRAP_OFF
+	purse.add_theme_color_override("font_color", Color("#e0459b"))
+	head.add_child(purse)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 14)
+	v.add_child(columns)
+	var focus: Button
+	for slot in ShopCatalog.SLOTS:
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.custom_minimum_size.x = 250
+		col.add_theme_constant_override("separation", 10)
+		columns.add_child(col)
+		col.add_child(UiTheme.label(slot.title))
+		for item in ShopCatalog.items_of(slot.id):
+			var has: bool = ProgressManager.owned.has(item.id)
+			var on: bool = ProgressManager.is_worn(item.id)
+			var b := UiTheme.button("", "PrimaryButton" if on else "")
+			b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			b.text = "%s\n%s" % [tr(item.name), (tr("With you") if on else tr("Yours")) if has else "◆ %d" % item.price]
+			b.add_theme_font_size_override("font_size", int(root.theme.get_font_size("font_size", "Button") * 0.8))
+			b.set_meta("item", item.id)
+			if item.id == trying:
+				if not on:  # a worn one stays green: its text is white
+					b.add_theme_stylebox_override("normal", root.theme.get_stylebox("hover", "Button"))
+				focus = b
+			var id: String = item.id
+			b.pressed.connect(func():
+				if ProgressManager.owned.has(id):
+					ProgressManager.toggle_worn(id)
+				show_shop(id))
+			col.add_child(b)
+	var wanted := ShopCatalog.item(trying)
+	var deal := not wanted.is_empty() and not ProgressManager.owned.has(trying)
+	var hint := UiTheme.label("Press a thing to try it on.", "Small")
+	if deal and not ProgressManager.can_buy(trying):
+		hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		hint.text = tr("Magic gems still to find: %d") % (wanted.price - ProgressManager.gems_to_spend())
+	v.add_child(hint)
+	var back := UiTheme.button("Back", "", "back")
+	back.pressed.connect(func():
+		outfit_tried.emit(ProgressManager.worn)  # what was only tried on goes back on the shelf
+		show_title())
+	var buy := UiTheme.button("Buy", "PrimaryButton", "shop")
+	if deal:
+		buy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		buy.text = "%s  ◆ %d" % [tr("Buy"), wanted.price]
+	buy.set_meta("buy", true)
+	buy.disabled = not deal or not ProgressManager.can_buy(trying)
+	buy.pressed.connect(func():
+		if ProgressManager.buy(trying):
+			Sfx.play("gem")
+			show_shop(trying))
+	v.add_child(_pair(back, buy))
+	_open(shade)
+	var look := ProgressManager.worn.duplicate()
+	if deal:
+		look[wanted.slot] = trying
+	outfit_tried.emit(look)
+	if focus:
+		focus.grab_focus.call_deferred()  # after _open's own focus
 
 
 ## Settings as a card. From the pause menu, Back returns there.
