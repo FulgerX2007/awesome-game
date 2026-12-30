@@ -1,0 +1,66 @@
+'use strict';
+// E2E smoke test for «Лекарь» (/healer/) in Chromium. Not part of `node --test`:
+//   node tests/healer/smoke.cjs
+// Needs Playwright with Chromium (npm i -g playwright && npx playwright install chromium); with a global
+// install, point NODE_PATH at the global modules, e.g. NODE_PATH="$(npm root -g)" node tests/healer/smoke.cjs.
+// PW_CHROMIUM=/path/to/chromium picks a specific browser binary instead of Playwright's own.
+// Starts the Go server on a free port, plays the first minutes with real input (a mouse drag, then taps) and
+// reads the result only from localStorage and the DOM. Exits non-zero on failure and always stops the server.
+const { spawn } = require('node:child_process');
+const net = require('node:net');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const KEY = 'healer.v1';
+const failures = [];
+function check(ok, name, detail) {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail)}` : ''}`);
+  if (!ok) failures.push(name);
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 8000) { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v || Date.now() > end) return v; await sleep(80); } }
+const freePort = () => new Promise((res, rej) => { const s = net.createServer(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });
+
+async function run(browser, base, phone) {
+  const tag = phone ? 'phone' : 'desktop';
+  const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } });
+  const page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+  await page.goto(`${base}/healer/?lang=ru`); await page.waitForFunction(() => self.HealerGame);
+  // Walks where the arrow points until the first bed is built: taps on the phone, a drag of the mouse on the desktop.
+  const w = phone ? 390 : 1280, h = phone ? 844 : 720, end = Date.now() + 55000; let down = false, q = null;
+  while (Date.now() < end && !(q && q.built.bed2)) {
+    const to = await page.evaluate(() => HealerGame.hint());
+    if (phone) { if (to) await page.touchscreen.tap(Math.max(8, Math.min(w - 8, to.x)), Math.max(130, Math.min(h - 8, to.y))); await sleep(350); } else {
+      const me = await page.evaluate(() => HealerGame.me()), dx = to ? to.x - me.x : 0, dy = to ? to.y - me.y : 0, d = Math.hypot(dx, dy);
+      if (!down) { await page.mouse.move(640, 400); await page.mouse.down(); down = true; }
+      const at = await page.evaluate(() => HealerGame.stick()); if (d > 16) await page.mouse.move(at.x + dx / d * 45, at.y + dy / d * 45); else await page.mouse.move(at.x, at.y); await sleep(50);
+    }
+    q = await saved();
+  }
+  if (down) await page.mouse.up();
+  check(q && q.healed >= 1, `${tag}: a sick person is healed`, q); check(q && q.built.bed2 === 1, `${tag}: the coins build a bed`, q && q.built);
+  await page.reload(); await page.waitForFunction(() => self.HealerGame); const back = await saved();
+  check(back.built.bed2 === 1 && back.healed >= q.healed, `${tag}: the hospital survives a reload`);
+  await page.goto(`${base}/healer/?lang=ro`); await page.waitForFunction(() => self.HealerGame); await sleep(400);
+  check(await page.evaluate(() => document.title === 'Vindecătorul' && I18n.missing.size === 0), `${tag}: Romanian`, await page.evaluate(() => [...I18n.missing]));
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tag}: nothing sticks out sideways`);
+  check(errors.length === 0, `${tag}: no script errors`, errors);
+  await ctx.close();
+}
+
+(async () => {
+  let server, browser;
+  try {
+    const port = await freePort(), base = `http://127.0.0.1:${port}`;
+    server = spawn('go', ['run', '.', '-addr', `127.0.0.1:${port}`, '-data', ''], { cwd: path.join(__dirname, '..', '..'), detached: true, stdio: ['ignore', 'ignore', 'inherit'] });
+    if (!await until(() => fetch(`${base}/healthz`).then((r) => r.ok).catch(() => false), 60000)) throw new Error('the server did not start');
+    browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+    await Promise.all([run(browser, base, false), run(browser, base, true)]);
+  } catch (e) { console.error(e); failures.push(String(e)); } finally {
+    if (browser) await browser.close();
+    if (server) try { process.kill(-server.pid); } catch { /* already gone */ }
+  }
+  console.log(failures.length ? `${failures.length} failed` : 'all passed');
+  process.exit(failures.length ? 1 : 0);
+})();
