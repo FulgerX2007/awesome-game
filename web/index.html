@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Awesome Game</title>
 <style>
-  :root { --bg: #120f1c; --fg: #efe6dc; --dim: #9d92ad; --line: #352b47; --echo: #5ee1ff; --rust: #e2733d; --oasis: #9be4f5; --valley: #f2c66d; --stars: #f5c96a; --deep: #ffd98a; --math: #ff9b6a; --mathmagic: #8f7bff; --ants: #e0a85a; --neon: #ff2bd6; --wonders: #ffc94a; --bastion: #e0533d; --village: #e9b44c; --pins: #ffb547; --rush: #4fd17a; --sort: #c38bff; --castle: #d9a35b; --winter: #a9c7ff; --train: #e58a6f; color-scheme: dark; }
+  :root { --bg: #120f1c; --fg: #efe6dc; --dim: #9d92ad; --line: #352b47; --echo: #5ee1ff; --rust: #e2733d; --oasis: #9be4f5; --valley: #f2c66d; --stars: #f5c96a; --deep: #ffd98a; --math: #ff9b6a; --mathmagic: #8f7bff; --ants: #e0a85a; --neon: #ff2bd6; --wonders: #ffc94a; --bastion: #e0533d; --village: #e9b44c; --pins: #ffb547; --rush: #4fd17a; --sort: #c38bff; --castle: #d9a35b; --winter: #a9c7ff; --train: #e58a6f; --museum: #f2b632; color-scheme: dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding-inline: 16px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
   main { max-width: 720px; width: 100%; padding-block: 32px; }
   h1 { font-weight: 300; letter-spacing: .1em; margin: 0 0 20px; }
@@ -39,6 +39,7 @@
 <main>
   <div class="head"><h1>Игры</h1></div>
   <div class="games">
+    <a href="museum/" style="--c: var(--museum)"><b>Музей чудес</b><span>Прототип: раскопки, ящики с находками, скелеты из частей и музей, который растёт сам.</span></a>
     <a href="train/" style="--c: var(--train)"><b>Дальний поезд</b><span>Эскиз спокойной игры: поезд едет мимо лесов и моря, а ты обставляешь свой вагон и смотришь в окно.</span></a>
     <a href="winter/" style="--c: var(--winter)"><b>Долгая зима</b><span>Выживание в зимнем лесу: держи огонь, чини хижину, охоться, спасай выживших и доживи до весны.</span></a>
     <a href="winter-godot/" style="--c: var(--winter)"><b>Долгая зима на Godot</b><span>Та же зима в 2.5D: живой свет костра на снегу, ночь, метель и северное сияние, анимированный герой, звери и выжившие, новые окна построек, верстака и вещей.</span></a>
@@ -73,6 +74,8 @@
 <script>
 I18n.add({ ro: {
   'Игры': 'Jocuri',
+  'Музей чудес': 'Muzeul minunilor',
+  'Прототип: раскопки, ящики с находками, скелеты из частей и музей, который растёт сам.': 'Prototip: săpături, lăzi cu descoperiri, schelete din bucăți și un muzeu care crește singur.',
   'Дальний поезд': 'Trenul depărtărilor',
   'Эскиз спокойной игры: поезд едет мимо лесов и моря, а ты обставляешь свой вагон и смотришь в окно.': 'Schița unui joc liniștit: trenul trece pe lângă păduri și mare, iar tu îți mobilezi vagonul și privești pe fereastră.',
   'Долгая зима': 'Iarna lungă',
