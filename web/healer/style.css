@@ -20,7 +20,7 @@ nav button[aria-pressed="false"] { opacity: .6; }
 #wishes li { max-width: min(250px, 58vw); padding: 5px 10px; background: #2a2233cc; border-left: 4px solid #f58fb0; border-radius: 4px 10px 10px 4px; }
 #talk { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 52px; padding: 10px 24px; border: 0; border-radius: 26px; background: #f58fb0; color: #33172a; font: inherit; font-size: 19px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 #scene { position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(680px, calc(100vw - 24px)); min-height: 178px; padding: 16px; display: grid; grid-template-columns: 96px 1fr; gap: 10px 16px; align-items: start; background: #fff7e2; color: #33262a; border-radius: 20px; box-shadow: 0 10px 40px #0008; }
-#scene > div { min-height: 96px; } #face { width: 96px; height: 96px; border-radius: 16px; background: #57506b; }
+#scene > div { min-height: 96px; } #face { width: 96px; height: 96px; border-radius: 16px; }
 #who { font-size: 15px; color: #96365c; } #line { margin: 2px 0 0; font-size: 19px; line-height: 1.38; font-weight: 500; user-select: text; -webkit-user-select: text; }
 #gift { margin: 10px 0 0; padding: 7px 12px; background: #d9efd5; color: #1f4a2c; border-radius: 10px; font-size: 16px; }
 #on { grid-column: 1 / -1; justify-self: end; min-width: 140px; min-height: 48px; border: 0; border-radius: 14px; background: #33262a; color: #fff7e2; font: inherit; font-size: 17px; cursor: pointer; } #scene :focus-visible { outline-color: #96365c; }

@@ -35,7 +35,7 @@
     b.lineCap = 'round'; b.lineJoin = 'round'; for (const [c, w] of [['#5d5a58', 66], ['#77706a', 56]]) { S(b, c, w, 'M500 930V640M500 660Q500 340 520 320H640M270 620H740M500 330H440'); S(b, c, w, 'M500 930V1890M70 1008H930M70 1164H930M100 1330H900M100 1736H900'); } for (let i = 0; i < 160; i++) { const y = 340 + rnd(i) * 1540; O(b, i % 2 ? '#857d75' : '#6a645f', 480 + rnd(i + 40) * 40, y, 5 + rnd(i + 9) * 4, 3.6); }
     // the wall of the monastery with the gate
     for (const [x, w] of [[50, 390], [560, 390]]) { R(b, 'rgba(8,10,24,.35)', x, 905, w, 16, 4); R(b, '#565266', x, 868, w, 42, 4); R(b, '#6f6a80', x, 862, w, 12, 3); for (let i = 0; i * 30 < w - 20; i++) R(b, i % 2 ? '#625d74' : '#4f4b60', x + 6 + i * 30, 880 + (i % 2) * 12, 22, 9, 2); }
-    for (const x of [50, 936]) { R(b, '#565266', x, 60, 14, 830); R(b, '#6f6a80', x, 60, 14, 820, 3); } R(b, '#565266', 50, 60, 900, 30, 4); R(b, '#6f6a80', 50, 54, 900, 14, 3); for (const x of [424, 540]) { R(b, '#5d586e', x, 830, 36, 86, 5); R(b, '#7d7890', x - 4, 822, 44, 14, 4); }
+    for (const x of [50, 936]) { R(b, '#565266', x, 60, 14, 830); R(b, '#6f6a80', x, 60, 14, 820, 3); } R(b, '#565266', 50, 60, 900, 30, 4); R(b, '#6f6a80', 50, 54, 900, 14, 3); 
     if (!C.has(s, 'gate')) { R(b, '#4a3022', 458, 836, 84, 76, 4); R(b, '#77706a', 484, 834, 32, 82); for (const i of [0, 1, 4, 5]) R(b, i % 2 ? '#7a5236' : '#6b4730', 461 + i * 13.2, 840, 12, 70, 2); for (const y of [854, 890]) for (const x of [458, 516]) R(b, '#3a3946', x, y, 26, 6); } else for (const x of [452, 536]) R(b, '#6b4730', x, 836, 12, 84, 2);
     floorOf(88, 385, 364, 190, true); floorOf(88, 125, 364, 190, C.has(s, 'ward2')); floorOf(88, 675, 364, 180, C.has(s, 'ward3')); floorOf(570, 150, 350, 150, true); floorOf(88, 1350, 364, 180, C.has(s, 'clinic')); floorOf(632, 1345, 272, 112, C.has(s, 'fever'));
     for (const [id, y] of [['market', 1212], ['quay', 1612]]) if (!C.has(s, id)) for (let i = 0; i < 9; i++) { b.save(); b.translate(400 + i * 25, y + (i % 2) * 10); b.scale(1.3, 1.3); A.rubble(b, i + 21); b.restore(); }
@@ -71,46 +71,51 @@
     }
   }
 
-  let cat = null;
+  let cat = null, view = 'side';
+  const DECOR = [[443, 918, 'pillar_left'], [557, 918, 'pillar_right'], [687, 186, 'bookcase', 20], [802, 186, 'cabinet', 20], [452, 1052, 'lamp', 9], [548, 1204, 'lamp', 9], [452, 1640, 'lamp', 9], [548, 1784, 'lamp', 9],
+    [548, 1056, 'signpost', 10], [925, 1330, 'barrels', 34], [66, 1640, 'bush_violet', 20], [930, 1620, 'bush_green', 20], [585, 880, 'bush_violet', 20], [905, 850, 'bush_green', 20], [915, 520, 'rock_large', 24], [40, 1215, 'rock_small', 18]];
   const homeLit = (i) => Math.max(s.lit[i], C.HOUSES[i].street >= 0 ? litAt[C.HOUSES[i].street] : C.has(s, 'bridge') ? 1 : 0);
   function draw(dt) {
     cx += (s.x - cx) * Math.min(1, dt * 7); cy += (s.y - 20 - cy) * Math.min(1, dt * 7); const hw = vw / 2 / z, hh = vh / 2 / z; cx = Math.max(hw, Math.min(C.W - hw, cx)); cy = Math.max(hh - 60 / z, Math.min(C.H - hh + (vw < 700 ? 70 / z : 0), cy)); if (hw * 2 > C.W) cx = C.W / 2;
     const k = z * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f2a33'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, (vw / 2 - cx * z) * dpr, (vh / 2 - cy * z) * dpr); g.drawImage(base, 0, 0, C.W, C.H); g.lineCap = g.lineJoin = 'round';
-    const at = (x, y, f, o = {}) => { list.push({ y: o.sort ?? y, f: () => { g.save(); g.translate(x, y); if (o.flip < 0) g.scale(-1, 1); f(); g.restore(); } }); }, list = [];
+    const at = (x, y, f, o = {}) => { if (Math.abs(x - cx) > hw + 130 || y < cy - hh - 60 || y > cy + hh + 170) return; list.push({ y: o.sort ?? y, f: () => { g.save(); g.translate(x, y); if (o.flip < 0) g.scale(-1, 1); f(); g.restore(); } }); }, list = [];
     for (const id of C.offered(s)) plot(id);
     C.PATCHES.forEach((p, i) => { if (C.herbOpen(s, p.t)) { g.save(); g.translate(p.x, p.y); A.patch(g, p.t, s.patches[i].n); g.restore(); } });
     C.POTS.forEach((p, i) => { if (C.kindOpen(s, p.t)) at(p.x, p.y, () => A.pot(g, p.t, s.pots[i].brew > 0, s.pots[i].ready, clock)); });
-    C.BEDS.forEach((q, i) => { if (!C.bedOpen(s, i)) return; const p = s.sick.find((r) => r.bed === i && (r.at === 'bed' || r.at === 'heal')); at(q.x, q.y, () => { A.bed(g, s.beds[i].dirty > 0, p, clock, p && p.at === 'heal' ? 1 : 0); const n = Math.min(6, Math.ceil(s.beds[i].coins / 5)); for (let j = 0; j < n; j++) A.coin(g, -14 + (j % 3) * 14, 46 - Math.floor(j / 3) * 7); }, { sort: q.y + 22 }); });
-    for (const p of s.sick) if (p.at !== 'bed' && p.at !== 'heal') at(p.x, p.y, () => A.person(g, p.look, clock + p.id, p.walk, p.at !== 'home', p.t), { flip: p.dir });
+    C.BEDS.forEach((q, i) => { if (!C.bedOpen(s, i)) return; const p = s.sick.find((r) => r.bed === i && (r.at === 'bed' || r.at === 'heal')); at(q.x, q.y, () => { A.bed(g, s.beds[i].dirty > 0, p, p && p.at === 'heal'); const n = Math.min(6, Math.ceil(s.beds[i].coins / 5)); for (let j = 0; j < n; j++) A.coin(g, -14 + (j % 3) * 14, 50 - Math.floor(j / 3) * 7); }, { sort: q.y + 22 }); });
+    for (const p of s.sick) if (p.at !== 'bed' && p.at !== 'heal') at(p.x, p.y, () => A.person(g, p.look, clock + p.id, p.walk, p.at !== 'home'), { flip: p.dir });
     for (const id of Object.keys(s.helpers)) { const q = s.helpers[id]; at(q.x, q.y, () => A.helper(g, id, clock, q.walk, q.bag), { flip: q.dir }); }
     // what they have lost lies where it was dropped; the cat follows Till; the table waits in the yard
     for (const id of Object.keys(s.quest)) { const f = C.wish(s, id).need.find; if (f && !s.quest[id].found) at(f[0], f[1], () => { const k = calm ? 0.5 : 0.5 + Math.sin(clock * 3) * 0.5; O(g, `rgba(255,214,102,${0.16 + k * 0.16})`, 0, -6, 26 + k * 6, 20 + k * 4); A.thing(g, id); }); }
     if (C.perk(s, 'till', 2) && s.helpers.till) { const q = s.helpers.till; cat = cat || { x: q.x - 40, y: q.y, dir: 1 }; const dx = q.x - cat.x, dy = q.y + 6 - cat.y, d = Math.hypot(dx, dy), go = d > 44; if (go) { const v = Math.min(d - 40, 165 * dt); cat.x += dx / d * v; cat.y += dy / d * v; cat.dir = Math.sign(dx) || 1; } at(cat.x, cat.y, () => A.cat(g, clock, go), { flip: cat.dir }); }
     if (C.perk(s, 'agata', 2)) at(745, 655, () => A.supper(g));
-    at(500, 735, () => A.well(g)); at(500, 118, () => A.tower(g, C.has(s, 'bell') ? ring > 0 : null, clock)); at(s.x, s.y, () => A.healer(g, clock, s.walk, s.bag), { flip: s.dir || 1 });
+    at(500, 750, () => A.thingOf(g, 'well', 38), { sort: 735 }); at(500, 120, () => A.chapel(g, C.has(s, 'bell'), ring > 0 && !calm, clock));
+    for (const [x, y, name, r] of DECOR) at(x, y, () => A.thingOf(g, name, r));
+    if (s.walk) view = Math.abs(dir.x) > Math.abs(dir.y) * 0.7 ? 'side' : dir.y < 0 ? 'back' : 'front'; at(s.x, s.y, () => A.healer(g, clock, s.walk, s.bag, view), { flip: view === 'side' ? s.dir || 1 : 1 });
     const n = C.streets(s); litAt = litAt.map((v, i) => Math.min(1, v + (i < n ? dt * 0.5 : 0))); C.HOUSES.forEach((h, i) => at(h.x, h.y, () => A.house(g, i, homeLit(i) > 0.5)));
-    for (const [x, y] of [[572, 500], [905, 660], [610, 830], [905, 390]]) at(x, y, () => A.tree(g, false)); for (const [x, y] of [[20, 300], [982, 520], [30, 1560], [965, 1250], [20, 1250]]) at(x, y, () => A.tree(g, n < 6)); for (const x of [78, 430, 590, 745, 905]) at(x, x % 2 ? 1868 : 1874, () => (x < 500 ? A.willow(g) : A.tree(g, !C.has(s, 'quay'))));
-    at(600, 1520, () => A.fountain(g, C.has(s, 'market'), calm ? 0 : clock)); if (C.has(s, 'shop')) at(590, 1330, () => A.stall(g));
+    for (const [x, y] of [[572, 500], [905, 660], [610, 830], [905, 390]]) at(x, y, () => A.tree(g, false)); for (const [x, y] of [[20, 300], [982, 520], [30, 1560], [965, 1250], [20, 1250]]) at(x, y, () => A.tree(g, n < 6)); for (const x of [78, 430, 590, 745, 905]) at(x, x % 2 ? 1868 : 1874, () => A.tree(g, false, x < 500 ? 'blossom' : 'green'));
+    at(600, 1536, () => A.thingOf(g, 'fountain', 54), { sort: 1520 }); if (C.has(s, 'shop')) at(590, 1334, () => A.thingOf(g, 'stall_potions', 52));
     list.sort((a, q) => a.y - q.y); for (const q of list) q.f();
 
     // dusk, lamps, fog
     const light = C.has(s, 'bell') ? 0.08 : 0.3 - n * 0.02; g.fillStyle = `rgba(18,22,64,${light})`; g.fillRect(-200, -200, C.W + 400, C.H + 400); g.globalCompositeOperation = 'lighter'; const lamp = (x, y, r, a = 0.6) => { g.globalAlpha = a * (calm ? 1 : 0.94 + Math.sin(clock * 6 + x) * 0.06); g.drawImage(glow, x - r, y - r, r * 2, r * 2); };
-    for (const [y, on] of [[365, true], [105, C.has(s, 'ward2')], [655, C.has(s, 'ward3')]]) if (on) for (const x of [208, 332]) lamp(x, y + 6, 105); for (const x of [686, 805]) lamp(x, 135, 100); for (const x of [442, 558]) lamp(x, 826, 90, 0.75); C.POTS.forEach((p, i) => { if (s.pots[i].brew > 0) lamp(p.x, p.y + 10, 75, 0.8); }); C.HOUSES.forEach((h, i) => { const v = homeLit(i); if (v > 0) lamp(h.x, h.y - 28, 85, v * 0.7); }); if (C.has(s, 'clinic')) for (const x of [208, 332]) lamp(x, 1336, 105); if (C.has(s, 'fever')) for (const x of [724, 812]) lamp(x, 1331, 95); if (C.has(s, 'shop')) lamp(590, 1290, 90); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    for (const [y, on] of [[365, true], [105, C.has(s, 'ward2')], [655, C.has(s, 'ward3')]]) if (on) for (const x of [208, 332]) lamp(x, y + 6, 105); for (const x of [686, 805]) lamp(x, 135, 100); for (const x of [437, 563]) lamp(x, 874, 85, 0.6); for (const [x, y] of [[452, 980], [548, 1132], [452, 1568], [548, 1712]]) lamp(x, y, 80, 0.7); C.POTS.forEach((p, i) => { if (s.pots[i].brew > 0) lamp(p.x, p.y + 10, 75, 0.8); }); C.HOUSES.forEach((h, i) => { const v = homeLit(i); if (v > 0) lamp(h.x, h.y - 34, 85, v * 0.45); }); if (C.has(s, 'clinic')) for (const x of [208, 332]) lamp(x, 1336, 105); if (C.has(s, 'fever')) for (const x of [724, 812]) lamp(x, 1331, 95); if (C.has(s, 'shop')) lamp(590, 1290, 90); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     C.HOUSES.forEach((h, i) => { const v = homeLit(i); if (v < 1) for (let k = 0; k < 3; k++) cloud(h.x + Math.sin(clock * 0.3 + k * 2 + i) * 26 + (k - 1) * 46, h.y - 14 - (k % 2) * 24, 76, 32, 0.24 * (1 - v)); });
     // the parts of the city that are still closed lie in deep fog
     const deep = !C.has(s, 'gate') ? 1060 : !C.has(s, 'market') ? 1225 : !C.has(s, 'quay') ? 1625 : 0; if (deep) { const gr = g.createLinearGradient(0, deep, 0, deep + 170); gr.addColorStop(0, 'rgba(92,100,128,0)'); gr.addColorStop(1, 'rgba(78,86,114,1)'); g.fillStyle = gr; g.fillRect(-200, deep, C.W + 400, C.H - deep + 300); for (let k = 0; k < 9; k++) cloud(k * 125 + Math.sin(clock * 0.25 + k) * 40, deep + 60 + (k % 3) * 30, 130, 46, 0.3); }
 
     // over everything: what the sick ask for, progress, the way
-    C.BEDS.forEach((q, i) => { const w = C.wants(s, i); if (w >= 0) ask(q.x, q.y - 58, i, w); if (s.beds[i].dirty > 0 && s.beds[i].dirty < C.TIDY) bar(q.x, q.y - 54, 1 - s.beds[i].dirty / C.TIDY, '#fff'); const p = s.sick.find((r) => r.bed === i && r.at === 'heal'); if (p) bar(q.x, q.y - 54, 1 - p.left / (p.full || C.HEAL), '#7fe0a0'); });
-    for (const c of s.calls) { const h = C.HOUSES[c.house]; ask(h.x, h.y - 82, c.house, c.t); }
+    for (const id of C.offered(s)) price(id);
+    C.BEDS.forEach((q, i) => { const w = C.wants(s, i); if (w >= 0) ask(q.x, q.y - 52, i, w); if (s.beds[i].dirty > 0 && s.beds[i].dirty < C.TIDY) bar(q.x, q.y - 54, 1 - s.beds[i].dirty / C.TIDY, '#fff'); const p = s.sick.find((r) => r.bed === i && r.at === 'heal'); if (p) bar(q.x, q.y - 54, 1 - p.left / (p.full || C.HEAL), '#7fe0a0'); });
+    for (const c of s.calls) { const h = C.HOUSES[c.house]; ask(h.x, h.y - 112, c.house, c.t); }
     // a pot for two herbs shows which one it lacks
-    C.POTS.forEach((p, i) => { const need = C.KINDS[i].herbs; if (need.length > 1 && C.kindOpen(s, i)) need.forEach((h, k) => { const x = p.x - 18 + k * 36; R(g, '#261c2acc', x - 15, p.y - 82, 30, 28, 8); g.save(); g.translate(x, p.y - 59); g.globalAlpha = s.pots[i].in[h] ? 1 : 0.4; A.herb(g, h); g.restore(); label(String(s.pots[i].in[h] || 0), x + 11, p.y - 56, 11, '#fff'); }); });
-    C.POTS.forEach((p, i) => { if (s.pots[i].brew > 0) bar(p.x, p.y - 42, 1 - s.pots[i].brew / C.BREW, A.HERB[p.t]); });
+    C.POTS.forEach((p, i) => { const need = C.KINDS[i].herbs; if (need.length > 1 && C.kindOpen(s, i)) need.forEach((h, k) => { const x = p.x - 18 + k * 36; R(g, '#261c2acc', x - 15, p.y - 98, 30, 28, 8); g.save(); g.translate(x, p.y - 74); g.globalAlpha = s.pots[i].in[h] ? 1 : 0.4; A.herb(g, h); g.restore(); label(String(s.pots[i].in[h] || 0), x + 11, p.y - 73, 11, '#fff'); }); });
+    C.POTS.forEach((p, i) => { if (s.pots[i].brew > 0) bar(p.x, p.y - 58, 1 - s.pots[i].brew / C.BREW, A.HERB[p.t]); });
     for (let i = sparks.length - 1; i >= 0; i--) { const q = sparks[i]; q.a -= dt * 1.7; if (q.a <= 0) { sparks.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; g.globalAlpha = q.a; O(g, q.color, q.x, q.y, 3); }
     for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.a -= dt * 0.8; q.y -= dt * 34; if (q.a <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = Math.min(1, q.a * 2); label(q.text, q.x, q.y, 20, q.color); } g.globalAlpha = 1;
-    for (const id of Object.keys(s.helpers)) { const m = C.mood(s, id), q = s.helpers[id]; if (m) heart(q.x, q.y - 66 + (calm ? 0 : Math.sin(clock * 3) * 3), m === 'done'); }
+    for (const id of Object.keys(s.helpers)) { const m = C.mood(s, id), q = s.helpers[id]; if (m) heart(q.x, q.y - 86 + (calm ? 0 : Math.sin(clock * 3) * 3), m === 'done'); }
     const e = scene ? null : C.errand(s); if (e) { const to = C.route(s, e), dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); if (Math.hypot(e.x - s.x, e.y - s.y) > 150 && d > 8) { g.save(); g.translate(s.x + dx / d * 88, s.y - 24 + dy / d * 88); g.rotate(Math.atan2(dy, dx) - Math.PI / 2); g.scale(0.85, 0.85); P(g, '#33262a', 'M-15 -10H15L0 18Z'); P(g, '#f58fb0', 'M-10 -7H10L0 12Z'); g.restore(); } }
-    const h = C.hint(s); if (h && Math.hypot(h.x - s.x, h.y - s.y) > 30) { const y = h.y - 74 + (calm ? 0 : Math.sin(clock * 5) * 6); g.save(); g.translate(h.x, y - (h.why === 'give' ? 26 : h.why === 'call' ? 58 : 0)); P(g, '#33262a', 'M-15 -19H15L0 9Z'); P(g, '#ffd566', 'M-10 -16H10L0 4Z'); g.restore(); const to = C.route(s, h), dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); if (Math.hypot(h.x - s.x, h.y - s.y) > 150 && d > 8) { g.save(); g.translate(s.x + dx / d * 48, s.y - 18 + dy / d * 48); g.rotate(Math.atan2(dy, dx)); P(g, '#33262a', 'M-7 -11L15 0L-7 11Z'); P(g, '#ffd566', 'M-4 -7L10 0L-4 7Z'); g.restore(); } }
+    const h = C.hint(s); if (h && Math.hypot(h.x - s.x, h.y - s.y) > 30) { const y = h.y - 74 + (calm ? 0 : Math.sin(clock * 5) * 6); g.save(); g.translate(h.x, y - (h.why === 'give' ? 26 : h.why === 'call' ? 90 : 0)); P(g, '#33262a', 'M-15 -19H15L0 9Z'); P(g, '#ffd566', 'M-10 -16H10L0 4Z'); g.restore(); const to = C.route(s, h), dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); if (Math.hypot(h.x - s.x, h.y - s.y) > 150 && d > 8) { g.save(); g.translate(s.x + dx / d * 48, s.y - 18 + dy / d * 48); g.rotate(Math.atan2(dy, dx)); P(g, '#33262a', 'M-7 -11L15 0L-7 11Z'); P(g, '#ffd566', 'M-4 -7L10 0L-4 7Z'); g.restore(); } }
     if (stick && stick.on) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 0.35; O(g, '#fff', stick.x, stick.y, 46); g.globalAlpha = 0.8; O(g, '#fff', stick.px, stick.py, 21); g.globalAlpha = 1; }
     return h;
   }
@@ -123,13 +128,15 @@
   function plot(id) {
     const p = C.PLOTS[id], full = C.cost(s, id), paid = s.paid[id] || 0, ok = s.coins >= full - paid; g.save(); g.translate(p.x, p.y); g.globalAlpha = 0.9; O(g, ok ? '#ffd56640' : '#1f1a2a66', 0, 0, 38, 24); g.lineWidth = 3; g.setLineDash([9, 7]); g.strokeStyle = ok ? '#ffd566' : '#cfc3e0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, 0, 7); g.stroke(); g.setLineDash([]);
     if (s.stand && s.stand.id === id && s.coins > 0 && s.stand.t < C.STAND) { g.lineWidth = 5; g.strokeStyle = '#fff7e2'; g.beginPath(); g.ellipse(0, 0, 30, 18, 0, -Math.PI / 2, -Math.PI / 2 + s.stand.t / C.STAND * 6.283); g.stroke(); }
-    if (paid) { g.lineWidth = 5; g.strokeStyle = '#7fe0a0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, -Math.PI / 2, -Math.PI / 2 + paid / full * 6.283); g.stroke(); } g.globalAlpha = 1; A.coin(g, -17, -1, 6.5); label(String(full - paid), 8, 6, 17, ok ? '#ffe9a8' : '#e6dff0'); label(t(p.name), 0, 42, 13, '#f3ecff'); g.restore();
+    if (paid) { g.lineWidth = 5; g.strokeStyle = '#7fe0a0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, -Math.PI / 2, -Math.PI / 2 + paid / full * 6.283); g.stroke(); } g.globalAlpha = 1; g.restore();
   }
+  // The price and the name stay above houses and people.
+  function price(id) { const p = C.PLOTS[id], left = C.cost(s, id) - (s.paid[id] || 0), ok = s.coins >= left; g.save(); g.translate(p.x, p.y); A.coin(g, -17, -1, 6.5); label(String(left), 8, 6, 17, ok ? '#ffe9a8' : '#e6dff0'); label(t(p.name), 0, 42, 13, '#f3ecff'); g.restore(); }
 
   // ---- conversations: only when asked for; the hospital holds still meanwhile ----
   let scene = null, beside = null;
   const whoNear = () => Object.keys(s.helpers).filter((id) => C.mood(s, id) && Math.hypot(s.helpers[id].x - s.x, s.helpers[id].y - s.y) < 100).sort((a, q) => Math.hypot(s.helpers[a].x - s.x, s.helpers[a].y - s.y) - Math.hypot(s.helpers[q].x - s.x, s.helpers[q].y - s.y))[0] || null;
-  function portrait(who) { const f = $('face').getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, 192, 192); f.lineCap = f.lineJoin = 'round'; f.translate(who === 'me' ? 84 : 96, who === 'me' ? 218 : 226); f.scale(3.7, 3.7); if (who === 'me') A.healer(f, 0, false, []); else A.helper(f, who, 0, false, []); }
+  function portrait(who) { const f = $('face').getContext('2d'); f.clearRect(0, 0, 192, 192); A.face(f, who, 192); }
   function speak() {
     const { id, how, q } = scene, lines = q[how], [who, text] = lines[scene.i], end = scene.i === lines.length - 1, w = who === 'me' ? 'me' : id; portrait(w); $('who').textContent = t(Story.NAMES[w]); $('line').textContent = t(text);
     $('gift').hidden = !end; if (end) $('gift').textContent = t(how === 'ask' ? q.task : q.perk); $('on').textContent = t(!end ? 'Дальше' : how === 'ask' ? 'Помогу' : 'Закрыть'); note(w === 'me' ? 247 : 330, 0, 0.12, 0.04);
@@ -161,8 +168,8 @@
     react(C.step(s, dir, dt)); const h = draw(dt); if (now - slow > 120) { slow = now; words(h); wishes(); } if (now - kept > 3000) { kept = now; store(); }
   }
   addEventListener('pagehide', store); addEventListener('resize', resize); const mute = () => $('btn-sound').setAttribute('aria-pressed', String(sound)); $('btn-sound').onclick = () => { sound = !sound; try { localStorage.setItem('healer.audio', sound ? '1' : '0'); } catch { /* private mode */ } unlock(); mute(); note(660); };
-  if (s.healed) moved = true; I18n.translateDOM(); $('tools').append(I18n.toggle('tool'), GameNav.home('tool')); mute(); resize(); paint();
+  if (s.healed) moved = true; I18n.translateDOM(); $('tools').append(I18n.toggle('tool'), GameNav.home('tool')); mute(); resize();
   // For the smoke test: where things are on the screen and what the arrow points at.
   self.HealerGame = { hint: () => { const q = C.hint(s), h = q && { ...C.route(s, q), why: q.why }; return h && { x: (h.x - cx) * z + vw / 2, y: (h.y - cy) * z + vh / 2, why: h.why }; }, me: () => ({ x: (s.x - cx) * z + vw / 2, y: (s.y - cy) * z + vh / 2 }), stick: () => stick || { x: 0, y: 0 } };
-  requestAnimationFrame(tick);
+  A.load().then(() => { paint(); last = performance.now(); requestAnimationFrame(tick); }, () => { $('hint').textContent = t('Рисунки не загрузились. Обнови страницу.'); });
 })();

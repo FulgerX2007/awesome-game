@@ -18,6 +18,7 @@ I18n.add({ ro: {
 } });
 // Helpers
 I18n.add({ ro: {
+  "Рисунки не загрузились. Обнови страницу.": "Desenele nu s-au încărcat. Reîncarcă pagina.",
   "Марта": "Marta",
   "Анна": "Ana",
   "Лука": "Luca",
