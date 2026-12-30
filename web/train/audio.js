@@ -5,7 +5,7 @@
   const KEY = 'train.audio';
   let ctx = null, on = false, master, rumble, rainGain, fireGain, music, noiseBuf, timer = null;
   let nextClack = 0, nextBar = 0, bar = 0, nextCrack = 0;
-  let mood = { rain: 0, fire: false, radio: false, inside: 0 };
+  let mood = { rain: 0, fire: false, radio: false, inside: 0, speed: 1 };
   try { on = root.localStorage.getItem(KEY) === '1'; } catch { /* blocked storage */ }
 
   function build() {
@@ -46,7 +46,7 @@
   function schedule() {
     const now = ctx.currentTime, ahead = now + 0.6;
     if (nextClack < now) nextClack = now + 0.1;
-    while (nextClack < ahead) { const v = 0.1 + mood.inside * 0.05; tap(nextClack, 190, v * 1.5); tap(nextClack + 0.16, 160, v * 1.7); tap(nextClack + 0.86, 180, v); tap(nextClack + 1.02, 150, v * 1.2); nextClack += 1.9; }
+    while (mood.speed > 0.12 && nextClack < ahead) { const v = 0.1 + mood.inside * 0.05; tap(nextClack, 190, v * 1.5); tap(nextClack + 0.16, 160, v * 1.7); tap(nextClack + 0.86, 180, v); tap(nextClack + 1.02, 150, v * 1.2); nextClack += 1.9 / Math.max(0.35, mood.speed); }
     if (mood.fire && nextCrack < ahead) { nextCrack = Math.max(now, nextCrack) + 0.12 + Math.random() * 0.8; tap(nextCrack, 1300 + Math.random() * 1800, (0.012 + Math.random() * 0.035) * (0.35 + mood.inside * 0.65)); }
     if (mood.radio) {
       if (nextBar < now) nextBar = now + 0.15;
@@ -60,7 +60,7 @@
   }
   function apply() {
     if (!ctx) return;
-    to(master.gain, on ? 0.9 : 0, 0.25); to(rumble.gain, 0.3 + mood.inside * 0.12, 0.6); to(rainGain.gain, mood.rain * (0.085 - mood.inside * 0.045), 0.8);
+    to(master.gain, on ? 0.9 : 0, 0.25); to(rumble.gain, (0.3 + mood.inside * 0.12) * (0.25 + 0.75 * mood.speed), 0.6); to(rainGain.gain, mood.rain * (0.085 - mood.inside * 0.045), 0.8);
     to(fireGain.gain, mood.fire ? 0.012 + mood.inside * 0.03 : 0, 0.5); to(music.gain, mood.radio ? 0.35 + mood.inside * 0.75 : 0, 0.5);
   }
   function start() {

@@ -358,7 +358,59 @@
       g.save(); g.rotate(env.swing * 1.4); S(g, m, 0.8, 'M0 0V15'); S(g, m, 1, 'M-4 19C-4 13 4 13 4 19'); P(g, m, 'M-6 20L-3 16.6H3L6 20Z');
       R(g, it.lit ? '#ffe6a2' : '#a9b4b4', -5, 20, 10, 13.4, 1.4); if (it.lit) O(g, '#fff9de', 0, 28, 2, 3.6); S(g, m, 0.7, 'M-5 20V33.4M5 20V33.4M0 20V33.4'); R(g, m, -6, 33, 12, 2.6, 0.8); g.restore();
     },
+    drawing(g) { R(g, '#c9a45c', -1, -13, 2, 3, 1); R(g, '#fbf4e2', -14, -11, 28, 22, 0.6); P(g, '#a9cdd2', 'M-12 3H12V9H-12Z'); P(g, '#b5503f', 'M-9 2H9L6 6H-7Z'); R(g, '#f0c24a', -6, -3, 12, 5, 1); for (let i = 0; i < 3; i++) R(g, '#6fa097', -4.6 + i * 3.6, -2, 2.4, 2.4); S(g, '#5b4038', 0.6, 'M0 -3V-8H4'); O(g, '#f0c24a', 9, -7, 1.8); },
+    fork(g) { R(g, '#8a5a3c', -5, -3, 10, 3, 1); S(g, '#c3ccd0', 1.6, 'M0 -3V-9M-3 -19V-12Q-3 -9 0 -9Q3 -9 3 -12V-19'); },
+    shell(g) { P(g, '#f0c6b0', 'M-8 0C-11 -8 -4 -13 1 -12C8 -11 10 -4 7 0Z'); S(g, '#d98f7a', 0.8, 'M-5 -1C-6 -6 -3 -10 0 -11M-1 -1C-1 -6 0 -9 1 -11M3 -1C4 -5 4 -8 2 -11'); O(g, '#fbe6da', -3, -3, 2.6, 1.4); },
+    jar(g) { R(g, '#8d2f3c', -5.4, -13, 10.8, 13, 2.4); R(g, '#c0505a', -4.2, -11.6, 2.2, 9, 1); R(g, '#fbf4e2', -3.4, -8.6, 7.4, 5, 0.6); P(g, '#d9a441', 'M-6.4 -12.4L-4.6 -17H4.6L6.4 -12.4Z'); O(g, '#8d2f3c', 0.3, -6, 1.2); },
+    bell(g, it, t, env) { g.save(); g.translate(0, -11); g.rotate(env.swing * 1.6); S(g, '#5b4038', 1.4, 'M0 -1V4'); P(g, '#d9a441', 'M-4 3C-3 1 3 1 4 3C5 10 6 13 9 17H-9C-6 13 -5 10 -4 3Z'); P(g, '#f6d78a', 'M-2 4C-3 9 -3 13 -5 16C-5 12 -4 8 -3 4Z'); R(g, '#a87729', -9.4, 16, 18.8, 2, 1); O(g, '#a87729', 0, 20, 2); g.restore(); },
   };
+
+  // ---- passengers: drawn from the feet up; seated ones from the floor under the seat ----
+  const LOOK = {
+    captain: { tall: 1, coat: '#34506f', dark: '#263c55', legs: '#3a3a46', skin: '#e4b08a', shoe: '#2c2226' },
+    maya: { tall: 0.93, coat: '#dda63e', dark: '#b98429', legs: '#6b4452', skin: '#e9b993', shoe: '#5b4038', skirt: true },
+    aglaya: { tall: 0.82, coat: '#a8503f', dark: '#86392f', legs: '#4f5f73', skin: '#e8bd9c', shoe: '#4a3a38', skirt: true, wide: 1.2 },
+    tim: { tall: 1.02, coat: '#4d7d63', dark: '#38604b', legs: '#6d5a4a', skin: '#efc4a2', shoe: '#5b3a2c', shirt: '#f3e8d0' },
+  };
+  function person(g, id, sit, t, o = {}) {
+    const c = LOOK[id], k = c.tall, w = 10 * (c.wide || 1), br = Math.sin(t * 1.6 + k * 40) * 0.35, sleeve = c.shirt || c.coat;
+    g.save(); g.scale(k, k);
+    const hip = sit ? -20 / k : -23, sh = hip - 21 - br, talk = o.talk ? Math.sin(t * 8) * 0.8 : 0;
+    if (sit) {
+      if (c.skirt) R(g, c.legs, -w, hip - 2, w * 2, 15, 6); else { R(g, c.legs, -9, hip - 2, 8, 20, 3.5); R(g, c.legs, 1, hip - 2, 8, 20, 3.5); }
+      R(g, c.legs, -8, hip + 10, 6, -hip - 12, 2); R(g, c.legs, 2, hip + 10, 6, -hip - 12, 2);
+    } else if (c.skirt) { g.fillStyle = c.legs; g.beginPath(); g.moveTo(-w * 0.8, hip - 2); g.lineTo(w * 0.8, hip - 2); g.lineTo(w * 1.12, -5); g.lineTo(-w * 1.12, -5); g.fill(); } else { R(g, c.legs, -7.6, hip - 2, 6.8, -hip, 2); R(g, c.legs, 0.8, hip - 2, 6.8, -hip, 2); }
+    R(g, c.shoe, -9, -4, 8, 4, 2); R(g, c.shoe, 1, -4, 8, 4, 2);
+    // body and arms
+    g.fillStyle = c.coat; g.beginPath(); g.moveTo(-w * 0.82, sh + 3); g.quadraticCurveTo(0, sh - 3, w * 0.82, sh + 3); g.lineTo(w, hip + 2); g.lineTo(-w, hip + 2); g.fill();
+    g.lineCap = 'round'; g.lineWidth = 5.4;
+    const hand = sit ? [5, hip + 1] : [w + 2, hip + 4], up = o.talk ? -6 + talk * 2 : 0;
+    for (const q of [-1, 1]) { const hy = hand[1] + (q > 0 ? up : 0); g.strokeStyle = q < 0 ? c.dark : sleeve; g.beginPath(); g.moveTo(q * w * 0.8, sh + 6); g.quadraticCurveTo(q * (w + 4), (sh + hy) / 2 + 3, q * hand[0], hy); g.stroke(); O(g, c.skin, q * hand[0], hy, 2.8); }
+    if (id === 'captain') { for (let i = 0; i < 3; i++) O(g, '#e9c46a', 0, sh + 9 + i * 5, 1); }
+    if (id === 'tim') { R(g, '#f3e8d0', -3, sh + 1, 6, 9, 2); live(g, '#b5503f', `M-3 ${sh + 1}L0 ${sh + 3}L3 ${sh + 1}V${sh + 5}L0 ${sh + 3}L-3 ${sh + 5}Z`); }
+    if (id === 'maya' && !o.talk) { g.save(); g.translate(0, hip - 3); g.rotate(-0.1); R(g, '#fbf4e2', -6, -5, 12, 8, 0.6); R(g, '#b9a88a', -4, -3, 8, 0.7); R(g, '#b9a88a', -4, -1, 5, 0.7); g.restore(); }
+    // head
+    g.save(); g.translate(o.look ? o.look * 1.2 : 0, sh - 8 + talk * 0.3); g.rotate((o.look || 0) * 0.06 + Math.sin(t * 0.7 + k * 9) * 0.02);
+    R(g, c.skin, -2.6, 4, 5.2, 6, 2);
+    if (id === 'maya') { O(g, '#4a3230', 0, -1, 8.8, 8.6); R(g, '#4a3230', -8.6, -1, 17.2, 9, 4); }
+    if (id === 'aglaya') { O(g, '#d9a441', 0, 0, 9, 9.4); P(g, '#d9a441', 'M-5 6H5L0 13Z'); }
+    if (id === 'tim') for (let i = 0; i < 11; i++) { const a = Math.PI + i / 10 * Math.PI; O(g, i % 2 ? '#c96f3a' : '#dd8648', Math.cos(a) * 6.8, Math.sin(a) * 6.4 - 0.5, 3.4); }
+    O(g, c.skin, 0, 0, 6.8, 7.2);
+    const blink = (t * 0.31 + k * 7) % 1 < 0.035, e = (o.look || 0) * 1.1;
+    for (const q of [-1, 1]) { if (blink) R(g, '#3a2a2a', q * 2.6 + e - 1, 0, 2, 0.6); else O(g, '#3a2a2a', q * 2.6 + e, 0, 0.85, 1.05); O(g, '#e0705f55', q * 4.4 + e * 0.5, 2.6, 1.5, 1); }
+    O(g, '#c98d6c', e * 1.1, 1.9, 1, 0.8);
+    if (id === 'captain') { P(g, '#f1ede4', 'M-6.8 1C-6 3 6 3 6.8 1C8 8 4 13 0 13C-4 13 -8 8 -6.8 1Z'); P(g, '#dcd6ca', 'M-4 3.4C-2 2 2 2 4 3.4C2 5 -2 5 -4 3.4Z'); P(g, '#263c55', 'M-8.4 -3.4C-10 -10 10 -10 8.4 -3.4Z'); R(g, '#1c2a3c', -7.6, -4.4, 15.2, 2.2, 1); O(g, '#e9c46a', 0, -6, 1.3); }
+    if (id === 'maya') { P(g, '#4a3230', 'M-7 -1C-7 -9 7 -9 7 -1C4 -4 1 -5 -2 -5C-4 -4 -6 -3 -7 -1Z'); }
+    if (id === 'aglaya') { P(g, '#e9e4da', 'M-6 -2C-5 -7 5 -7 6 -2C3 -4.4 -3 -4.4 -6 -2Z'); for (const [x, y] of [[-6, -6], [5, -7], [0, -8]]) O(g, '#b5503f', x, y, 1); }
+    if (id === 'tim') { g.strokeStyle = '#6d4a3a'; g.lineWidth = 0.7; for (const q of [-1, 1]) { g.beginPath(); g.arc(q * 2.7 + e, 0, 2.2, 0, TAU); g.stroke(); } }
+    if (o.talk) O(g, '#8d3a32', e, 4.6, 1.5, 0.7 + Math.abs(talk)); else if (id !== 'captain') S(g, '#a85c48', 0.7, 'M-1.8 4.2Q0 5.4 1.8 4.2');
+    g.restore(); g.restore();
+  }
+  // Three dots over those who are about to talk.
+  function bubble(g, x, y, t) {
+    g.save(); g.translate(x, y + Math.sin(t * 2) * 1.2); R(g, '#fff6e0', -12, -14, 24, 13, 6.5); P(g, '#fff6e0', 'M-3 -2H4L-1 4Z');
+    for (let i = 0; i < 3; i++) O(g, '#b5503f', -6 + i * 6, -7.5 - Math.max(0, Math.sin(t * 4 - i * 0.8)) * 1.8, 1.7); g.restore();
+  }
   function steam(g, x, y, t, k) {
     for (let i = 0; i < 3; i++) { const p = (t * 0.22 + i / 3) % 1; g.globalAlpha = Math.sin(p * Math.PI) * 0.34; O(g, '#fffaf0', x + Math.sin(p * 5 + i * 2) * 2.6 * k, y - p * 17 * k, (1.4 + p * 3) * k, (1.8 + p * 3.4) * k); }
     g.globalAlpha = 1;
@@ -398,5 +450,5 @@
     g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a; P(g, '#e0705f', 'M0 3C-6 -1 -4 -6 0 -3C4 -6 6 -1 0 3Z'); g.restore();
   }
 
-  root.TrainArt = { P, S, R, O, dabs, rng, SPRITES, ITEMS, dog, heart, steam, WOOD, CLOTH };
+  root.TrainArt = { P, S, R, O, dabs, rng, SPRITES, ITEMS, dog, person, bubble, heart, steam, WOOD, CLOTH };
 })(self);

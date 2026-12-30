@@ -27,7 +27,8 @@ async function run(browser, base, phone) {
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${base}/train/?lang=ru`);
-  const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+  const whole = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
+  const saved = async () => { const q = await whole(); return q && { ...q, ...q.cars[0] }; };
   const at = (x, y) => page.evaluate(([a, b]) => TrainGame.toScreen(a, b), [x, y]);
   const count = async (type) => ((await saved()) || { items: [] }).items.filter((i) => i.type === type).length;
   const cdp = await ctx.newCDPSession(page);
@@ -45,7 +46,7 @@ async function run(browser, base, phone) {
 
   await until(() => page.evaluate(() => /, \d\d:\d\d$/.test(document.getElementById('status').textContent)));
   // A tap on the wagon itself opens it.
-  await tap(await at(200, -20));
+  await tap(await at(130, -90));
   await until(() => page.evaluate(() => TrainGame.view.e === 1));
   check(await page.locator('#inside').isVisible(), `${tag}: a tap on the wagon lets you in`);
 
@@ -89,6 +90,28 @@ async function run(browser, base, phone) {
   await page.locator('#btn-in').click(); await page.locator('#btn-wall').click(); await until(async () => (await saved()).wall === 1);
   const after = await saved();
   check(after.items.length === before.items.length && after.departed === before.departed, `${tag}: the wagon survives a reload`);
+
+  // The first halt: Maya is called from the platform, and only she.
+  await ctx.addInitScript((k) => { if (self.name) { localStorage.setItem(k, self.name); self.name = ''; } }, KEY);
+  const start = async (st) => { await page.evaluate((v) => { self.name = v; }, JSON.stringify(st)); await page.reload(); await page.waitForFunction(() => self.TrainGame); };
+  await start({ departed: Date.now(), cars: [null, null, null], hour: 12 });
+  await until(() => page.evaluate(() => !document.getElementById('note').hidden));
+  await tap(await at(222, 0)); await page.locator('#say-ok').click();
+  check(await until(async () => { const q = await whole(); return q && q.people?.maya && !q.people.tim; }), `${tag}: a passenger is called from the platform`, (await whole() || {}).people);
+
+  // Two people side by side start talking; the meeting goes into the diary.
+  const two = (await whole()); two.people = { captain: { car: 0, x: 205, on: null }, tim: { car: 0, x: 380, on: null } }; two.departed = Date.now() - 60000;
+  await start(two);
+  await page.locator('#btn-in').click(); await until(() => page.evaluate(() => TrainGame.view.e === 1));
+  await page.locator('#tab-people').click(); await dragTo(await centre('#people [data-who="tim"]'), await at(240, -30));
+  check(await until(async () => { const q = await whole(); return q.people?.tim.x < 260; }), `${tag}: a passenger is dragged to another place`);
+  await page.locator('#note').click({ timeout: 5000 });
+  for (let i = 0; i < 12 && await page.locator('#say').isVisible(); i++) await page.locator('#say-ok').click();
+  check(await until(async () => (await whole()).seen.includes('river')), `${tag}: a meeting is talked through and kept`);
+  await page.locator('#btn-diary').click();
+  check(await page.locator('#diary details').count() === 1, `${tag}: the diary holds it`);
+  await page.locator('#btn-diary').click(); await page.locator('#btn-left').click(); await page.locator('#people [data-who="tim"]').click();
+  check(await until(async () => (await whole()).people.tim.car === 1), `${tag}: a passenger is called into another wagon`);
 
   await page.goto(`${base}/train/?lang=ro`);
   check(await page.evaluate(() => document.title === 'Trenul depărtărilor' && I18n.missing.size === 0), `${tag}: Romanian`, await page.evaluate(() => [...I18n.missing]));

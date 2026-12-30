@@ -1,9 +1,9 @@
 'use strict';
 // Rules of «Дальний поезд» without DOM: where the train is, what the light is like, what stands in the wagon.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.TrainCore = factory();
-})(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./story.js'));
+  else root.TrainCore = factory(root.TrainStory);
+})(typeof self !== 'undefined' ? self : this, (Story) => {
   // ---- numbers and colours ----
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -46,7 +46,21 @@
   ];
   for (const l of LANDS) for (const k of ['grass', 'soil', 'far']) l[k] = rgb(l[k]);
 
-  const distance = (state, now) => Math.max(0, now - state.departed) / 1000 * SPEED;
+  // One halt in the middle of every land. The whole timetable is a formula: stand, gather speed, roll, slow down.
+  const STOP = 30, RAMP = 9, FIRST = LEG * 0.45;
+  const PERIOD = STOP + LEG / SPEED + RAMP;
+  const STATIONS = { fields: 'Полевая', forest: 'Лесная', lake: 'Озёрная', hills: 'Виноградная', mountains: 'Горная', sea: 'Морская', town: 'Городская' };
+  // D: where the train is; speed: 0…1; halt: number of the halt it stands at, or null; next: the nearest halt by number.
+  function ride(state, now) {
+    const all = Math.max(0, now - state.departed) / 1000, n = Math.floor(all / PERIOD), t = all - n * PERIOD;
+    const a = SPEED / RAMP, left = PERIOD - t;
+    let x, speed = 1;
+    if (t < STOP) { x = 0; speed = 0; } else if (t < STOP + RAMP) { const q = t - STOP; x = a * q * q / 2; speed = q / RAMP; } else if (left < RAMP) { x = LEG - a * left * left / 2; speed = left / RAMP; } else x = SPEED * RAMP / 2 + SPEED * (t - STOP - RAMP);
+    return { D: FIRST + n * LEG + x, speed, halt: t < STOP ? n : null, next: x > LEG / 2 ? n + 1 : n };
+  }
+  const distance = (state, now) => ride(state, now).D;
+  const haltAt = (n) => FIRST + n * LEG;
+  const haltName = (n, pace = 1) => STATIONS[landId(haltAt(n) * pace)];
 
   // The land at distance x: the current one, the next one and how far the change has gone.
   function land(x) {
@@ -58,6 +72,7 @@
     const l = land(x);
     return Array.isArray(l.a[key]) ? mix(l.a[key], l.b[key], l.t) : lerp(l.a[key], l.b[key], l.t);
   }
+  const landId = (x) => { const l = land(x); return l.t > 0.5 ? l.b.id : l.a.id; };
   function landName(x) { const l = land(x); return l.t > 0.5 ? l.b.name : l.a.name; }
 
   // ---- the light ----
@@ -101,8 +116,8 @@
   // floor: stands on the floor; top: stands on a table or on the floor; wall: hangs where you put it;
   // ceil: hangs from the ceiling; flat: lies on the floor. surface: [height, width] of a top other things can stand on.
   const CATALOG = {
-    armchair: { name: 'Кресло', kind: 'floor', w: 46, h: 46, cosy: 1.4 },
-    sofa: { name: 'Диван', kind: 'floor', w: 88, h: 44, cosy: 1.6 },
+    armchair: { name: 'Кресло', kind: 'floor', w: 46, h: 46, cosy: 1.4, seats: [0] },
+    sofa: { name: 'Диван', kind: 'floor', w: 88, h: 44, cosy: 1.6, seats: [-18, 18] },
     table: { name: 'Столик', kind: 'floor', w: 52, h: 28, surface: [28, 50] },
     shelf: { name: 'Книжный шкаф', kind: 'floor', w: 48, h: 82, surface: [82, 46] },
     stove: { name: 'Печка', kind: 'floor', w: 34, h: 52, light: [0, -20, 120], cosy: 3.2, on: true },
@@ -121,6 +136,12 @@
     garland: { name: 'Гирлянда', kind: 'wall', w: 130, h: 16, light: [0, 4, 110], cosy: 0.6, on: true },
     hangplant: { name: 'Висячий цветок', kind: 'ceil', w: 28, h: 42 },
     lantern: { name: 'Фонарь', kind: 'ceil', w: 18, h: 38, light: [0, 28, 140], cosy: 0.6, on: true },
+    // Keepsakes: they appear in the chest only after their meeting.
+    drawing: { name: 'Рисунок Майи', kind: 'wall', w: 30, h: 24, gift: true },
+    fork: { name: 'Камертон', kind: 'top', w: 12, h: 20, gift: true },
+    shell: { name: 'Ракушка', kind: 'top', w: 18, h: 13, gift: true },
+    jar: { name: 'Банка варенья', kind: 'top', w: 13, h: 17, gift: true },
+    bell: { name: 'Судовой колокол', kind: 'wall', w: 20, h: 26, gift: true },
   };
   const COLORS = 4;
   const WALLS = 4;
@@ -212,41 +233,124 @@
     return best;
   }
 
+  // ---- three wagons; everything above works on one of them ----
+  const CARS = ['Гостиная', 'Спальный вагон', 'Оранжерея'];
+  const CAR_STEP = 414;
+  const newCar = (wall) => ({ items: [], nextId: 1, wall });
   function newState(now) {
-    const s = { v: 1, departed: now, items: [], nextId: 1, wall: 0, hour: null, rain: false };
-    add(s, 'rug', 150, 0);
-    add(s, 'shelf', 38, -10);
-    add(s, 'armchair', 100, -8);
-    const t = add(s, 'table', 158, -6);
-    add(s, 'samovar', t.x - 10, t.y - 34);
-    add(s, 'books', t.x + 13, t.y - 34);
-    add(s, 'floorlamp', 74, -10);
-    add(s, 'stove', 286, -9);
-    add(s, 'garland', 200, -112);
-    add(s, 'picture', 105, -76);
-    add(s, 'hangplant', 200, 0);
+    const s = { v: 2, departed: now, cars: [newCar(0), newCar(3), newCar(1)], people: {}, seen: [], boarded: -1, hour: null, rain: false };
+    const [a, b, c] = s.cars;
+    add(a, 'rug', 150, 0); add(a, 'shelf', 38, -10); add(a, 'armchair', 100, -8);
+    const t = add(a, 'table', 158, -6);
+    add(a, 'samovar', t.x - 10, t.y - 34); add(a, 'books', t.x + 13, t.y - 34);
+    add(a, 'floorlamp', 74, -10); add(a, 'stove', 286, -9); add(a, 'garland', 200, -112); add(a, 'picture', 105, -76); add(a, 'hangplant', 200, 0);
+    add(b, 'sofa', 70, -8); add(b, 'sofa', 326, -8);
+    const u = add(b, 'cases', 200, -8);
+    add(b, 'desklamp', u.x, u.y - 40); add(b, 'lantern', 200, 0);
+    add(c, 'ficus', 34, -9); add(c, 'ficus', 366, -9).color = 2; add(c, 'hangplant', 110, 0); add(c, 'hangplant', 290, 0).color = 1;
+    const w = add(c, 'table', 200, -7); add(c, 'vase', w.x, w.y - 34); add(c, 'armchair', 140, -8).color = 1;
+    seat(s, 'captain', 0, 100, -30);
     return s;
   }
+
+  // ---- passengers ----
+  // people[id] = { car, x, y, on, k }: on is the piece they sit on and k the place on it; on is null when they stand.
+  function seat(state, id, car, x, y) {
+    let best = null;
+    for (const it of state.cars[car].items) for (const [k, dx] of (CATALOG[it.type].seats || []).entries()) {
+      const sx = it.x + dx, d = Math.abs(x - sx);
+      const taken = Object.entries(state.people).some(([o, p]) => o !== id && p.car === car && p.on === it.id && p.k === k);
+      if (!taken && d < 24 && (!best || d < best.d)) best = { d, at: { car, x: sx, y: it.y, on: it.id, k } };
+    }
+    state.people[id] = best ? best.at : { car, x: clamp(x, 24, WAGON.W - 24), y: -4, on: null, k: 0 };
+    return state.people[id];
+  }
+  // After furniture has moved: those who sat ride along, those who lost the chair stand up.
+  function reseat(state, car) {
+    for (const p of Object.values(state.people)) {
+      if (p.car !== car || p.on === null) continue;
+      const it = find(state.cars[car], p.on);
+      if (it) { p.x = it.x + CATALOG[it.type].seats[p.k]; p.y = it.y; } else { p.on = null; p.k = 0; p.y = -4; p.x = clamp(p.x, 24, WAGON.W - 24); }
+    }
+  }
+  const HUMANS = Object.keys(Story.PEOPLE).filter((id) => id !== 'dog');
+  const waiting = (state) => HUMANS.filter((id) => !state.people[id]);
+  // One passenger gets on at each halt; whoever is not called today stands at the next one too.
+  function board(state, id, halt, car, x) {
+    if (halt === null || state.boarded === halt || !HUMANS.includes(id) || state.people[id]) return false;
+    state.boarded = halt; seat(state, id, car, x, -30);
+    return true;
+  }
+
+  // The dog picks the cosiest place of the whole train.
+  function dogBed(state) {
+    return state.cars.map((c, car) => ({ car, ...dogSpot(c) })).reduce((a, b) => (b.score > a.score + 0.05 ? b : a));
+  }
+
+  // ---- meetings ----
+  const CLOSE = 125;
+  const has = (car, need) => need.split('|').some((type) => car.items.some((it) => it.type === type && (CATALOG[type].on === undefined || it.lit)));
+  // Are they together in the right wagon? places: id → { car, x }, the dog included.
+  function together(m, places) {
+    const at = m.who.map((id) => places[id]);
+    if (at.some((p) => !p || p.car !== at[0].car) || (m.car !== undefined && at[0].car !== m.car)) return false;
+    return m.near === false || Math.max(...at.map((p) => p.x)) - Math.min(...at.map((p) => p.x)) <= CLOSE;
+  }
+  const open = (state, m) => !state.seen.includes(m.id) && (m.after || []).every((id) => state.seen.includes(id));
+  function ready(state, places, env) {
+    return Story.MEETINGS.find((m) => open(state, m) && together(m, places)
+      && (m.need || []).every((n) => has(state.cars[places[m.who[0]].car], n))
+      && (!m.land || m.land === env.land) && (!m.night || env.night) && (!m.rain || env.rain) && (!m.stop || env.stop)) || null;
+  }
+  function finish(state, id) {
+    if (!state.seen.includes(id)) state.seen.push(id);
+    return Story.MEETINGS.find((m) => m.id === id).gift || null;
+  }
+  const gifts = (state) => Story.MEETINGS.filter((m) => m.gift && state.seen.includes(m.id)).map((m) => m.gift);
+  // What is on somebody's mind: the next meeting they can have.
+  const thought = (state, id) => Story.MEETINGS.find((m) => m.who.includes(id) && open(state, m) && m.who.every((w) => w === 'dog' || state.people[w])) || null;
 
   // Whatever comes from storage turns into a valid state; anything unknown is dropped, not trusted.
   function normalize(raw, now) {
-    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.items)) return newState(now);
-    const num = (v, d) => (Number.isFinite(v) ? v : d);
-    const s = { v: 1, departed: Math.min(num(raw.departed, now), now), items: [], nextId: 1,
-      wall: clamp(Math.floor(num(raw.wall, 0)), 0, WALLS - 1),
+    if (!raw || typeof raw !== 'object') return newState(now);
+    const fresh = newState(now), num = (v, d) => (Number.isFinite(v) ? v : d);
+    // The first sketch had one wagon and kept its things at the top level.
+    const cars = Array.isArray(raw.cars) ? raw.cars : Array.isArray(raw.items) ? [raw] : null;
+    if (!cars) return fresh;
+    const s = { v: 2, departed: Math.min(num(raw.departed, now), now), cars: [], people: {}, seen: [], boarded: num(raw.boarded, -1),
       hour: raw.hour !== null && Number.isFinite(raw.hour) ? clamp(raw.hour, 0, 24) : null, rain: !!raw.rain };
-    // Supports first, so that what stands on them finds them again.
-    const list = raw.items.filter((it) => it && Object.prototype.hasOwnProperty.call(CATALOG, it.type)).slice(0, MAX_ITEMS);
-    const isTop = (it) => CATALOG[it.type].kind === 'top';
-    for (const it of [...list.filter((i) => !isTop(i)), ...list.filter(isTop)]) {
-      const n = add(s, it.type, num(it.x, WAGON.W / 2), num(it.y, 0));
-      n.color = clamp(Math.floor(num(it.color, 0)), 0, COLORS - 1);
-      n.flip = !!it.flip;
-      if (CATALOG[it.type].on !== undefined) n.lit = !!it.lit;
+    if (Array.isArray(raw.seen)) s.seen = Story.MEETINGS.map((m) => m.id).filter((id) => raw.seen.includes(id));
+    const mine = gifts(s), maps = [];
+    s.cars = CARS.map((_, i) => {
+      const from = cars[i], ids = new Map(); maps.push(ids);
+      if (!from || !Array.isArray(from.items)) { for (const it of fresh.cars[i].items) ids.set(it.id, it.id); return fresh.cars[i]; }
+      const car = newCar(clamp(Math.floor(num(from.wall, 0)), 0, WALLS - 1));
+      // Supports first, so that what stands on them finds them again.
+      const list = from.items.filter((it) => it && Object.prototype.hasOwnProperty.call(CATALOG, it.type) && (!CATALOG[it.type].gift || mine.includes(it.type))).slice(0, MAX_ITEMS);
+      const isTop = (it) => CATALOG[it.type].kind === 'top';
+      for (const it of [...list.filter((q) => !isTop(q)), ...list.filter(isTop)]) {
+        const n = add(car, it.type, num(it.x, WAGON.W / 2), num(it.y, 0));
+        n.color = clamp(Math.floor(num(it.color, 0)), 0, COLORS - 1);
+        n.flip = !!it.flip;
+        if (CATALOG[it.type].on !== undefined) n.lit = !!it.lit;
+        ids.set(it.id, n.id);
+      }
+      return car;
+    });
+    const people = raw.people && typeof raw.people === 'object' ? raw.people : {};
+    for (const id of HUMANS) {
+      const p = Object.prototype.hasOwnProperty.call(people, id) ? people[id] : null;
+      if (!p || !s.cars[p.car]) continue;
+      const it = p.on === null || p.on === undefined ? null : find(s.cars[p.car], maps[p.car].get(p.on));
+      const k = p.k === 1 ? 1 : 0;
+      if (it && CATALOG[it.type].seats && CATALOG[it.type].seats[k] !== undefined) seat(s, id, p.car, it.x + CATALOG[it.type].seats[k], -30);
+      else s.people[id] = { car: p.car, x: clamp(num(p.x, 200), 24, WAGON.W - 24), y: -4, on: null, k: 0 };
     }
+    if (!s.people.captain) seat(s, 'captain', 0, 100, -30);
     return s;
   }
 
-  return { clamp, lerp, smooth, hash, noise, rgb, mix, mul, css, SPEED, LEG, LANDS, distance, land, landValue, landName, light,
-    WAGON, CATALOG, COLORS, WALLS, MAX_ITEMS, kindOf, find, settle, add, move, remove, flip, recolor, toggle, drawOrder, dogSpot, newState, normalize };
+  return { clamp, lerp, smooth, hash, noise, rgb, mix, mul, css, SPEED, LEG, LANDS, STOP, PERIOD, ride, distance, haltAt, haltName, land, landId, landValue, landName, light,
+    WAGON, CATALOG, COLORS, WALLS, MAX_ITEMS, kindOf, find, settle, add, move, remove, flip, recolor, toggle, drawOrder, dogSpot, dogBed,
+    CARS, CAR_STEP, HUMANS, newCar, seat, reseat, waiting, board, together, ready, finish, gifts, thought, newState, normalize };
 });

@@ -54,13 +54,42 @@ body.drop .tray { background: rgba(94, 62, 38, .94); }
 .menu button { border-color: transparent; background: none; padding: 4px 11px; border-radius: 10px; }
 .menu button:hover { background: #2c5b52; }
 
+/* The three wagons and the two halves of the chest */
+.cars, .tabs { display: flex; align-items: center; gap: 4px; flex: none; }
+.cars b { min-width: 7.6em; text-align: center; }
+.cars button { min-width: 44px; padding: 0; font-size: 24px; line-height: 1; }
+.cars button:disabled { opacity: .35; cursor: default; }
+.things button.away { opacity: .62; }
+.things button:disabled { cursor: default; }
+
+.note { position: fixed; left: 0; right: 0; top: calc(74px + env(safe-area-inset-top)); display: flex; justify-content: center; pointer-events: none; }
+.note button { pointer-events: auto; white-space: normal; max-width: min(460px, 92vw); background: #fff3d6; color: var(--ink); border-color: #cda75f; }
+
+body.talking .tray, body.talking .note { visibility: hidden; }
+.say { position: fixed; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom)); width: min(760px, calc(100vw - 20px)); min-height: 136px; display: grid; grid-template-columns: 80px 1fr auto; gap: 14px; align-items: center; padding: 12px 16px; background: #fbeed0; color: var(--ink); border: 1.5px solid #cda75f; border-radius: 18px; box-shadow: 0 6px 24px rgba(20, 24, 40, .35); }
+.say canvas { width: 80px; height: 80px; border-radius: 14px; background: #ecd6a4; }
+.say b { color: #8a372f; font-size: 17px; }
+.say p { margin: 2px 0 0; font-size: 20px; line-height: 1.3; white-space: pre-line; }
+.say-row { display: flex; flex-direction: column; gap: 6px; }
+#say-no { background: none; color: var(--ink); border-color: #cda75f; }
+
+.diary { max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; }
+.diary details, .diary .open { border-top: 1px solid rgba(226, 194, 122, .4); padding: 9px 0; margin-top: 8px; }
+.diary summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+.diary p { margin: 6px 0 0; }
+
+@media (max-width: 760px) {
+  .tray-head { flex-wrap: wrap; } .tray-head p { order: 9; flex-basis: 100%; font-size: 15px; } .cars { flex: 1 1 100%; justify-content: center; order: -1; } .tabs { flex: 1; }
+  .say { grid-template-columns: 60px 1fr; gap: 10px; } .say canvas { width: 60px; height: 60px; } .say p { font-size: 18px; } .say-row { grid-column: 1 / -1; flex-direction: row; } .say-row button { flex: 1; }
+}
 @media (max-width: 560px) {
   h1 { font-size: 22px; } #status { font-size: 15px; } button, .tool { padding-inline: 11px; font-size: 16px; }
+  .note { top: calc(118px + env(safe-area-inset-top)); }
   nav { gap: 6px; } .bar { padding-inline: 10px; }
 }
 /* A narrow strip along the edge of the screen: only the view, the plates come back under the pointer. */
 @media (max-height: 300px) {
   .bar { padding-top: 6px; } h1 { font-size: 18px; } .enter { bottom: 6px; justify-content: flex-end; right: 14px; }
-  button { min-height: 32px; padding-block: 2px; } .tray, .menu { display: none !important; } .panel { top: 44px; padding: 6px 12px; } .row { margin-top: 2px; } input[type=range] { height: 28px; }
+  button { min-height: 32px; padding-block: 2px; } .tray, .menu, .say, .note { display: none !important; } .panel { top: 44px; padding: 6px 12px; } .row { margin-top: 2px; } input[type=range] { height: 28px; }
 }
 @media (prefers-reduced-motion: reduce) { .ui { transition: none; } }

@@ -16,6 +16,7 @@
   <div class="title"><h1>Дальний поезд</h1><p id="status" aria-live="off"></p></div>
   <nav id="tools">
     <button type="button" id="btn-time" aria-expanded="false" aria-controls="time">Время</button>
+    <button type="button" id="btn-diary" aria-expanded="false" aria-controls="diary">Дневник</button>
     <button type="button" id="btn-sound" aria-pressed="false">Звук</button>
   </nav>
 </header>
@@ -31,14 +32,29 @@
 </section>
 
 <div class="enter ui" id="outside"><button type="button" id="btn-in" class="main">Войти в вагон</button></div>
+<div class="note ui" role="status"><button type="button" id="note" hidden></button></div>
 
 <section class="tray ui" id="inside" hidden aria-label="Сундук с вещами">
   <div class="tray-head">
+    <div class="cars"><button type="button" id="btn-left" aria-label="Следующий вагон">‹</button><b id="car-name"></b><button type="button" id="btn-right" aria-label="Предыдущий вагон">›</button></div>
+    <div class="tabs"><button type="button" id="tab-things" aria-pressed="true">Вещи</button><button type="button" id="tab-people" aria-pressed="false">Пассажиры</button></div>
     <p id="hint">Перетащи вещь в вагон. Ненужную верни в сундук.</p>
     <button type="button" id="btn-wall">Обои</button>
     <button type="button" id="btn-out" class="main">Выйти наружу</button>
   </div>
   <div class="things" id="things"></div>
+  <div class="things" id="people" hidden></div>
+</section>
+
+<section class="say" id="say" hidden aria-live="polite">
+  <canvas id="say-face" width="160" height="160" aria-hidden="true"></canvas>
+  <div><b id="say-name"></b><p id="say-text"></p></div>
+  <div class="say-row"><button type="button" id="say-ok" class="main"></button><button type="button" id="say-no">Закрыть</button></div>
+</section>
+
+<section class="panel diary" id="diary" hidden aria-label="Дневник встреч">
+  <b id="diary-count"></b>
+  <div id="diary-list"></div>
 </section>
 
 <div class="menu" id="menu" hidden role="toolbar" aria-label="Что сделать с вещью">
@@ -50,6 +66,7 @@
 <script src="../i18n.js"></script>
 <script src="../nav.js"></script>
 <script src="lang.js"></script>
+<script src="story.js"></script>
 <script src="core.js"></script>
 <script src="art.js"></script>
 <script src="scene.js"></script>

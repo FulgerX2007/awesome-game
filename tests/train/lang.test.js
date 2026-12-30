@@ -23,6 +23,13 @@ test('things and lands are translated', () => {
   assert.deepEqual(untranslated([...Object.values(C.CATALOG), ...C.LANDS].map((x) => x.name)), []);
 });
 
+test('passengers, stations and every line of the meetings are translated', () => {
+  const S = require(path.join(WEB, 'train', 'story.js'));
+  const keys = Object.values(S.PEOPLE).flatMap((p) => [p.name, p.about]);
+  for (const m of S.MEETINGS) keys.push(m.title, m.hint, ...m.lines.map((l) => l[1]));
+  assert.deepEqual(untranslated([...keys, ...C.CARS, ...C.LANDS.map((_, i) => C.haltName(i))]), []);
+});
+
 test('the page is translated: text and labels', () => {
   const body = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const text = [...body.matchAll(/>([^<>]*[А-Яа-яЁё][^<>]*)</g)].map((m) => m[1].trim());
@@ -32,7 +39,7 @@ test('the page is translated: text and labels', () => {
 });
 
 test('strings in the script are translated', () => {
-  const keys = [...read('game.js').matchAll(/\bt\('([^']+)'\)/g)].map((m) => m[1]).filter((k) => /[А-Яа-яЁё]/.test(k));
+  const keys = [...read('game.js').matchAll(/\bt\('([^']+)'[,)]/g)].map((m) => m[1]).filter((k) => /[А-Яа-яЁё]/.test(k));
   assert.ok(keys.length >= 3);
   assert.deepEqual(untranslated(keys), []);
 });

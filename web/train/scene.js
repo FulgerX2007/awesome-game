@@ -23,15 +23,18 @@
 
   function create(canvas) {
     const g = canvas.getContext('2d', { alpha: false });
-    const off = document.createElement('canvas'), og = off.getContext('2d');
-    const lm = document.createElement('canvas'), lg = lm.getContext('2d');
-    const lo = document.createElement('canvas'), log = lo.getContext('2d');
+    // Every wagon is drawn aside with its own light, then laid into the picture.
+    const layers = C.CARS.map(() => {
+      const [off, lm, lo] = [0, 0, 0].map(() => document.createElement('canvas'));
+      return { off, og: off.getContext('2d'), lm, lg: lm.getContext('2d'), lo, log: lo.getContext('2d') };
+    });
+    const carX = (i) => -C.CAR_STEP * i;
     let W = 0, H = 0, dpr = 1;
     const v = {}; // the current view: zoom, horizon, rail line, camera
     let L = C.light(12), tintKey = '', tintNo = 0, budget = 0;
     let colors = new Map();
     const puffs = [];
-    let lastPuff = 0, lastStove = 0;
+    let lastPuff = 0; const lastStove = [0, 0, 0];
 
     function resize(w, h, ratio) {
       W = w; H = h; dpr = ratio;
@@ -111,7 +114,7 @@
       const vis = W / zOut;
       const camOut = clamp(782 - vis / 2, 200, 330) + o.panOut;
       const half = W / zIn / 2;
-      const camIn = half >= 207 ? 200 : clamp(200 + o.panIn, half - 8, 408 - half);
+      const camIn = carX(o.carPos) + (half >= 207 ? 200 : clamp(200 + o.panIn, half - 8, 408 - half));
       v.cam = lerp(camOut, camIn, k);
       const floorIn = top + avail / 2 + (WAGON.H / 2 - 4) * zIn;
       const floorOut = (strip ? H - 5 : H * 0.8) - UNDER * zOut;
@@ -306,8 +309,8 @@
     function drawPuffs(o) {
       const dt = o.dt;
       if (!o.still) {
-        if (o.t - lastPuff > 0.3) { lastPuff = o.t; puffs.push({ x: 700, y: -126, r: 9, a: 0.85, vy: -36, big: 1 }); }
-        if (o.stove && o.t - lastStove > 0.6) { lastStove = o.t; puffs.push({ x: o.stove.x, y: -WAGON.H - 36, r: 4, a: 0.55, vy: -13, big: 0.35 }); }
+        if (o.t - lastPuff > lerp(0.8, 0.3, o.speed)) { lastPuff = o.t; puffs.push({ x: 700, y: -126, r: 9, a: 0.85, vy: -36, big: 1 }); }
+        for (const [i, c] of o.cars.entries()) if (c.stove && o.t - lastStove[i] > 0.6) { lastStove[i] = o.t; puffs.push({ x: carX(i) + c.stove.x, y: -WAGON.H - 36, r: 4, a: 0.55, vy: -13, big: 0.35 }); }
       }
       for (let i = puffs.length - 1; i >= 0; i--) {
         const p = puffs[i]; p.x -= C.SPEED * 0.72 * o.pace * dt; p.y += p.vy * dt; p.vy *= 1 - 0.5 * dt; p.r += (13 * p.big + 3) * dt; p.a -= dt * 0.125;
@@ -334,14 +337,14 @@
       g.globalAlpha = 0.35; R(g, T('#ffffff'), 16, -WAGON.H - h, w - 32, 2.4, 1); g.globalAlpha = 1; R(g, T('#e9d9b4'), -5, -WAGON.H - 2.4, w + 10, 2.8, 1);
     }
     // A closed side wall with see-through windows; m: [body, dark, band].
-    function side(w, m, wins, y, h, name) {
+    function side(w, m, wins, y, h, name, glass) {
       const p = new Path2D(); p.rect(0, -WAGON.H, w, WAGON.H + 3);
       for (const [x, ww] of wins) p.roundRect(x, y, ww, h, 4);
       g.fillStyle = T(m[0]); g.fill(p, 'evenodd');
       R(g, T(m[2]), 0, -112, w, 6); R(g, T(m[1]), 0, -40, w, 1.6); R(g, T(m[2]), 0, -36, w, 2.6); R(g, T(m[1]), 0, -3, w, 6);
       for (let x = 20; x < w; x += 24) { g.globalAlpha = 0.16; R(g, '#1c1020', x, -33, 0.8, 30); } g.globalAlpha = 1;
       g.strokeStyle = T(m[2]); g.lineWidth = 2; for (const [x, ww] of wins) { g.beginPath(); g.roundRect(x, y, ww, h, 4); g.stroke(); }
-      for (const x of [3, w - 23]) { R(g, T(m[1]), x, -103, 20, 101, 3); R(g, T(m[0]), x + 1.6, -101, 16.8, 97, 2); R(g, L.night > 0.4 ? '#f3bf72' : T('#a9c4c8'), x + 4.6, -95, 10.8, 30, 3); O(g, T('#e9c46a'), x + 16, -48, 1.4); }
+      if (!glass) for (const x of [3, w - 23]) { R(g, T(m[1]), x, -103, 20, 101, 3); R(g, T(m[0]), x + 1.6, -101, 16.8, 97, 2); R(g, L.night > 0.4 ? '#f3bf72' : T('#a9c4c8'), x + 4.6, -95, 10.8, 30, 3); O(g, T('#e9c46a'), x + 16, -48, 1.4); }
       if (name) { g.fillStyle = T('#f3e2b4'); g.font = '700 10.5px "Alegreya Sans", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(name, w / 2, -17); }
     }
     function windowsLit(wins, y, h, seed, lit) {
@@ -363,26 +366,18 @@
     const MY = ['#9c3f3a', '#7a2f30', '#efd9a4'], GREEN = ['#2f6a5c', '#235046', '#efd9a4'], BLUE = ['#3a5a86', '#2b4468', '#efd9a4'];
     const WINS_MINE = row(6, 40, 26, 374), WINS_A = row(7, 34, 26, 374);
 
+    function swayOf(x, o, i) {
+      const joint = (((v.D + x) % 420) + 420) % 420, bump = joint < 40 ? Math.sin(joint / 40 * Math.PI) * 0.7 : 0;
+      return (Math.sin(o.t * 1.9 + i * 1.3) * 0.45 - bump) * o.sway * o.speed;
+    }
     function at(x, o, i, fn) {
-      const joint = (v.D + x) % 420, bump = joint < 40 ? Math.sin(joint / 40 * Math.PI) * 0.7 : 0;
-      const dy = (Math.sin(o.t * 1.9 + i * 1.3) * 0.45 - bump) * o.sway;
+      const dy = swayOf(x, o, i);
       if (sx(x + 440) < -20 || sx(x) > W + 20) return;
       g.save(); g.translate(sx(x), v.floor + dy * v.z); g.scale(v.z, v.z); fn(); g.restore();
     }
     function bellows(x, o) { at(x, o, 9, () => { R(g, T('#4a434b'), 0, -104, 18, 104, 2); for (let i = 0; i < 4; i++) R(g, T('#352f38'), 2 + i * 4.3, -104, 1.6, 104); }); }
 
-    function garden() {
-      g.save(); g.globalAlpha = 0.9; const r = A.rng(77);
-      const warm = smooth(0.3, 0.8, L.night);
-      R(g, css(mix(mul(rgb('#bcd8d0'), L.ambient), [255, 206, 130], warm * 0.55), 0.55), 4, -118, 392, 80, 6);
-      g.globalAlpha = 1;
-      for (let i = 0; i < 17; i++) { const x = 24 + i * 22 + r() * 8, h = 26 + r() * 46; g.save(); const tones = ['#4d7440', '#6f9a4f', '#93b95f', '#b5d07a'].map((c) => css(mix(mul(rgb(c), L.ambient), mul(rgb(c), [255, 205, 140]), warm * 0.6))); A.dabs(g, r, x, -36 - h * 0.5, 13, h * 0.5, 26, 6.4, tones); if (r() < 0.6) for (let q = 0; q < 6; q++) O(g, [T('#e0705f'), T('#f0c24a'), T('#f3e8f0')][i % 3], x - 9 + r() * 18, -36 - r() * h, 2.4); g.restore(); }
-      R(g, T(GREEN[0]), 0, -40, 400, 43); R(g, T(GREEN[2]), 0, -37, 400, 2.6); R(g, T(GREEN[1]), 0, -3, 400, 6);
-      g.strokeStyle = T('#efe6d0'); g.lineWidth = 2.4; for (let x = 4; x <= 396; x += 28) { g.beginPath(); g.moveTo(x, -40); g.lineTo(x, -118); g.stroke(); } g.lineWidth = 1.6; g.beginPath(); g.moveTo(4, -78); g.lineTo(396, -78); g.stroke();
-      g.globalAlpha = 0.2; for (let i = 0; i < 5; i++) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(40 + i * 76, -116); g.lineTo(58 + i * 76, -116); g.lineTo(36 + i * 76, -42); g.lineTo(18 + i * 76, -42); g.fill(); } g.globalAlpha = 1; g.restore();
-      roof(400, '#d7e2d8', 12);
-    }
-
+    const PANES = row(9, 38, 8, 392);
     function loco(o) {
       const a = v.D / 21;
       R(g, T('#2f2a32'), -4, -8, 222, 11, 2);
@@ -415,8 +410,7 @@
       const a = smooth(0.35, 0.85, L.night); if (a < 0.02) return;
       g.globalCompositeOperation = 'lighter';
       const lamp = (x, w, k) => { const X = sx(x), y = v.rail + 2 * v.z, r = w * v.z; g.globalAlpha = a * k; g.drawImage(glow, X - r, y - r * 0.24, r * 2, r * 0.55); };
-      for (const [base, k] of [[-414, 0.4], [-828, 0.45]]) for (let i = 0; i < 4; i++) lamp(base + 60 + i * 92, 74, k);
-      for (const l of o.lamps) lamp(l.x, 120, 0.42 * l.k);
+      for (const [i, c] of o.cars.entries()) for (const l of c.lamps) lamp(carX(i) + l.x, 120, 0.42 * l.k);
       const X = sx(735), y = v.floor - 101 * v.z; g.globalAlpha = a * 0.6; g.drawImage(glow, X - 26 * v.z, y - 26 * v.z, 52 * v.z, 52 * v.z);
       const gr = g.createLinearGradient(X, 0, X + 460 * v.z, 0); gr.addColorStop(0, `rgba(255,226,160,${0.34 * a})`); gr.addColorStop(1, 'rgba(255,226,160,0)'); g.globalAlpha = 1; g.fillStyle = gr;
       g.beginPath(); g.moveTo(X, y - 4 * v.z); g.lineTo(X + 460 * v.z, y - 40 * v.z); g.lineTo(X + 460 * v.z, y + 116 * v.z); g.lineTo(X, y + 5 * v.z); g.fill();
@@ -425,7 +419,7 @@
 
     // ---- inside the wagon ----
     const PAPER = [['#e8cfa0', '#dcbd87', '#8a5a3c', '#6d4430'], ['#7ea79c', '#6b958b', '#6d4c3c', '#523830'], ['#d99a80', '#cb886e', '#7a4f3c', '#5d3a30'], ['#6f7ba6', '#606b95', '#5c463f', '#443330']];
-    function room(q, state, o) {
+    function room(q, state, o, glass) {
       const { W: w, H: h, DEPTH: d, WINDOWS, WIN_W, WIN_TOP, WIN_H } = WAGON, [wall, stripe, wood, dark] = PAPER[state.wall];
       R(q, wall, 0, -h, w, h); for (let x = 4; x < w; x += 16) { R(q, stripe, x, -h, 7, h); }
       for (let x = 15.5; x < w; x += 16) for (let y = -h + 12; y < -46; y += 17) { q.globalAlpha = 0.5; O(q, stripe, x, y + ((x / 16 | 0) % 2) * 8, 1.7, 2.6); } q.globalAlpha = 1;
@@ -436,6 +430,7 @@
       for (let i = 0; i <= 26; i++) { const x = 200 + (i - 13) * 16.4; q.strokeStyle = 'rgba(70,35,25,.4)'; q.lineWidth = 0.7; q.beginPath(); q.moveTo(200 + (x - 200) * 0.94, -d); q.lineTo(x, 2); q.stroke(); }
       R(q, '#f0e4c8', 0, -h, w, 5); R(q, '#d8c7a4', 0, -h + 5, w, 1.4);
       for (const x of [0, w - 9]) { R(q, dark, x, -h, 9, h); R(q, wood, x + (x ? 0 : 1.6), -h, 7.4, h); }
+      if (glass) { glassWall(q, wood, dark, o); return; }
       q.globalCompositeOperation = 'destination-out';
       for (const x of WINDOWS) R(q, '#000', x - WIN_W / 2, WIN_TOP, WIN_W, WIN_H, 7);
       q.globalCompositeOperation = 'source-over';
@@ -450,39 +445,59 @@
         R(q, '#e9c46a', l - 7, y - 6.4, WIN_W + 14, 1.8, 0.9);
       }
     }
+    // The greenhouse: glass from the panelling to the ceiling, and a bed of greenery along it.
+    function glassWall(q, wood, dark, o) {
+      q.globalCompositeOperation = 'destination-out'; R(q, '#000', 9, -114, 382, 65); q.globalCompositeOperation = 'source-over';
+      q.globalAlpha = 0.09; q.fillStyle = '#fff'; for (let i = 0; i < 5; i++) { q.beginPath(); q.moveTo(44 + i * 76, -114); q.lineTo(62 + i * 76, -114); q.lineTo(40 + i * 76, -49); q.lineTo(22 + i * 76, -49); q.fill(); } q.globalAlpha = 1;
+      for (let i = 0; i <= 5; i++) R(q, '#efe6d0', 8 + i * 76.4 - 1.2, -115, 2.6, 67); R(q, '#efe6d0', 9, -92, 382, 1.8);
+      R(q, dark, 9, -53, 382, 8, 2); R(q, wood, 9, -53, 382, 2);
+      if (!v.greens) { const c = document.createElement('canvas'); c.width = 1528; c.height = 112; const x = c.getContext('2d'), r = A.rng(77); x.scale(4, 4); x.translate(0, 24); for (let i = 0; i < 30; i++) { const px = 9 + i * 12.6, h = 5 + r() * 9; A.dabs(x, r, px, 2 - h * 0.6, 8, h * 0.8, 16, 4.2, ['#4d7440', '#6f9a4f', '#93b95f', '#b5d07a']); if (r() < 0.45) for (let k = 0; k < 3; k++) O(x, ['#e0705f', '#f0c24a', '#f3e8f0'][i % 3], px - 5 + r() * 10, 1 - r() * h, 1.5); } v.greens = c; }
+      q.drawImage(v.greens, 9, -76, 382, 28);
+    }
     function itemAt(q, it, o) {
-      const c = C.CATALOG[it.type], lift = o.lift(it), swing = Math.sin(o.t * 1.7 + it.x * 0.05) * 0.045 * o.sway;
+      const c = C.CATALOG[it.type], lift = o.lift(it), swing = Math.sin(o.t * 1.7 + it.x * 0.05) * 0.045 * o.sway * (0.25 + 0.75 * o.speed);
       if (c.kind === 'floor' || (c.kind === 'top')) { q.globalAlpha = 0.24 * (1 - clamp(lift.dy / -60, 0, 0.8)); O(q, '#1e1015', it.x, it.y + 0.4, c.w * (c.kind === 'floor' ? 0.5 : 0.36), c.kind === 'floor' ? 2.6 : 0.9); q.globalAlpha = 1; }
       q.save(); q.translate(it.x + lift.dx, it.y + lift.dy); q.scale((it.flip ? -1 : 1) * lift.s, 2 - lift.s);
       A.ITEMS[it.type](q, it, o.t, { swing, hour: L.hour }); q.restore();
     }
+    function human(q, id, p, o, it) {
+      const l = it ? o.lift(it) : o.drop(p);
+      if (!it) { q.globalAlpha = 0.24; O(q, '#1e1015', p.x, p.y + 0.6, 11, 2.2); q.globalAlpha = 1; }
+      q.save(); q.translate(p.x + l.dx, p.y + l.dy + (it ? 1 : 0)); A.person(q, id, !!it, o.t, { talk: o.talking === id, look: o.look(id, p) }); q.restore();
+    }
     // The dog walks in front of the furniture, but behind the thing in the hand.
-    function drawInside(state, o) {
-      const x0 = Math.max(0, Math.floor((sx(-1)) * dpr)), x1 = Math.min(canvas.width, Math.ceil(sx(WAGON.W + 1) * dpr));
-      const yy = v.floor + o.myDy * v.z, y0 = Math.max(0, Math.floor((yy - (WAGON.H + 1) * v.z) * dpr)), y1 = Math.min(canvas.height, Math.ceil((yy + 3 * v.z) * dpr));
+    function drawInside(state, o, n0) {
+      const X = carX(n0), c = o.cars[n0], { off, og, lm, lg, lo, log } = layers[n0], myDy = swayOf(X, o, n0);
+      const people = Object.entries(o.people).filter(([, p]) => p.car === n0), inHand = o.held && o.held.who;
+      const x0 = Math.max(0, Math.floor((sx(X - 1)) * dpr)), x1 = Math.min(canvas.width, Math.ceil(sx(X + WAGON.W + 1) * dpr));
+      const yy = v.floor + myDy * v.z, y0 = Math.max(0, Math.floor((yy - (WAGON.H + 1) * v.z) * dpr)), y1 = Math.min(canvas.height, Math.ceil((yy + 3 * v.z) * dpr));
       const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return;
       if (off.width !== w || off.height !== h) { off.width = lm.width = w; off.height = lm.height = h; lo.width = Math.ceil(w / 8); lo.height = Math.ceil(h / 8); }
-      const k = v.z * dpr, set = (q, s) => q.setTransform(k * s, 0, 0, k * s, (sx(0) * dpr - x0) * s, (yy * dpr - y0) * s);
+      const k = v.z * dpr, set = (q, s) => q.setTransform(k * s, 0, 0, k * s, (sx(X) * dpr - x0) * s, (yy * dpr - y0) * s);
       og.setTransform(1, 0, 0, 1, 0, 0); og.clearRect(0, 0, w, h); set(og, 1); og.lineCap = 'round'; og.lineJoin = 'round';
       og.save(); og.beginPath(); og.rect(0, -WAGON.H, WAGON.W, WAGON.H + 2); og.clip();
-      room(og, state, o); beams(og, o);
-      const held = o.held;
-      for (const it of C.drawOrder(state)) if (it !== held && !(held && it.on === held.id)) itemAt(og, it, o);
-      og.save(); og.globalAlpha = 0.25; O(og, '#1e1015', o.dog.x, -1.6, 15, 2); og.globalAlpha = 1; og.translate(o.dog.x, -1.6); og.scale(o.dog.dir, 1); A.dog(og, o.dog.pose, o.t, o.dog.happy); og.restore();
+      room(og, state, o, n0 === 2); beams(og, o);
+      const held = o.held && o.held.car === n0 ? o.held.it : null;
+      const sitting = (it) => { for (const [id, p] of people) if (p.on === it.id && id !== inHand) human(og, id, p, o, it); };
+      for (const it of C.drawOrder(state)) if (it !== held && !(held && it.on === held.id)) { itemAt(og, it, o); sitting(it); }
+      for (const [id, p] of people) if (p.on === null && id !== inHand) human(og, id, p, o);
+      if (o.dog.car === n0) { og.save(); og.globalAlpha = 0.25; O(og, '#1e1015', o.dog.x, -1.6, 15, 2); og.globalAlpha = 1; og.translate(o.dog.x, -1.6); og.scale(o.dog.dir, 1); A.dog(og, o.dog.pose, o.t, o.dog.happy); og.restore(); }
       og.restore();
       // One light map for everything inside: daylight from the windows plus every lamp that is on.
       const n = smooth(0.1, 0.85, L.night), amb = mix(mix([255, 250, 240], L.ambient, 0.55), [104, 98, 150], n);
       log.setTransform(1, 0, 0, 1, 0, 0); log.globalCompositeOperation = 'source-over'; log.fillStyle = css(amb); log.fillRect(0, 0, lo.width, lo.height);
       set(log, 1 / 8); log.globalCompositeOperation = 'lighter';
-      for (const l of o.lamps) { const a = l.k * lerp(0.12, 0.98, n), gr = log.createRadialGradient(l.x, l.y, 2, l.x, l.y, l.r); gr.addColorStop(0, `rgba(255,186,110,${a})`); gr.addColorStop(0.45, `rgba(220,130,64,${a * 0.5})`); gr.addColorStop(1, 'rgba(180,90,50,0)'); log.fillStyle = gr; log.fillRect(-20, -160, 440, 190); }
+      for (const l of c.lamps) { const a = l.k * lerp(0.12, 0.98, n), gr = log.createRadialGradient(l.x, l.y, 2, l.x, l.y, l.r); gr.addColorStop(0, `rgba(255,186,110,${a})`); gr.addColorStop(0.45, `rgba(220,130,64,${a * 0.5})`); gr.addColorStop(1, 'rgba(180,90,50,0)'); log.fillStyle = gr; log.fillRect(-20, -160, 440, 190); }
       lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'copy'; lg.imageSmoothingQuality = 'high'; lg.drawImage(lo, 0, 0, lo.width * 8, lo.height * 8);
       lg.globalCompositeOperation = 'destination-in'; lg.drawImage(off, 0, 0);
       og.setTransform(1, 0, 0, 1, 0, 0); og.globalCompositeOperation = 'multiply'; og.drawImage(lm, 0, 0); og.globalCompositeOperation = 'source-over';
       set(og, 1); og.globalCompositeOperation = 'lighter';
-      for (const l of o.lamps) { og.globalAlpha = l.k * lerp(0.16, 0.55, n); const r = l.halo; og.drawImage(glow, l.x - r, l.y - r, r * 2, r * 2); }
+      for (const l of c.lamps) { og.globalAlpha = l.k * lerp(0.16, 0.55, n); const r = l.halo; og.drawImage(glow, l.x - r, l.y - r, r * 2, r * 2); }
       og.globalCompositeOperation = 'source-over'; og.globalAlpha = 1;
-      if (held) for (const it of [held, ...state.items.filter((c) => c.on === held.id)]) itemAt(og, it, o);
-      for (const p of o.hearts) A.heart(og, p.x, p.y, p.s, p.a);
+      if (held) for (const it of [held, ...state.items.filter((q) => q.on === held.id)]) { itemAt(og, it, o); sitting(it); }
+      if (inHand && n0 === o.active) { const p = o.held; og.save(); og.translate(p.x, p.y); og.rotate(Math.sin(o.t * 6) * 0.05); A.person(og, inHand, false, o.t); og.restore(); }
+      if (o.ready && o.ready.car === n0) A.bubble(og, o.ready.x, o.ready.y, o.t);
+      if (o.dog.car === n0) for (const p of o.hearts) A.heart(og, p.x, p.y, p.s, p.a);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(off, x0, y0); g.restore();
     }
     // Sunlight through the windows, broken now and then by the trees outside.
@@ -498,22 +513,42 @@
       q.restore();
     }
 
-    function myWagon(state, o) {
-      const fade = 1 - smooth(0.2, 0.72, v.e);
-      drawInside(state, o);
-      at(0, o, 0, () => {
-        bogies(400); roof(400, '#5f6a78');
-        R(g, T('#e9d9b4'), -3, 0, 406, 3.4); for (const x of [-3, 400]) R(g, T(MY[0]), x, -WAGON.H, 3.4, WAGON.H + 2);
-        if (o.stove) { R(g, T('#3a343c'), o.stove.x - 5, -WAGON.H - 30, 10, 20); R(g, T('#4a434b'), o.stove.x - 8, -WAGON.H - 34, 16, 4.6, 1.6); }
+    const SHELL = [[MY, WINS_MINE], [BLUE, WINS_A], [GREEN, PANES]];
+    function wagon(car, o, i) {
+      const X = carX(i), c = o.cars[i], [paint, wins] = SHELL[i];
+      if (sx(X + 440) < -20 || sx(X - 20) > W + 20) return;
+      const fade = 1 - smooth(0.2, 0.72, Math.min(v.e, o.open[i]));
+      drawInside(car, o, i);
+      at(X, o, i, () => {
+        bogies(400); roof(400, i === 2 ? '#b9cbbf' : '#5f6a78');
+        R(g, T('#e9d9b4'), -3, 0, 406, 3.4); for (const x of [-3, 400]) R(g, T(paint[0]), x, -WAGON.H, 3.4, WAGON.H + 2);
+        if (c.stove) { R(g, T('#3a343c'), c.stove.x - 5, -WAGON.H - 30, 10, 20); R(g, T('#4a434b'), c.stove.x - 8, -WAGON.H - 34, 16, 4.6, 1.6); }
         if (fade > 0.01) {
-          g.globalAlpha = fade;
-          const n = smooth(0.35, 0.8, L.night) * (o.lamps.length ? 1 : 0);
-          if (n) { g.globalCompositeOperation = 'lighter'; for (const [x, w] of WINS_MINE) { g.globalAlpha = fade * n * 0.34; R(g, '#ff9c48', x, -100, w, 56); } g.globalCompositeOperation = 'source-over'; g.globalAlpha = fade; }
-          side(400, MY, WINS_MINE, -100, 56, o.name);
-          g.globalAlpha = 1;
+          const n = smooth(0.35, 0.8, L.night) * (c.lamps.length ? 1 : 0), y = i === 2 ? -104 : -100, h = i === 2 ? 60 : 56;
+          if (n) { g.globalCompositeOperation = 'lighter'; for (const [x, w] of wins) { g.globalAlpha = fade * n * 0.3; R(g, '#ff9c48', x, y, w, h); } g.globalCompositeOperation = 'source-over'; }
+          // The wall goes as one sheet, so that its layers do not show through each other while it fades.
+          g.globalAlpha = fade; side(400, paint, wins, y, h, o.names[i], i === 2); g.globalAlpha = 1;
         }
       });
     }
+
+    // ---- the halt: a low platform on our side of the train, a lamp, a board, those who wait ----
+    function platform(o) {
+      const X = landSx(o.haltX, 1), z = v.z, l = X - 1000 * z, w = 1420 * z;
+      if (l > W || l + w < 0) return;
+      const y = v.floor + 14 * z, a = 1 - smooth(0.1, 0.6, v.e);
+      R(g, T('#c9bda9'), l, y, w, 15 * z, 2 * z); R(g, T('#e8cf8a'), l, y + 9 * z, w, 1.8 * z); R(g, T('#8f8478'), l, y + 15 * z, w, 30 * z);
+      g.globalAlpha = 0.3; for (let x = 0; x < 1420; x += 46) R(g, T('#5f564f'), l + x * z, y + 15 * z, 1 * z, 30 * z); g.globalAlpha = a;
+      if (a < 0.02) { g.globalAlpha = 1; return; }
+      for (let i = 0; i < 4; i++) { const x = l + (90 + i * 410) * z; R(g, T('#3f4a50'), x - 2 * z, y - 104 * z, 4 * z, 112 * z); O(g, L.night > 0.3 ? '#ffe2a0' : T('#efe6d0'), x, y - 108 * z, 6.5 * z); if (L.night > 0.3) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = a * smooth(0.3, 0.8, L.night) * 0.6; g.drawImage(glow, x - 46 * z, y - 154 * z, 92 * z, 92 * z); g.globalCompositeOperation = 'source-over'; g.globalAlpha = a; } }
+      const bx = X + 110 * z; R(g, T('#3f4a50'), bx - 40 * z, y - 52 * z, 3 * z, 58 * z); R(g, T('#3f4a50'), bx + 37 * z, y - 52 * z, 3 * z, 58 * z); R(g, T('#f3e8d0'), bx - 48 * z, y - 66 * z, 96 * z, 22 * z, 3 * z);
+      g.fillStyle = T('#2b4468'); g.textAlign = 'center'; g.font = `700 ${13 * z}px "Alegreya Sans", system-ui, sans-serif`; g.fillText(o.haltName, bx, y - 50.5 * z);
+      o.waiting.forEach((id, i) => { const p = waitX(i); g.globalAlpha = a * 0.25; O(g, '#1e1015', sxLand(o, p), y + 10 * z, 12 * z, 2.4 * z); g.globalAlpha = a; g.save(); g.translate(sxLand(o, p), y + 9 * z); g.scale(z * 1.04, z * 1.04); A.person(g, id, false, o.t, { look: Math.sin(o.t * 0.5 + i) }); g.restore(); });
+      g.globalAlpha = 1;
+    }
+    // Between the lamps, in the middle of our wagon: a phone shows only that part.
+    const waitX = (i) => [222, 276, 372][i];
+    const sxLand = (o, x) => landSx(o.haltX + x, 1);
 
     function rain(o, front) {
       if (o.wet < 0.03) return;
@@ -523,29 +558,30 @@
       g.stroke(); g.globalAlpha = 1;
     }
 
-    // o: D, light, wet, t, dt, inside, panOut, panIn, tray, lamps, lift(it), held, dog, hearts, stove, name, sway, pace
+    // o: D, speed, light, wet, t, dt, inside, carPos, active, open[], panOut, panIn, tray, cars[{lamps, stove}], people, lift(it), drop(p),
+    // held, dog, hearts, ready, talking, look(id, p), names[], haltX, haltName, waiting[], sway, pace
     function frame(state, o) {
       setLight(o.light); budget = 14; setView(o);
-      const joint = v.D % 420; o.myDy = (Math.sin(o.t * 1.9) * 0.45 - (joint < 40 ? Math.sin(joint / 40 * Math.PI) * 0.7 : 0)) * o.sway;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 1; g.lineCap = 'round'; g.lineJoin = 'round';
       drawSky(o); drawThings(byId.mount, o); drawWater(o);
       drawLand(byId.hill); drawThings(byId.hill, o); drawThings(byId.water, o);
       drawLand(byId.mid); drawThings(byId.mid, o); drawLand(byId.near); drawThings(byId.near, o);
       drawLand(byId.side); drawThings(byId.side, o); rain(o, false); drawLine(); drawPuffs(o); spill(o);
-      at(-828, o, 3, () => { bogies(400); garden(); }); bellows(-428, o);
-      at(-414, o, 2, () => { bogies(400); windowsLit(WINS_A, -100, 56, 61, true); side(400, BLUE, WINS_A, -100, 56, o.sleeper); roof(400, '#5f6a78'); }); bellows(-14, o);
+      wagon(state.cars[2], o, 2); bellows(-428, o); wagon(state.cars[1], o, 1); bellows(-14, o);
       at(406, o, 4, () => { R(g, T('#3a343c'), 0, 6, 16, 5, 2); });
       at(420, o, 5, tender); at(528, o, 6, () => loco(o));
-      myWagon(state, o);
+      wagon(state.cars[0], o, 0); platform(o);
       if (v.e < 0.95 && !v.strip) { g.globalAlpha = 1 - smooth(0.2, 0.9, v.e); if (g.globalAlpha > 0.02) { const a = g.globalAlpha; g.globalAlpha = a; drawThings(byId.front, o); } g.globalAlpha = 1; }
       if (v.e < 0.6) { g.save(); rain(o, true); g.restore(); }
       return v;
     }
 
-    // Screen point → wagon coordinates.
-    const toWagon = (px, py) => ({ x: (px - sx(0)) / v.z, y: (py - v.floor) / v.z });
-    const toScreen = (x, y) => ({ x: sx(x), y: v.floor + y * v.z });
-    return { resize, frame, toWagon, toScreen, view: v };
+    // Screen point → coordinates of wagon i, and back.
+    const toWagon = (px, py, i = 0) => ({ x: (px - sx(carX(i))) / v.z, y: (py - v.floor) / v.z });
+    const toScreen = (x, y, i = 0) => ({ x: sx(carX(i) + x), y: v.floor + y * v.z });
+    // Who of those waiting on the platform is under the finger.
+    const onPlatform = (px, py, haltX, n) => { for (let i = 0; i < n; i++) if (Math.abs(px - landSx(haltX + waitX(i), 1)) < Math.max(16 * v.z, 22) && py > v.floor - 46 * v.z && py < v.floor + 28 * v.z) return i; return -1; };
+    return { resize, frame, toWagon, toScreen, onPlatform, view: v };
   }
 
   root.TrainScene = { create };
