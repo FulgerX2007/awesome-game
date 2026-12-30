@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Дальний поезд</title>
+<meta name="description" content="Спокойная игра о поезде, который всё время едет: обставь свой вагон и смотри в окно.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Alegreya:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Поезд едет мимо полей, лесов и моря. Нажми на вагон, чтобы войти"></canvas>
+
+<header class="bar ui">
+  <div class="title"><h1>Дальний поезд</h1><p id="status" aria-live="off"></p></div>
+  <nav id="tools">
+    <button type="button" id="btn-time" aria-expanded="false" aria-controls="time">Время</button>
+    <button type="button" id="btn-sound" aria-pressed="false">Звук</button>
+  </nav>
+</header>
+
+<section class="panel ui" id="time" hidden aria-label="Время и погода">
+  <label for="hour">Время суток <b id="hour-text"></b></label>
+  <input type="range" id="hour" min="0" max="24" step="0.05">
+  <div class="row">
+    <button type="button" id="btn-now" aria-pressed="true">Как сейчас</button>
+    <button type="button" id="btn-fast" aria-pressed="false">Сутки за 3 минуты</button>
+    <button type="button" id="btn-rain" aria-pressed="false">Дождь</button>
+  </div>
+</section>
+
+<div class="enter ui" id="outside"><button type="button" id="btn-in" class="main">Войти в вагон</button></div>
+
+<section class="tray ui" id="inside" hidden aria-label="Сундук с вещами">
+  <div class="tray-head">
+    <p id="hint">Перетащи вещь в вагон. Ненужную верни в сундук.</p>
+    <button type="button" id="btn-wall">Обои</button>
+    <button type="button" id="btn-out" class="main">Выйти наружу</button>
+  </div>
+  <div class="things" id="things"></div>
+</section>
+
+<div class="menu" id="menu" hidden role="toolbar" aria-label="Что сделать с вещью">
+  <button type="button" id="m-color">Цвет</button>
+  <button type="button" id="m-flip">Повернуть</button>
+  <button type="button" id="m-back">Убрать</button>
+</div>
+
+<script src="../i18n.js"></script>
+<script src="../nav.js"></script>
+<script src="lang.js"></script>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="audio.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
