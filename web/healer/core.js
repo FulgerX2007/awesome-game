@@ -63,7 +63,7 @@
   };
   const STREETS = [3, 10, 22, 40, 65, 95]; // healed people that bring a street back to life
   const HELPERS = { herbalist: { x: 740, y: 400 }, maid: { x: 440, y: 560 }, nurse: { x: 520, y: 300 }, keeper: { x: 470, y: 640 }, till: { x: 560, y: 1660 }, agata: { x: 480, y: 1400 } };
-  const HEAL = 2.6, BREW = 2.2, GROW = 3.4, PLANTS = 4, REACH = 64, TIDY = 0.9;
+  const HEAL = 2.6, BREW = 2.2, GROW = 3.4, PLANTS = 4, REACH = 64, TIDY = 0.9, STAND = 1;
 
   const has = (s, id) => !!s.built[id];
   const kindOpen = (s, t) => !KINDS[t].need || has(s, KINDS[t].need);
@@ -114,6 +114,7 @@
   const herbOpen = (s, h) => potsFor(s, h).length > 0;
   const room = (s, h, cap) => potsFor(s, h).reduce((a, t) => a + Math.max(0, cap(t) - stock(s, t, h)), 0);
   const door = (i) => ({ x: HOUSES[i].x, y: HOUSES[i].y + 26 });
+  const inside = (s, p) => ((s.x - p.x) / 38) ** 2 + ((s.y - p.y) / 24) ** 2 <= 1; // the circle as it is drawn
   const spot = (i) => ({ x: BEDS[i].x, y: BEDS[i].y + 46 });
   const potSpot = (t) => ({ x: POTS[t].x, y: POTS[t].y + 46 });
 
@@ -196,10 +197,11 @@
 
     s.act -= dt; if (s.act <= 0 && work(s, s, s.bag, bagMax(s), ALL, out)) s.act = 0.17;
     tidy(s, s, dt, out); gather(s, s, 72, out);
-    for (const id of offered(s)) if (near(s, PLOTS[id], 40) && s.coins > 0) {
+    // Coins leave only after a second inside the circle, so walking across one costs nothing.
+    const on = offered(s).find((id) => inside(s, PLOTS[id])); if (!on) s.stand = null; else if (!s.stand || s.stand.id !== on) s.stand = { id: on, t: 0 }; else s.stand.t += dt;
+    if (on && s.stand.t >= STAND && s.coins > 0) { const id = on;
       const full = cost(s, id), n = Math.min(s.coins, full - (s.paid[id] || 0), Math.max(1, Math.ceil(full * dt / 0.9))); s.coins -= n; s.paid[id] = (s.paid[id] || 0) + n; out.push({ e: 'pay', id });
-      if (s.paid[id] >= full) { delete s.paid[id]; s.built[id] = (s.built[id] || 0) + 1; out.push({ e: 'built', id, x: PLOTS[id].x, y: PLOTS[id].y }); }
-      break;
+      if (s.paid[id] >= full) { delete s.paid[id]; s.built[id] = (s.built[id] || 0) + 1; s.stand = null; out.push({ e: 'built', id, x: PLOTS[id].x, y: PLOTS[id].y }); }
     }
 
     PATCHES.forEach((p, i) => { const q = s.patches[i]; if (herbOpen(s, p.t) && q.n < PLANTS && (q.grow += dt * (perk(s, zone(p.y) ? 'till' : 'herbalist', 1) ? 1.7 : 1)) >= GROW) { q.grow = 0; q.n++; } });
@@ -251,5 +253,5 @@
     if (Array.isArray(raw.piles)) s.beds.forEach((q, i) => { q.coins = bedOpen(s, i) ? int(raw.piles[i], 1e6) : 0; });
     return s;
   }
-  return { W, H, CITY, GATE, HERBS, HOUSES, KINDS, PATCHES, POTS, BEDS, PLOTS, STREETS, HELPERS, PLANTS, HEAL, BREW, TIDY, has, kindOpen, bedOpen, bagMax, cost, offered, streets, wants, demand, herbOpen, hint, route, zone, perk, wish, progress, mood, agree, thank, errand, step, newState, pack, normalize };
+  return { W, H, CITY, GATE, HERBS, HOUSES, KINDS, PATCHES, POTS, BEDS, PLOTS, STREETS, HELPERS, PLANTS, HEAL, BREW, TIDY, has, kindOpen, bedOpen, bagMax, cost, offered, streets, STAND, wants, demand, herbOpen, hint, route, zone, perk, wish, progress, mood, agree, thank, errand, step, newState, pack, normalize };
 });

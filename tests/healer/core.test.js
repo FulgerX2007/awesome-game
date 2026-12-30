@@ -90,3 +90,10 @@ test('a wish: asked once, counted from the asking, thanked once, kept in the sav
   const back = C.normalize(JSON.parse(JSON.stringify(C.pack(s)))); assert.equal(C.mood(back, 'herbalist'), 'done');
   assert.ok(C.thank(back, 'herbalist') && !C.thank(back, 'herbalist') && C.perk(back, 'herbalist', 1)); assert.equal(C.mood(back, 'herbalist'), null, 'the next wish waits for the lavender');
 });
+
+test('coins are spent only after a second inside the circle', () => {
+  const fresh = (x, y) => { const s = C.newState(); s.coins = 50; s.x = x; s.y = y; return s; }, p = C.PLOTS.bed2;
+  const s = fresh(p.x, p.y); for (let i = 0; i < 19; i++) C.step(s, STILL, 0.05); assert.equal(s.coins, 50); for (let i = 0; i < 40; i++) C.step(s, STILL, 0.05); assert.ok(s.built.bed2);
+  const by = fresh(p.x, p.y + 30); for (let i = 0; i < 60; i++) C.step(by, STILL, 0.05); assert.equal(by.coins, 50, 'beside the circle');
+  const across = fresh(p.x - 90, p.y); for (let i = 0; i < 30; i++) C.step(across, { x: 1, y: 0 }, 0.05); assert.ok(across.x > p.x + 40); assert.equal(across.coins, 50, 'walking across');
+});

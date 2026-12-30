@@ -122,6 +122,7 @@
   function bar(x, y, k, c) { R(g, '#261c2acc', x - 23, y, 46, 8, 4); if (k > 0.06) R(g, c, x - 21, y + 2, 42 * Math.min(1, k), 4, 2); }
   function plot(id) {
     const p = C.PLOTS[id], full = C.cost(s, id), paid = s.paid[id] || 0, ok = s.coins >= full - paid; g.save(); g.translate(p.x, p.y); g.globalAlpha = 0.9; O(g, ok ? '#ffd56640' : '#1f1a2a66', 0, 0, 38, 24); g.lineWidth = 3; g.setLineDash([9, 7]); g.strokeStyle = ok ? '#ffd566' : '#cfc3e0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, 0, 7); g.stroke(); g.setLineDash([]);
+    if (s.stand && s.stand.id === id && s.coins > 0 && s.stand.t < C.STAND) { g.lineWidth = 5; g.strokeStyle = '#fff7e2'; g.beginPath(); g.ellipse(0, 0, 30, 18, 0, -Math.PI / 2, -Math.PI / 2 + s.stand.t / C.STAND * 6.283); g.stroke(); }
     if (paid) { g.lineWidth = 5; g.strokeStyle = '#7fe0a0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, -Math.PI / 2, -Math.PI / 2 + paid / full * 6.283); g.stroke(); } g.globalAlpha = 1; A.coin(g, -17, -1, 6.5); label(String(full - paid), 8, 6, 17, ok ? '#ffe9a8' : '#e6dff0'); label(t(p.name), 0, 42, 13, '#f3ecff'); g.restore();
   }
 
