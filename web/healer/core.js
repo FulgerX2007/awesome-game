@@ -2,9 +2,9 @@
 // Rules of «Лекарь», DOM-free. You walk; whatever you stand next to happens by itself: herbs are picked, the pot is filled,
 // the sick get their brew, beds are made, coins gathered, plots built. The sick wait as long as it takes; nobody dies.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.HealerCore = factory();
-})(typeof self !== 'undefined' ? self : this, () => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./story.js'));
+  else root.HealerCore = factory(root.HealerStory);
+})(typeof self !== 'undefined' ? self : this, (Story) => {
   const W = 1000, H = 2060, CITY = 900, GATE = { x: 500, y: 905 };
   // Herbs and illnesses share their numbers: brew t is made in pot t from the herbs of its recipe.
   // The last two live in the city: fever wants willow, sleeplessness wants willow and wormwood together.
@@ -74,13 +74,32 @@
   const offered = (s) => Object.keys(PLOTS).filter((id) => (s.built[id] || 0) < (PLOTS[id].times || 1) && (PLOTS[id].after || []).every((q) => has(s, q)));
   const streets = (s) => (has(s, 'bell') ? STREETS.length : STREETS.filter((n) => s.healed >= n).length);
   const zone = (y) => (y > CITY ? 1 : 0);
-  const pay = (s, t) => Math.round((KINDS[t].pay + (has(s, 'bell') ? 10 : 0)) * (has(s, 'shop') ? 1.25 : 1));
+  const pay = (s, t) => Math.round((KINDS[t].pay + (has(s, 'bell') ? 10 : 0)) * (has(s, 'shop') ? 1.25 : 1) * (perk(s, 'keeper', 1) ? 1.15 : 1));
+
+  // ---- the helpers as people: two wishes each, one at a time ----
+  // bond[id]: wishes fulfilled; quest[id]: the wish being fulfilled, with the counters as they were when it was made.
+  const perk = (s, id, n) => (s.bond[id] || 0) >= n;
+  const wish = (s, id) => (has(s, id) && Story.QUESTS[id][s.bond[id] || 0]) || null;
+  function progress(s, id) {
+    const q = wish(s, id), a = s.quest[id]; if (!q || !a) return null; const n = q.need;
+    if (n.find) return { n: a.found ? 1 : 0, of: 1 }; if (n.build) return { n: has(s, n.build) ? 1 : 0, of: 1 };
+    const now = n.kind !== undefined ? s.stats.kinds[n.kind] : n.calls ? s.stats.calls : s.healed, of = n.n || n.calls || n.healed; return { n: Math.min(of, now - a.base), of };
+  }
+  // 'ask': has something to ask; 'done': waits to be told; null: nothing to talk about now.
+  function mood(s, id) { const q = wish(s, id); if (!q) return null; if (q.need.build && has(s, q.need.build)) return 'done'; if (!s.quest[id]) return has(s, q.after) ? 'ask' : null; const p = progress(s, id); return p.n >= p.of ? 'done' : null; }
+  function agree(s, id) { if (mood(s, id) !== 'ask') return false; const n = wish(s, id).need; s.quest[id] = { base: n.kind !== undefined ? s.stats.kinds[n.kind] : n.calls ? s.stats.calls : s.healed, found: 0 }; return true; }
+  function thank(s, id) { if (mood(s, id) !== 'done') return false; delete s.quest[id]; s.bond[id] = (s.bond[id] || 0) + 1; return true; }
+  // Where the current wish leads: the lost thing, or the helper who waits for the news.
+  function errand(s) {
+    for (const id of Object.keys(s.quest)) { const at = s.helpers[id], q = wish(s, id); if (mood(s, id) === 'done') { if (at) return { id, x: at.x, y: at.y, done: true }; } else if (q.need.find) return { id, x: q.need.find[0], y: q.need.find[1], find: true }; }
+    return null;
+  }
   const near = (a, b, r) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < r * r;
 
   function newState() {
     return { v: 1, x: 520, y: 640, coins: 0, healed: 0, seed: 12345, built: {}, paid: {}, bag: [], act: 0, came: 0, spawn: 0.5,
       patches: PATCHES.map(() => ({ n: PLANTS, grow: 0 })), pots: POTS.map(() => ({ in: {}, brew: 0, ready: 0 })),
-      beds: BEDS.map(() => ({ dirty: 0, coins: 0, who: null })), sick: [], helpers: {}, calls: [], callIn: 3, spawnCity: 1, lit: HOUSES.map(() => 0) };
+      beds: BEDS.map(() => ({ dirty: 0, coins: 0, who: null })), sick: [], helpers: {}, calls: [], callIn: 3, spawnCity: 1, lit: HOUSES.map(() => 0), bond: {}, quest: {}, stats: { kinds: KINDS.map(() => 0), calls: 0 } };
   }
   function random(s) { s.seed = (s.seed * 48271) % 2147483647; return s.seed / 2147483647; }
 
@@ -100,8 +119,8 @@
 
   // One small action for whoever stands here. can: which kinds of work they do.
   function work(s, who, bag, max, can, out) {
-    if (can.give) for (let i = 0; i < BEDS.length; i++) { const t = wants(s, i), j = t < 0 ? -1 : bag.findIndex((q) => q.k === 'potion' && q.t === t); if (j >= 0 && near(who, spot(i), REACH)) { bag.splice(j, 1); const p = s.sick.find((q) => q.bed === i); p.at = 'heal'; p.left = HEAL; out.push({ e: 'give', x: p.x, y: p.y, t }); return true; } }
-    if (can.calls) for (const c of s.calls) { const j = bag.findIndex((q) => q.k === 'potion' && q.t === c.t); if (j >= 0 && near(who, door(c.house), 52)) { bag.splice(j, 1); s.calls.splice(s.calls.indexOf(c), 1); const n = pay(s, c.t) * 3, h = HOUSES[c.house]; s.coins += n; s.lit[c.house] = 1; out.push({ e: 'call', x: h.x, y: h.y, n }); heal(s, out, h); return true; } }
+    if (can.give) for (let i = 0; i < BEDS.length; i++) { const t = wants(s, i), j = t < 0 ? -1 : bag.findIndex((q) => q.k === 'potion' && q.t === t); if (j >= 0 && near(who, spot(i), REACH)) { bag.splice(j, 1); const p = s.sick.find((q) => q.bed === i); p.at = 'heal'; p.left = p.full = HEAL * (perk(s, 'maid', 2) ? 0.65 : 1); out.push({ e: 'give', x: p.x, y: p.y, t }); return true; } }
+    if (can.calls) for (const c of s.calls) { const j = bag.findIndex((q) => q.k === 'potion' && q.t === c.t); if (j >= 0 && near(who, door(c.house), 52)) { bag.splice(j, 1); s.calls.splice(s.calls.indexOf(c), 1); s.stats.calls++; s.stats.kinds[c.t]++; const n = pay(s, c.t) * (perk(s, 'keeper', 2) ? 4 : 3), h = HOUSES[c.house]; s.coins += n; s.lit[c.house] = 1; out.push({ e: 'call', x: h.x, y: h.y, n }); heal(s, out, h); return true; } }
     if (can.herbs || can.give) for (const pot of POTS) {
       if (!kindOpen(s, pot.t) || !near(who, potSpot(pot.t), REACH)) continue;
       const t = pot.t, h = can.herbs || !can.zoned ? bag.findIndex((q) => q.k === 'herb' && KINDS[t].herbs.includes(q.t) && stock(s, t, q.t) < 7) : -1;
@@ -150,6 +169,8 @@
   }
   const CAN = { herbalist: { herbs: true, zoned: true }, maid: { tidy: true, zoned: true }, nurse: { give: true, zoned: true }, keeper: { coins: true, zoned: true }, till: { herbs: true, zoned: true }, agata: { give: true, tidy: true, coins: true, zoned: true } };
 
+  const CARRY = { herbalist: 2, nurse: 1, till: 2 }; // which wish lets them carry six
+
   // The way round walls and houses: through the gate, then along the middle street.
   function route(s, to) {
     const z = zone(s.y), across = z !== zone(to.y);
@@ -181,8 +202,9 @@
       break;
     }
 
-    PATCHES.forEach((p, i) => { const q = s.patches[i]; if (herbOpen(s, p.t) && q.n < PLANTS && (q.grow += dt) >= GROW) { q.grow = 0; q.n++; } });
-    s.pots.forEach((p, t) => { if (p.brew > 0 && (p.brew -= dt) <= 0) { p.brew = 0; p.ready++; out.push({ e: 'brewed' }); } if (p.brew <= 0 && KINDS[t].herbs.every((h) => p.in[h] > 0)) { for (const h of KINDS[t].herbs) p.in[h]--; p.brew = BREW; } });
+    PATCHES.forEach((p, i) => { const q = s.patches[i]; if (herbOpen(s, p.t) && q.n < PLANTS && (q.grow += dt * (perk(s, zone(p.y) ? 'till' : 'herbalist', 1) ? 1.7 : 1)) >= GROW) { q.grow = 0; q.n++; } });
+    s.pots.forEach((p, t) => { if (p.brew > 0 && (p.brew -= dt * (perk(s, 'nurse', 2) ? 1.6 : 1)) <= 0) { p.brew = 0; p.ready++; out.push({ e: 'brewed' }); } if (p.brew <= 0 && KINDS[t].herbs.every((h) => p.in[h] > 0)) { for (const h of KINDS[t].herbs) p.in[h]--; p.brew = BREW; } });
+    for (const id of Object.keys(s.quest)) { const f = wish(s, id).need.find; if (f && !s.quest[id].found && near(s, { x: f[0], y: f[1] }, 46)) { s.quest[id].found = 1; out.push({ e: 'found', id, x: f[0], y: f[1] }); } }
 
     // the sick
     if (has(s, 'gate') && (s.callIn -= dt) <= 0 && s.calls.length < 1 + (has(s, 'market') ? 1 : 0) + (has(s, 'quay') ? 1 : 0)) {
@@ -199,31 +221,35 @@
     for (let i = s.sick.length - 1; i >= 0; i--) {
       const p = s.sick[i];
       if (p.at === 'go') { const to = p.y > 890 && !p.city ? { x: GATE.x, y: 885 } : spot(p.bed); if (toward(p, to, 165 * dt) && (p.city || p.y < 886)) { p.at = 'bed'; p.x = BEDS[p.bed].x; p.y = BEDS[p.bed].y; p.walk = false; out.push({ e: 'ask', t: p.t }); } } else if (p.at === 'heal' && (p.left -= dt) <= 0) {
-        const b = s.beds[p.bed]; b.coins += pay(s, p.t); b.dirty = TIDY; heal(s, out, p); Object.assign(p, spot(p.bed), { bed: -1, at: 'home' });
+        const b = s.beds[p.bed]; b.coins += pay(s, p.t); b.dirty = TIDY; s.stats.kinds[p.t]++; heal(s, out, p); Object.assign(p, spot(p.bed), { bed: -1, at: 'home' });
       } else if (p.at === 'home') { const to = p.city ? { x: p.id % 2 ? W + 40 : -40, y: 1560 } : p.y < 880 ? { x: GATE.x, y: 885 } : { x: GATE.x + (p.id % 2 ? 380 : -380), y: 1010 }; if (toward(p, to, 170 * dt) && (p.city || p.y > 900)) s.sick.splice(i, 1); }
     }
 
     // helpers
     for (const id of Object.keys(HELPERS)) if (has(s, id)) {
-      const q = s.helpers[id] || (s.helpers[id] = { ...HELPERS[id], bag: [], act: 0, dir: 1 }), to = next(s, q, q.bag, 3, CAN[id], zone(HELPERS[id].y)) || HELPERS[id];
-      const there = toward(q, to, 190 * dt); q.act -= dt;
-      if (there && q.act <= 0 && (CAN[id].herbs || CAN[id].give)) { if (work(s, q, q.bag, 3, CAN[id], [])) q.act = 0.4; }
-      if (CAN[id].tidy) tidy(s, q, dt, []); if (CAN[id].coins) gather(s, q, 40, out);
+      const q = s.helpers[id] || (s.helpers[id] = { ...HELPERS[id], bag: [], act: 0, dir: 1 }), max = perk(s, id, CARRY[id] || 9) ? 6 : 3; q.act -= dt;
+      // Someone who has something to say stops when the healer comes close.
+      if (mood(s, id) && near(s, q, 100)) { q.walk = false; q.dir = Math.sign(s.x - q.x) || 1; continue; }
+      const to = next(s, q, q.bag, max, CAN[id], zone(HELPERS[id].y)) || HELPERS[id], there = toward(q, to, 190 * (perk(s, 'agata', 2) ? 1.25 : 1) * (id === 'agata' && perk(s, id, 1) ? 1.4 : 1) * dt);
+      if (there && q.act <= 0 && (CAN[id].herbs || CAN[id].give)) { if (work(s, q, q.bag, max, CAN[id], [])) q.act = 0.4; }
+      if (CAN[id].tidy) tidy(s, q, id === 'maid' && perk(s, id, 1) ? dt * 2 : dt, []); if (CAN[id].coins) gather(s, q, 40, out);
     }
     return out;
   }
 
   // People are not saved: after a reload they come to the gate anew. Numbers are checked, the unknown is dropped.
-  const pack = (s) => ({ v: 1, x: s.x, y: s.y, coins: s.coins, healed: s.healed, built: s.built, paid: s.paid, piles: s.beds.map((b) => b.coins), lit: s.lit, seed: s.seed });
+  const pack = (s) => ({ v: 1, x: s.x, y: s.y, coins: s.coins, healed: s.healed, built: s.built, paid: s.paid, piles: s.beds.map((b) => b.coins), lit: s.lit, bond: s.bond, quest: s.quest, stats: s.stats, seed: s.seed });
   function normalize(raw) {
     const s = newState(); if (!raw || typeof raw !== 'object') return s; const num = (v, d, a, b) => (Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d), int = (v, b) => Math.floor(num(v, 0, 0, b));
     s.x = num(raw.x, s.x, 85, W - 85); s.healed = int(raw.healed, 1e9); s.seed = Math.max(1, int(raw.seed, 2147483646)) || 1; s.coins = int(raw.coins, 1e9);
     const b = raw.built && typeof raw.built === 'object' ? raw.built : {}, p = raw.paid && typeof raw.paid === 'object' ? raw.paid : {};
     for (const id of Object.keys(PLOTS)) { const n = int(b[id], PLOTS[id].times || 1); if (n && (PLOTS[id].after || []).every((q) => has(s, q))) s.built[id] = n; }
     s.y = num(raw.y, s.y, 100, lowest(s)); if (Array.isArray(raw.lit)) s.lit = s.lit.map((_, i) => (raw.lit[i] && has(s, HOUSES[i].need) ? 1 : 0));
+    const st = raw.stats && typeof raw.stats === 'object' ? raw.stats : {}; s.stats.calls = int(st.calls, 1e9); if (Array.isArray(st.kinds)) s.stats.kinds = s.stats.kinds.map((_, i) => int(st.kinds[i], 1e9));
+    for (const id of Object.keys(HELPERS)) if (has(s, id)) { s.bond[id] = int(raw.bond && raw.bond[id], Story.QUESTS[id].length); const q = raw.quest && raw.quest[id]; if (q && typeof q === 'object' && agree(s, id)) { s.quest[id].base = Math.min(s.quest[id].base, int(q.base, 1e9)); s.quest[id].found = q.found ? 1 : 0; } }
     for (const id of offered(s)) { const n = int(p[id], cost(s, id) - 1); if (n) s.paid[id] = n; }
     if (Array.isArray(raw.piles)) s.beds.forEach((q, i) => { q.coins = bedOpen(s, i) ? int(raw.piles[i], 1e6) : 0; });
     return s;
   }
-  return { W, H, CITY, GATE, HERBS, HOUSES, KINDS, PATCHES, POTS, BEDS, PLOTS, STREETS, HELPERS, PLANTS, HEAL, BREW, TIDY, has, kindOpen, bedOpen, bagMax, cost, offered, streets, wants, demand, herbOpen, hint, route, step, newState, pack, normalize };
+  return { W, H, CITY, GATE, HERBS, HOUSES, KINDS, PATCHES, POTS, BEDS, PLOTS, STREETS, HELPERS, PLANTS, HEAL, BREW, TIDY, has, kindOpen, bedOpen, bagMax, cost, offered, streets, wants, demand, herbOpen, hint, route, zone, perk, wish, progress, mood, agree, thank, errand, step, newState, pack, normalize };
 });

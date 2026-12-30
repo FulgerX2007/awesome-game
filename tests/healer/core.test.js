@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../../web/healer/core.js');
 
+const Story = require('../../web/healer/story.js');
 const STILL = { x: 0, y: 0 };
 function bot(s, pause = 0) { const goal = C.hint(s); if (!goal) return STILL; const to = C.route(s, goal); const dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); return d < 14 || pause ? STILL : { x: dx / d, y: dy / d }; }
 function play(s, seconds, stop = () => false, log) { const dt = 1 / 20; for (let t = 0; t < seconds; t += dt) { for (const e of C.step(s, bot(s), dt)) if (log) log(e, t); if (stop(s)) return t; } return Infinity; }
@@ -65,7 +66,27 @@ test('every plot can be reached and stands apart from the others offered with it
 });
 
 test('a broken save gives a working hospital', () => {
-  for (const bad of [null, 4, {}, { built: 'x', coins: -4, x: NaN }, { built: { bell: 1, toString: 5, bag: 99 }, piles: [1e99, 'a'], paid: { bed2: 1e9 } }]) {
+  for (const bad of [null, 4, {}, { built: 'x', coins: -4, x: NaN }, { built: { bell: 1, toString: 5, bag: 99 }, bond: { herbalist: 9 }, quest: { maid: 4 }, stats: { kinds: 'x' }, piles: [1e99, 'a'], paid: { bed2: 1e9 } }]) {
     const s = C.normalize(bad); assert.ok(!s.built.bell && !s.built.bag); play(s, 20); assert.ok(Number.isFinite(s.coins) && Number.isFinite(s.x));
   }
+});
+
+test('all twelve wishes are fulfilled by the end of the story, each by walking and healing', () => {
+  const s = C.newState(), dt = 0.05; let t = 0, done = 0;
+  for (; t < 3600 && done < 12; t += dt) {
+    for (const id of Object.keys(s.helpers)) { const q = s.helpers[id]; if (Math.hypot(q.x - s.x, q.y - s.y) < 100) { C.agree(s, id); if (C.thank(s, id)) done++; } }
+    const talk = Object.keys(s.helpers).filter((id) => C.mood(s, id)).map((id) => s.helpers[id])[0], main = C.hint(s), to = main && main.why === 'build' ? main : talk || C.errand(s) || main;
+    let dir = STILL; if (to) { const w = C.route(s, to), d = Math.hypot(w.x - s.x, w.y - s.y); if (d > 14) dir = { x: (w.x - s.x) / d, y: (w.y - s.y) / d }; } C.step(s, dir, dt);
+  }
+  const early = C.newState(); early.built = { keeper: 1, quay: 1, bell: 1 }; early.bond = { keeper: 1 }; assert.equal(C.mood(early, 'keeper'), 'done', 'no asking for what is already built');
+  if (process.env.LOG) console.log('wishes', done, Math.round(t), JSON.stringify(s.bond), JSON.stringify(s.quest));
+  assert.equal(done, 12); assert.ok(t < 3000);
+});
+
+test('a wish: asked once, counted from the asking, thanked once, kept in the save', () => {
+  const s = C.newState(); s.built = { bed2: 1, bed3: 1, herbalist: 1, ward2: 1 }; s.healed = 50;
+  assert.equal(C.mood(s, 'herbalist'), 'ask'); assert.ok(C.agree(s, 'herbalist') && !C.agree(s, 'herbalist')); assert.equal(C.thank(s, 'herbalist'), false);
+  [s.x, s.y] = Story.QUESTS.herbalist[0].need.find; C.step(s, STILL, 0.05); assert.equal(C.mood(s, 'herbalist'), 'done');
+  const back = C.normalize(JSON.parse(JSON.stringify(C.pack(s)))); assert.equal(C.mood(back, 'herbalist'), 'done');
+  assert.ok(C.thank(back, 'herbalist') && !C.thank(back, 'herbalist') && C.perk(back, 'herbalist', 1)); assert.equal(C.mood(back, 'herbalist'), null, 'the next wish waits for the lavender');
 });

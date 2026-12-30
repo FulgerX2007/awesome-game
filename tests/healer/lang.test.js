@@ -23,6 +23,12 @@ test('plots, herbs and the stories of the helpers are translated', () => {
   assert.deepEqual(untranslated([...C.HERBS, ...Object.values(C.PLOTS).flatMap((p) => [p.name, p.who]).filter(Boolean)]), []);
 });
 
+test('every line of the helpers is translated', () => {
+  const S = require(path.join(WEB, 'healer', 'story.js')), keys = Object.values(S.NAMES);
+  for (const q of Object.values(S.QUESTS).flat()) keys.push(q.task, q.perk, ...q.ask.map((l) => l[1]), ...q.done.map((l) => l[1]));
+  assert.deepEqual(untranslated(keys), []);
+});
+
 test('the page is translated: text and labels', () => {
   const body = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const text = [...body.matchAll(/>([^<>]*[А-Яа-яЁё][^<>]*)</g)].map((m) => m[1].trim());

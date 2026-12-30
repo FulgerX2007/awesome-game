@@ -1,7 +1,7 @@
 'use strict';
 // The picture, the hands and the saves of «Лекарь».
 (function () {
-  const C = HealerCore, A = HealerArt, { P, S, O, R } = A, t = I18n.t, $ = (id) => document.getElementById(id), KEY = 'healer.v1', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const C = HealerCore, Story = HealerStory, A = HealerArt, { P, S, O, R } = A, t = I18n.t, $ = (id) => document.getElementById(id), KEY = 'healer.v1', calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let s; try { s = C.normalize(JSON.parse(localStorage.getItem(KEY))); } catch { s = C.newState(); }
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(C.pack(s))); } catch { /* private mode */ } };
 
@@ -47,11 +47,11 @@
   // ---- hands: drag anywhere is a stick, a tap is a place to walk to, keys work too ----
   let stick = null, goal = null, stuck = 0; const keys = new Set(), dir = { x: 0, y: 0 };
   const world = (px, py) => ({ x: (px - vw / 2) / z + cx, y: (py - vh / 2) / z + cy });
-  cv.addEventListener('pointerdown', (e) => { if (stick) return; unlock(); try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } stick = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, on: false }; });
+  cv.addEventListener('pointerdown', (e) => { if (stick || scene) return; unlock(); try { cv.setPointerCapture(e.pointerId); } catch { /* synthetic */ } stick = { id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, on: false }; });
   cv.addEventListener('pointermove', (e) => { if (!stick || e.pointerId !== stick.id) return; stick.px = e.clientX; stick.py = e.clientY; const d = Math.hypot(stick.px - stick.x, stick.py - stick.y); if (d > 10) { stick.on = true; goal = null; } if (d > 58) { const k = 1 - 58 / d; stick.x += (stick.px - stick.x) * k; stick.y += (stick.py - stick.y) * k; } });
   const up = (e) => { if (!stick || e.pointerId !== stick.id) return; if (!stick.on && e.type === 'pointerup') { goal = world(e.clientX, e.clientY); stuck = 0; } stick = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   const MOVE = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
-  addEventListener('keydown', (e) => { if (MOVE[e.code] && !e.ctrlKey && !e.metaKey) { unlock(); keys.add(e.code); goal = null; e.preventDefault(); } }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); stick = null; });
+  addEventListener('keydown', (e) => { if (MOVE[e.code] && !scene && !e.ctrlKey && !e.metaKey) { unlock(); keys.add(e.code); goal = null; e.preventDefault(); } }); addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); stick = null; });
   function steer(dt) {
     dir.x = dir.y = 0; if (stick && stick.on) { const dx = stick.px - stick.x, dy = stick.py - stick.y, d = Math.hypot(dx, dy); if (d > 6) { const k = Math.min(1, d / 34) / d; dir.x = dx * k; dir.y = dy * k; } return; }
     for (const k of keys) { dir.x += MOVE[k][0]; dir.y += MOVE[k][1]; } if (keys.size) return;
@@ -67,10 +67,11 @@
     for (const e of list) {
       if (e.e === 'pick') { note(420 + (pitch = (pitch + 1) % 4) * 60, 0, 0.08); burst(e.x, e.y, A.HERB[e.t], 3); } else if (e.e === 'drop') { note(210, 0, 0.12, 0.08); burst(e.x, e.y, A.HERB[e.t], 4); } else if (e.e === 'take') note(620, 0, 0.1); else if (e.e === 'give') { note(520, 0, 0.14); note(780, 0.08, 0.2); burst(e.x, e.y, A.HERB[e.t], 10); } else if (e.e === 'healed') { note(659, 0, 0.2, 0.04); note(880, 0.1, 0.3, 0.04); pop(e.x, e.y - 40, '♥', '#ff9c8a'); } else if (e.e === 'call') { [523, 659, 988].forEach((f, i) => note(f, i * 0.08, 0.25)); pop(e.x, e.y - 60, `+${e.n}`, '#ffe08a'); burst(e.x, e.y, '#ffd98a', 16); } else if (e.e === 'tidy') { note(330, 0, 0.1, 0.05); burst(e.x, e.y, '#fff', 6); } else if (e.e === 'coins') { note(990, 0, 0.09); note(1320, 0.05, 0.14); pop(e.x, e.y - 30, `+${e.n}`, '#ffe08a'); } else if (e.e === 'pay') { if (clock - payAt > 0.07) { payAt = clock; note(700 + Math.random() * 120, 0, 0.05, 0.03); } } else if (e.e === 'built') {
         [392, 523, 659, 784].forEach((f, i) => note(f, i * 0.09, 0.35)); burst(e.x, e.y, '#ffe08a', 26); paint(); store(); const p = C.PLOTS[e.id]; toast(p.who ? t(p.who) : e.id === 'bell' ? t('Колокол зазвонил на весь город!') : e.id === 'bridge' ? t('Мост починен, в город возвращаются люди. Можно остаться и лечить дальше.') : `${t('Готово')}: ${t(p.name)}`); if (e.id === 'bell' || e.id === 'bridge') { ring = 12; for (let i = 0; i < 6; i++) note(262, i * 1.6, 2.4, 0.1, 'sine'); }
-      } else if (e.e === 'street') { [330, 415, 494, 659].forEach((f, i) => note(f, i * 0.16, 0.6)); toast(t('Туман отступил: ещё одна улица ожила.')); }
+      } else if (e.e === 'found') { [659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.3)); burst(e.x, e.y, '#f58fb0', 18); toast(t('Нашлось! Отнеси: {name}', { name: t(Story.NAMES[e.id]) })); store(); } else if (e.e === 'street') { [330, 415, 494, 659].forEach((f, i) => note(f, i * 0.16, 0.6)); toast(t('Туман отступил: ещё одна улица ожила.')); }
     }
   }
 
+  let cat = null;
   const homeLit = (i) => Math.max(s.lit[i], C.HOUSES[i].street >= 0 ? litAt[C.HOUSES[i].street] : C.has(s, 'bridge') ? 1 : 0);
   function draw(dt) {
     cx += (s.x - cx) * Math.min(1, dt * 7); cy += (s.y - 20 - cy) * Math.min(1, dt * 7); const hw = vw / 2 / z, hh = vh / 2 / z; cx = Math.max(hw, Math.min(C.W - hw, cx)); cy = Math.max(hh - 60 / z, Math.min(C.H - hh + (vw < 700 ? 70 / z : 0), cy)); if (hw * 2 > C.W) cx = C.W / 2;
@@ -82,6 +83,10 @@
     C.BEDS.forEach((q, i) => { if (!C.bedOpen(s, i)) return; const p = s.sick.find((r) => r.bed === i && (r.at === 'bed' || r.at === 'heal')); at(q.x, q.y, () => { A.bed(g, s.beds[i].dirty > 0, p, clock, p && p.at === 'heal' ? 1 : 0); const n = Math.min(6, Math.ceil(s.beds[i].coins / 5)); for (let j = 0; j < n; j++) A.coin(g, -14 + (j % 3) * 14, 46 - Math.floor(j / 3) * 7); }, { sort: q.y + 22 }); });
     for (const p of s.sick) if (p.at !== 'bed' && p.at !== 'heal') at(p.x, p.y, () => A.person(g, p.look, clock + p.id, p.walk, p.at !== 'home', p.t), { flip: p.dir });
     for (const id of Object.keys(s.helpers)) { const q = s.helpers[id]; at(q.x, q.y, () => A.helper(g, id, clock, q.walk, q.bag), { flip: q.dir }); }
+    // what they have lost lies where it was dropped; the cat follows Till; the table waits in the yard
+    for (const id of Object.keys(s.quest)) { const f = C.wish(s, id).need.find; if (f && !s.quest[id].found) at(f[0], f[1], () => { const k = calm ? 0.5 : 0.5 + Math.sin(clock * 3) * 0.5; O(g, `rgba(255,214,102,${0.16 + k * 0.16})`, 0, -6, 26 + k * 6, 20 + k * 4); A.thing(g, id); }); }
+    if (C.perk(s, 'till', 2) && s.helpers.till) { const q = s.helpers.till; cat = cat || { x: q.x - 40, y: q.y, dir: 1 }; const dx = q.x - cat.x, dy = q.y + 6 - cat.y, d = Math.hypot(dx, dy), go = d > 44; if (go) { const v = Math.min(d - 40, 165 * dt); cat.x += dx / d * v; cat.y += dy / d * v; cat.dir = Math.sign(dx) || 1; } at(cat.x, cat.y, () => A.cat(g, clock, go), { flip: cat.dir }); }
+    if (C.perk(s, 'agata', 2)) at(745, 655, () => A.supper(g));
     at(500, 735, () => A.well(g)); at(500, 118, () => A.tower(g, C.has(s, 'bell') ? ring > 0 : null, clock)); at(s.x, s.y, () => A.healer(g, clock, s.walk, s.bag), { flip: s.dir || 1 });
     const n = C.streets(s); litAt = litAt.map((v, i) => Math.min(1, v + (i < n ? dt * 0.5 : 0))); C.HOUSES.forEach((h, i) => at(h.x, h.y, () => A.house(g, i, homeLit(i) > 0.5)));
     for (const [x, y] of [[572, 500], [905, 660], [610, 830], [905, 390]]) at(x, y, () => A.tree(g, false)); for (const [x, y] of [[20, 300], [982, 520], [30, 1560], [965, 1250], [20, 1250]]) at(x, y, () => A.tree(g, n < 6)); for (const x of [78, 430, 590, 745, 905]) at(x, x % 2 ? 1868 : 1874, () => (x < 500 ? A.willow(g) : A.tree(g, !C.has(s, 'quay'))));
@@ -96,24 +101,50 @@
     const deep = !C.has(s, 'gate') ? 1060 : !C.has(s, 'market') ? 1225 : !C.has(s, 'quay') ? 1625 : 0; if (deep) { const gr = g.createLinearGradient(0, deep, 0, deep + 170); gr.addColorStop(0, 'rgba(92,100,128,0)'); gr.addColorStop(1, 'rgba(78,86,114,1)'); g.fillStyle = gr; g.fillRect(-200, deep, C.W + 400, C.H - deep + 300); for (let k = 0; k < 9; k++) cloud(k * 125 + Math.sin(clock * 0.25 + k) * 40, deep + 60 + (k % 3) * 30, 130, 46, 0.3); }
 
     // over everything: what the sick ask for, progress, the way
-    C.BEDS.forEach((q, i) => { const w = C.wants(s, i); if (w >= 0) ask(q.x, q.y - 58, i, w); if (s.beds[i].dirty > 0 && s.beds[i].dirty < C.TIDY) bar(q.x, q.y - 54, 1 - s.beds[i].dirty / C.TIDY, '#fff'); const p = s.sick.find((r) => r.bed === i && r.at === 'heal'); if (p) bar(q.x, q.y - 54, 1 - p.left / C.HEAL, '#7fe0a0'); });
+    C.BEDS.forEach((q, i) => { const w = C.wants(s, i); if (w >= 0) ask(q.x, q.y - 58, i, w); if (s.beds[i].dirty > 0 && s.beds[i].dirty < C.TIDY) bar(q.x, q.y - 54, 1 - s.beds[i].dirty / C.TIDY, '#fff'); const p = s.sick.find((r) => r.bed === i && r.at === 'heal'); if (p) bar(q.x, q.y - 54, 1 - p.left / (p.full || C.HEAL), '#7fe0a0'); });
     for (const c of s.calls) { const h = C.HOUSES[c.house]; ask(h.x, h.y - 82, c.house, c.t); }
     // a pot for two herbs shows which one it lacks
     C.POTS.forEach((p, i) => { const need = C.KINDS[i].herbs; if (need.length > 1 && C.kindOpen(s, i)) need.forEach((h, k) => { const x = p.x - 18 + k * 36; R(g, '#261c2acc', x - 15, p.y - 82, 30, 28, 8); g.save(); g.translate(x, p.y - 59); g.globalAlpha = s.pots[i].in[h] ? 1 : 0.4; A.herb(g, h); g.restore(); label(String(s.pots[i].in[h] || 0), x + 11, p.y - 56, 11, '#fff'); }); });
     C.POTS.forEach((p, i) => { if (s.pots[i].brew > 0) bar(p.x, p.y - 42, 1 - s.pots[i].brew / C.BREW, A.HERB[p.t]); });
     for (let i = sparks.length - 1; i >= 0; i--) { const q = sparks[i]; q.a -= dt * 1.7; if (q.a <= 0) { sparks.splice(i, 1); continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; g.globalAlpha = q.a; O(g, q.color, q.x, q.y, 3); }
     for (let i = pops.length - 1; i >= 0; i--) { const q = pops[i]; q.a -= dt * 0.8; q.y -= dt * 34; if (q.a <= 0) { pops.splice(i, 1); continue; } g.globalAlpha = Math.min(1, q.a * 2); label(q.text, q.x, q.y, 20, q.color); } g.globalAlpha = 1;
+    for (const id of Object.keys(s.helpers)) { const m = C.mood(s, id), q = s.helpers[id]; if (m) heart(q.x, q.y - 66 + (calm ? 0 : Math.sin(clock * 3) * 3), m === 'done'); }
+    const e = scene ? null : C.errand(s); if (e) { const to = C.route(s, e), dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); if (Math.hypot(e.x - s.x, e.y - s.y) > 150 && d > 8) { g.save(); g.translate(s.x + dx / d * 88, s.y - 24 + dy / d * 88); g.rotate(Math.atan2(dy, dx) - Math.PI / 2); g.scale(0.85, 0.85); P(g, '#33262a', 'M-15 -10H15L0 18Z'); P(g, '#f58fb0', 'M-10 -7H10L0 12Z'); g.restore(); } }
     const h = C.hint(s); if (h && Math.hypot(h.x - s.x, h.y - s.y) > 30) { const y = h.y - 74 + (calm ? 0 : Math.sin(clock * 5) * 6); g.save(); g.translate(h.x, y - (h.why === 'give' ? 26 : h.why === 'call' ? 58 : 0)); P(g, '#33262a', 'M-15 -19H15L0 9Z'); P(g, '#ffd566', 'M-10 -16H10L0 4Z'); g.restore(); const to = C.route(s, h), dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); if (Math.hypot(h.x - s.x, h.y - s.y) > 150 && d > 8) { g.save(); g.translate(s.x + dx / d * 48, s.y - 18 + dy / d * 48); g.rotate(Math.atan2(dy, dx)); P(g, '#33262a', 'M-7 -11L15 0L-7 11Z'); P(g, '#ffd566', 'M-4 -7L10 0L-4 7Z'); g.restore(); } }
     if (stick && stick.on) { g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalAlpha = 0.35; O(g, '#fff', stick.x, stick.y, 46); g.globalAlpha = 0.8; O(g, '#fff', stick.px, stick.py, 21); g.globalAlpha = 1; }
     return h;
   }
   function cloud(x, y, w, h, a) { g.fillStyle = `rgba(140,150,176,${a})`; g.beginPath(); g.ellipse(x, y, w, h, 0, 0, 7); g.fill(); }
   function ask(x, y, i, w) { y += calm ? 0 : Math.sin(clock * 3 + i) * 2; g.save(); g.translate(x, y); R(g, '#fff7e2', -17, -29, 34, 32, 11); P(g, '#fff7e2', 'M-5 2H5L0 9Z'); g.translate(0, -1); g.scale(1.15, 1.15); A.potion(g, w); g.restore(); }
+  // somebody wants to talk: an empty heart asks, a full one waits for the news
+  function heart(x, y, full) { g.save(); g.translate(x, y); R(g, '#fff7e2', -16, -16, 32, 29, 11); P(g, '#fff7e2', 'M-5 11H5L0 19Z'); const d = 'M0 8C-16 -3 -8 -14 0 -6C8 -14 16 -3 0 8Z'; if (full) P(g, '#e0527f', d); S(g, '#e0527f', 2.6, d); g.restore(); }
   function label(text, x, y, size, color) { g.font = `800 ${size}px "Trebuchet MS", system-ui, sans-serif`; g.textAlign = 'center'; g.lineWidth = size / 4; g.strokeStyle = '#261c2a'; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y); }
   function bar(x, y, k, c) { R(g, '#261c2acc', x - 23, y, 46, 8, 4); if (k > 0.06) R(g, c, x - 21, y + 2, 42 * Math.min(1, k), 4, 2); }
   function plot(id) {
     const p = C.PLOTS[id], full = C.cost(s, id), paid = s.paid[id] || 0, ok = s.coins >= full - paid; g.save(); g.translate(p.x, p.y); g.globalAlpha = 0.9; O(g, ok ? '#ffd56640' : '#1f1a2a66', 0, 0, 38, 24); g.lineWidth = 3; g.setLineDash([9, 7]); g.strokeStyle = ok ? '#ffd566' : '#cfc3e0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, 0, 7); g.stroke(); g.setLineDash([]);
     if (paid) { g.lineWidth = 5; g.strokeStyle = '#7fe0a0'; g.beginPath(); g.ellipse(0, 0, 38, 24, 0, -Math.PI / 2, -Math.PI / 2 + paid / full * 6.283); g.stroke(); } g.globalAlpha = 1; A.coin(g, -17, -1, 6.5); label(String(full - paid), 8, 6, 17, ok ? '#ffe9a8' : '#e6dff0'); label(t(p.name), 0, 42, 13, '#f3ecff'); g.restore();
+  }
+
+  // ---- conversations: only when asked for; the hospital holds still meanwhile ----
+  let scene = null, beside = null;
+  const whoNear = () => Object.keys(s.helpers).filter((id) => C.mood(s, id) && Math.hypot(s.helpers[id].x - s.x, s.helpers[id].y - s.y) < 100).sort((a, q) => Math.hypot(s.helpers[a].x - s.x, s.helpers[a].y - s.y) - Math.hypot(s.helpers[q].x - s.x, s.helpers[q].y - s.y))[0] || null;
+  function portrait(who) { const f = $('face').getContext('2d'); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, 192, 192); f.lineCap = f.lineJoin = 'round'; f.translate(who === 'me' ? 84 : 96, who === 'me' ? 218 : 226); f.scale(3.7, 3.7); if (who === 'me') A.healer(f, 0, false, []); else A.helper(f, who, 0, false, []); }
+  function speak() {
+    const { id, how, q } = scene, lines = q[how], [who, text] = lines[scene.i], end = scene.i === lines.length - 1, w = who === 'me' ? 'me' : id; portrait(w); $('who').textContent = t(Story.NAMES[w]); $('line').textContent = t(text);
+    $('gift').hidden = !end; if (end) $('gift').textContent = t(how === 'ask' ? q.task : q.perk); $('on').textContent = t(!end ? 'Дальше' : how === 'ask' ? 'Помогу' : 'Закрыть'); note(w === 'me' ? 247 : 330, 0, 0.12, 0.04);
+  }
+  function talk() { if (scene || !beside) return; unlock(); scene = { id: beside, how: C.mood(s, beside), q: C.wish(s, beside), i: 0 }; keys.clear(); stick = goal = null; $('talk').hidden = $('hint').hidden = $('toast').hidden = true; $('scene').hidden = false; speak(); $('on').focus({ preventScroll: true }); }
+  function shut() { scene = null; $('scene').hidden = true; $('hint').hidden = false; last = performance.now(); cv.focus({ preventScroll: true }); }
+  $('talk').onclick = talk;
+  $('on').onclick = () => {
+    if (!scene) return; if (++scene.i < scene.q[scene.how].length) return speak(); const { id, how } = scene, at = s.helpers[id];
+    if (how === 'ask') C.agree(s, id); else if (C.thank(s, id)) { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.1, 0.4)); burst(at.x, at.y, '#f58fb0', 26); } store(); shut();
+  };
+  addEventListener('keydown', (e) => { if (scene) { if (e.code === 'Escape') shut(); } else if ((e.code === 'KeyE' || (e.code === 'Enter' && document.activeElement === cv)) && beside && !e.repeat) { e.preventDefault(); talk(); } });
+  function wishes() {
+    const now = Object.keys(s.quest).map((id) => ({ id, p: C.progress(s, id), q: C.wish(s, id) })).sort((a, q) => (q.p.n >= q.p.of) - (a.p.n >= a.p.of)).slice(0, 3).map(({ id, p, q }) => (p.n >= p.of ? t('Вернись: {name}', { name: t(Story.NAMES[id]) }) : t(q.task) + (p.of > 1 ? ` ${p.n}/${p.of}` : '')));
+    if (now.join('|') !== $('wishes').dataset.now) { $('wishes').dataset.now = now.join('|'); $('wishes').replaceChildren(...now.map((x) => { const li = document.createElement('li'); li.textContent = x; return li; })); }
+    beside = scene ? null : whoNear(); $('talk').hidden = !beside; if (beside) put($('talk'), t('Поговорить: {name}', { name: t(Story.NAMES[beside]) }));
   }
 
   // ---- the words ----
@@ -125,8 +156,8 @@
     put($('hint'), !moved ? t('Тяни пальцем или мышью, чтобы идти. Остальное лекарь делает сам.') : h ? t(WHY[h.why]) : t('Всё сделано. Подожди следующего больного.')); if (clock > toastAt) $('toast').hidden = true;
   }
   function tick(now) {
-    requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return; clock += dt; ring = Math.max(0, ring - dt); steer(dt); if (dir.x || dir.y) moved = true;
-    react(C.step(s, dir, dt)); const h = draw(dt); if (now - slow > 120) { slow = now; words(h); } if (now - kept > 3000) { kept = now; store(); }
+    requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return; clock += dt; ring = Math.max(0, ring - dt); if (scene) { draw(0); return; } steer(dt); if (dir.x || dir.y) moved = true;
+    react(C.step(s, dir, dt)); const h = draw(dt); if (now - slow > 120) { slow = now; words(h); wishes(); } if (now - kept > 3000) { kept = now; store(); }
   }
   addEventListener('pagehide', store); addEventListener('resize', resize); const mute = () => $('btn-sound').setAttribute('aria-pressed', String(sound)); $('btn-sound').onclick = () => { sound = !sound; try { localStorage.setItem('healer.audio', sound ? '1' : '0'); } catch { /* private mode */ } unlock(); mute(); note(660); };
   if (s.healed) moved = true; I18n.translateDOM(); $('tools').append(I18n.toggle('tool'), GameNav.home('tool')); mute(); resize(); paint();

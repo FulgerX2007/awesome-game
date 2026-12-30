@@ -49,6 +49,18 @@ async function run(browser, base, phone) {
   await ctx.close();
 }
 
+// A helper asks, the wish is taken and kept; a fulfilled one is thanked for and gives its gift.
+async function story(browser, base, phone) {
+  const tag = phone ? 'phone' : 'desktop', built = { bed2: 1, bed3: 1, herbalist: 1, ward2: 1 }, { HELPERS } = require('../../web/healer/core.js');
+  for (const [name, extra, lines, ok] of [['a wish is taken', {}, 3, (q) => q && q.quest.herbalist], ['a wish is thanked for', { quest: { herbalist: { base: 0, found: 1 } } }, 3, (q) => q && q.bond.herbalist === 1 && !q.quest.herbalist]]) {
+    const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify({ ...HELPERS.herbalist, coins: 0, healed: 5, built, ...extra })]);
+    await page.goto(`${base}/healer/?lang=${phone ? 'ro' : 'ru'}`); const press = (id) => (phone ? page.tap(id) : page.click(id)); await press('#talk');
+    for (let i = 0; i < lines; i++) { check(await page.evaluate(() => { const r = document.getElementById('scene').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), `${tag}: ${name}, line ${i + 1} fits`); await press('#on'); }
+    check(await page.isHidden('#scene') && ok(await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)), `${tag}: ${name}`); check(await page.evaluate(() => I18n.missing.size === 0) && !errors.length, `${tag}: ${name}, no errors`, errors); await ctx.close();
+  }
+}
+
 (async () => {
   let server, browser;
   try {
@@ -56,7 +68,7 @@ async function run(browser, base, phone) {
     server = spawn('go', ['run', '.', '-addr', `127.0.0.1:${port}`, '-data', ''], { cwd: path.join(__dirname, '..', '..'), detached: true, stdio: ['ignore', 'ignore', 'inherit'] });
     if (!await until(() => fetch(`${base}/healthz`).then((r) => r.ok).catch(() => false), 60000)) throw new Error('the server did not start');
     browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
-    await Promise.all([run(browser, base, false), run(browser, base, true)]);
+    await Promise.all([run(browser, base, false), run(browser, base, true), story(browser, base, false), story(browser, base, true)]);
   } catch (e) { console.error(e); failures.push(String(e)); } finally {
     if (browser) await browser.close();
     if (server) try { process.kill(-server.pid); } catch { /* already gone */ }
