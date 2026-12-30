@@ -5,18 +5,35 @@ const assert = require('node:assert/strict');
 const C = require('../../web/healer/core.js');
 
 const STILL = { x: 0, y: 0 };
-function bot(s, pause = 0) { const to = C.hint(s); if (!to) return STILL; const dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); return d < 14 || pause ? STILL : { x: dx / d, y: dy / d }; }
+function bot(s, pause = 0) { const goal = C.hint(s); if (!goal) return STILL; const to = C.route(s, goal); const dx = to.x - s.x, dy = to.y - s.y, d = Math.hypot(dx, dy); return d < 14 || pause ? STILL : { x: dx / d, y: dy / d }; }
 function play(s, seconds, stop = () => false, log) { const dt = 1 / 20; for (let t = 0; t < seconds; t += dt) { for (const e of C.step(s, bot(s), dt)) if (log) log(e, t); if (stop(s)) return t; } return Infinity; }
 
 test('following the hint heals the first person within half a minute', () => {
   const s = C.newState(); assert.ok(play(s, 60, (q) => q.healed === 1) < 30); assert.ok(play(s, 60, (q) => q.built.bed2) < 60);
 });
 
-test('the hint leads through the whole game, the bell rings in 8 to 25 minutes', () => {
-  const s = C.newState(), when = [], t = play(s, 2400, (q) => q.built.bell, (e, at) => { if (e.e === 'built') when.push(`${e.id} ${Math.floor(at / 60)}:${String(Math.floor(at % 60)).padStart(2, '0')}`); });
-  if (process.env.LOG) console.log(when.join(', '), Math.round(t), s.healed);
-  assert.ok(t > 480 && t < 1500, `${t} s`);
+test('the hint leads through the whole game: gate, city, bell, bridge', () => {
+  const s = C.newState(), when = [], at = {}; let calls = 0;
+  const t = play(s, 3600, (q) => q.built.bridge, (e, sec) => { if (e.e === 'call') calls++; if (e.e === 'built') { at[e.id] = sec; when.push(`${e.id} ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`); } });
+  if (process.env.LOG) console.log(when.join(', '), Math.round(t), s.healed, calls, Math.round(s.x), Math.round(s.y), JSON.stringify(C.hint(s)), JSON.stringify(s.bag), s.coins);
+  assert.ok(at.gate < 420, 'the gate opens early'); assert.ok(calls > 10); assert.ok(t > 1080 && t < 2700, `${t} s`);
   assert.equal(C.streets(s), C.STREETS.length);
+});
+
+test('the wall lets through only at the gate, and only when it is open', () => {
+  const walk = (s, dir) => { for (let i = 0; i < 200; i++) C.step(s, dir, 0.05); return s; };
+  const shut = C.newState(); shut.x = 500; shut.y = 800; assert.ok(walk(shut, { x: 0, y: 1 }).y <= 850);
+  for (const [x, city] of [[500, true], [300, false]]) { const s = C.newState(); s.built = { gate: 1 }; s.x = x; s.y = 800; assert.equal(walk(s, { x: 0, y: 1 }).y > C.CITY, city); }
+});
+
+test('the brew of two herbs needs both', () => {
+  const s = C.newState(); s.built = { fever: 1, worm: 1 }; s.pots[4].in = { 3: 2 }; for (let i = 0; i < 100; i++) C.step(s, STILL, 0.05); assert.equal(s.pots[4].ready, 0);
+  s.pots[4].in[4] = 1; for (let i = 0; i < 100; i++) C.step(s, STILL, 0.05); assert.deepEqual([s.pots[4].ready, s.pots[4].in[3], s.pots[4].in[4]], [1, 1, 0]);
+});
+
+test('a call is answered at the door and lights the house', () => {
+  const s = C.newState(); s.built = { bed2: 1, bed3: 1, herbalist: 1, ward2: 1, gate: 1 }; s.calls = [{ house: 2, t: 0 }]; s.bag = [{ k: 'potion', t: 0 }]; s.x = C.HOUSES[2].x; s.y = C.HOUSES[2].y + 26; C.step(s, STILL, 0.05);
+  assert.deepEqual([s.healed, s.lit[2], s.bag.length, s.coins], [1, 1, 0, 30]); assert.equal(C.normalize(JSON.parse(JSON.stringify(C.pack(s)))).lit[2], 1);
 });
 
 test('the sick wait for ever, nothing is lost while the player stands still', () => {
@@ -25,7 +42,7 @@ test('the sick wait for ever, nothing is lost while the player stands still', ()
 });
 
 test('with all helpers the hospital runs by itself', () => {
-  const s = C.newState(); for (const id of Object.keys(C.PLOTS)) if (id !== 'bell') s.built[id] = 1;
+  const s = C.newState(); for (const id of Object.keys(C.PLOTS)) if (id !== 'bell' && id !== 'bridge') s.built[id] = 1;
   for (let i = 0; i < 20 * 120; i++) C.step(s, STILL, 0.05);
   assert.ok(s.healed > 15 && s.coins > 0, `${s.healed} healed, ${s.coins} coins`);
 });

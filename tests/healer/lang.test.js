@@ -20,7 +20,7 @@ function untranslated(keys) {
 const read = (f) => fs.readFileSync(path.join(WEB, 'healer', f), 'utf8');
 
 test('plots, herbs and the stories of the helpers are translated', () => {
-  assert.deepEqual(untranslated([...C.KINDS.map((k) => k.name), ...Object.values(C.PLOTS).flatMap((p) => [p.name, p.who]).filter(Boolean)]), []);
+  assert.deepEqual(untranslated([...C.HERBS, ...Object.values(C.PLOTS).flatMap((p) => [p.name, p.who]).filter(Boolean)]), []);
 });
 
 test('the page is translated: text and labels', () => {
