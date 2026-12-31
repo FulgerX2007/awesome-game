@@ -22,7 +22,8 @@
   // Stands a sprite with its foot on (0, 0).
   function put(g, name, k = 1) { const [x, y, w, h, fx, fy, u] = F[name]; g.drawImage(sheet, x, y, w, h, -fx * u * k, -fy * u * k, w * u * k, h * u * k); }
   const herb = (g, t) => put(g, 'herb_0' + (t + 1)), potion = (g, t) => put(g, 'potion_0' + (t + 1));
-  const item = (g, q) => (q.k === 'herb' ? herb(g, q.t) : potion(g, q.t));
+  const GOOD = ['wheat', 'flour', 'bread', 'veg', 'soup'], good = (g, t) => put(g, 'good_' + GOOD[t]);
+  const item = (g, q) => (q.k === 'good' ? good : q.k === 'herb' ? herb : potion)(g, q.t);
   const shade = (g, r = 17) => O(g, 'rgba(8,10,24,.35)', 0, 0, r, r * 0.34);
   // One pose is drawn for each; walking is a hop and a sway.
   function stand(g, name, t, walk, bag = []) {
@@ -48,9 +49,14 @@
     for (let i = 0; i < Math.min(5, ready); i++) { g.save(); g.translate(-28 + i * 14, 38); potion(g, t); g.restore(); }
   }
   function patch(g, t, n) { const name = 'garden_0' + (t + 1); g.save(); g.translate(0, 26); shade(g, 50); put(g, n > 2 ? name : n ? name + '_half' : 'garden_empty'); g.restore(); }
+  function field(g, t, n) { g.save(); g.translate(0, 26); if (t) shade(g, 50); put(g, 'field_' + GOOD[t] + (n > 2 ? '' : n ? '_half' : '_empty')); g.restore(); }
+  // The people who took over the crafts look like those who were healed.
+  const CREW = { miller: 2, baker: 1, trader: 0 }, crew = (g, id, t, walk, bag) => stand(g, guest(CREW[id], false), t, walk, bag);
   function coin(g, x, y, r = 6) { O(g, '#a8701a', x, y + 1, r, r * 0.9); O(g, '#f7c948', x, y, r, r * 0.86); O(g, '#ffe695', x - r * 0.2, y - r * 0.2, r * 0.45, r * 0.35); }
   // Each house has its own look, in ruins until somebody there is well again.
   const HOMES = ['cottage', 'townhouse', 'townhouse', 'cottage', 'bakery', 'barn', 'cottage', 'cottage', 'barn', 'townhouse', 'townhouse', 'cottage', 'greenhouse', 'infirmary', 'bakery', 'townhouse', 'mill', 'cottage', 'townhouse', 'barn'];
+  const SHOP = { mill: 'mill', bakery: 'bakery', kitchen: 'townhouse', garden: 'greenhouse' };
+  function shop(g, id, open) { shade(g, 58); put(g, SHOP[id] + (open ? '' : '_ruin')); }
   function house(g, i, lit) { g.save(); if (i % 5 > 2 && HOMES[i] !== 'infirmary') g.scale(-1, 1); shade(g, 54); put(g, HOMES[i] + (lit ? '' : '_ruin')); g.restore(); }
   function tree(g, dead, kind = 'green') { shade(g, 24); put(g, dead ? 'tree_bare' : 'tree_' + kind); }
   function thingOf(g, name, r) { if (r) shade(g, r); put(g, name); }
@@ -64,5 +70,5 @@
   // The chapel holds the bell: whole once the bell is up, and it rings with circles.
   function chapel(g, whole, ring, t) { shade(g, 60); put(g, whole ? 'chapel' : 'chapel_ruin'); if (ring) for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i / 3) % 1; g.strokeStyle = `rgba(255,224,138,${0.7 * (1 - k)})`; g.lineWidth = 2; g.beginPath(); g.arc(4, -88, 14 + k * 46, 0, TAU); g.stroke(); } }
 
-  root.HealerArt = { load, ground, P, S, O, R, HERB, herb, potion, healer, person, helper, face, bed, pot, patch, coin, house, tree, rubble, chapel, thing, thingOf, cat, supper };
+  root.HealerArt = { load, ground, P, S, O, R, HERB, herb, potion, healer, person, helper, face, bed, pot, patch, field, good, crew, shop, coin, house, tree, rubble, chapel, thing, thingOf, cat, supper };
 })(self);

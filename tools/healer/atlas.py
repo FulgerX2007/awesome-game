@@ -20,6 +20,8 @@ SCALE = {
     'bed_made': 0.45, 'bed_unmade': 0.45, 'cauldron': 0.44, 'stall_potions': 0.5, 'bookcase': 0.33, 'cabinet': 0.33,
     'garden_empty': 0.32, **{f'garden_0{i}_half': 0.32 for i in range(1, 6)}, **{'lost_' + n: 0.12 for n in ('knife', 'music_box', 'book', 'keys', 'flute')},
     **{'cat_' + n: 0.125 for n in ('walk_1', 'walk_2', 'sit', 'sleep')}, 'supper': 0.21,
+    **{'good_' + n: 0.088 for n in ('wheat', 'flour', 'bread', 'veg', 'soup')}, **{f'field_{n}{v}': 0.32 for n in ('wheat', 'veg') for v in ('', '_half', '_empty')},
+    'market_stall': 0.5, 'market_stall_ruin': 0.5, 'banner': 0.45, 'fence': 0.4,
     **{b + v: TOWN for b in ('infirmary', 'cottage', 'townhouse', 'bakery', 'barn', 'mill', 'greenhouse') for v in ('', '_ruin')}, 'chapel': 0.5, 'chapel_ruin': 0.5,
     'tree_green': 0.52, 'tree_bare': 0.52, 'tree_blossom': 0.55, 'bush_green': 0.4, 'bush_violet': 0.4, 'rock_small': 0.4, 'rock_large': 0.4,
     'well': 0.58, 'fountain': 0.68, 'lamp': 0.5, 'barrels': 0.36, 'signpost': 0.42, 'pillar_left': 0.62, 'pillar_right': 0.62,

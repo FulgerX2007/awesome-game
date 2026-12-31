@@ -52,6 +52,8 @@ DRAWN = {
     '12_infirmary.png': {'infirmary': (0, 0, 340, 270), 'infirmary_ruin': (340, 0, 300, 270)},
     '13_cat.png': {n: (i * 400, 0, 400, 400) for i, n in enumerate(('cat_walk_1', 'cat_walk_2', 'cat_sit', 'cat_sleep'))},
     '14_supper.png': {'supper': (0, 0, 1000, 500)},
+    '23_goods.png': {f'good_{n}': (i * 320, 0, 320, 320) for i, n in enumerate(('wheat', 'flour', 'bread', 'veg', 'soup'))},
+    '24_fields.png': {n: (i * 340, 0, 340, 330) for i, n in enumerate(('field_wheat', 'field_wheat_half', 'field_wheat_empty', 'field_veg', 'field_veg_half', 'field_veg_empty'))},
 }
 TEXTURES = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water')
 FACES = {'healer': (13, 13), 'marta': (455, 13), 'ana': (898, 13), 'luca': (1341, 13), 'toma': (13, 455), 'til': (455, 455), 'agata': (898, 455), 'cat': (1341, 455)}

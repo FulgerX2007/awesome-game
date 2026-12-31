@@ -1771,6 +1771,193 @@
     399,
     404
    ]
+  },
+  "good_wheat": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    69,
+    17,
+    251,
+    290
+   ],
+   "size": [
+    182,
+    273
+   ],
+   "foot": [
+    90,
+    267
+   ]
+  },
+  "good_flour": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    383,
+    54,
+    577,
+    281
+   ],
+   "size": [
+    194,
+    227
+   ],
+   "foot": [
+    96,
+    221
+   ]
+  },
+  "good_bread": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    679,
+    86,
+    922,
+    234
+   ],
+   "size": [
+    243,
+    148
+   ],
+   "foot": [
+    120,
+    142
+   ]
+  },
+  "good_veg": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    1008,
+    47,
+    1235,
+    259
+   ],
+   "size": [
+    227,
+    212
+   ],
+   "foot": [
+    113,
+    206
+   ]
+  },
+  "good_soup": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    1322,
+    25,
+    1558,
+    276
+   ],
+   "size": [
+    236,
+    251
+   ],
+   "foot": [
+    117,
+    244
+   ]
+  },
+  "field_wheat": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    6,
+    87,
+    334,
+    314
+   ],
+   "size": [
+    328,
+    227
+   ],
+   "foot": [
+    163,
+    221
+   ]
+  },
+  "field_wheat_half": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    346,
+    88,
+    674,
+    314
+   ],
+   "size": [
+    328,
+    226
+   ],
+   "foot": [
+    163,
+    220
+   ]
+  },
+  "field_wheat_empty": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    686,
+    178,
+    1014,
+    314
+   ],
+   "size": [
+    328,
+    136
+   ],
+   "foot": [
+    163,
+    130
+   ]
+  },
+  "field_veg": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1040,
+    78,
+    1340,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "field_veg_half": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1380,
+    78,
+    1680,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "field_veg_empty": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1720,
+    78,
+    2020,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
   }
  },
  "tiles": {

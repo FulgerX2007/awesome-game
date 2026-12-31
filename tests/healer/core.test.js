@@ -91,6 +91,35 @@ test('a wish: asked once, counted from the asking, thanked once, kept in the sav
   assert.ok(C.thank(back, 'herbalist') && !C.thank(back, 'herbalist') && C.perk(back, 'herbalist', 1)); assert.equal(C.mood(back, 'herbalist'), null, 'the next wish waits for the lavender');
 });
 
+test('the crafts: wheat becomes flour, bread and soup, and people buy it', () => {
+  const s = C.newState(); s.built = { market: 1, crafts: 1, mill: 1, stall: 1, bakery: 1, kitchen: 1, gate: 1 }; s.shops.mill.in[0] = 2; s.shops.kitchen.in = { 1: 1 }; for (let i = 0; i < 200; i++) C.step(s, STILL, 0.05);
+  assert.deepEqual([s.shops.mill.ready, s.shops.mill.in[0], s.shops.kitchen.ready], [2, 0, 0], 'soup needs vegetables too');
+  s.shops.kitchen.in[3] = 1; s.shops.bakery.in[1] = 1; for (let i = 0; i < 100; i++) C.step(s, STILL, 0.05); assert.deepEqual([s.shops.kitchen.ready, s.shops.bakery.ready], [2, 2]);
+  s.shelf = { 2: 3 }; for (let i = 0; i < 20 * 60; i++) C.step(s, STILL, 0.05); assert.deepEqual([s.shelf[2], s.till, s.stats.sold], [0, 3 * C.PRICE[2], 3], 'whoever wanted soup takes bread');
+  const back = C.normalize(JSON.parse(JSON.stringify(C.pack(s)))); assert.deepEqual([back.till, back.shops.mill.ready], [0, 0], 'a save without its buildings gives nothing');
+});
+
+test('the crew runs the quarter by itself, and the hospital still works', () => {
+  const s = C.newState(); for (const id of Object.keys(C.PLOTS)) if (id !== 'bridge') s.built[id] = 1; for (let i = 0; i < 20 * 180; i++) C.step(s, STILL, 0.05);
+  assert.ok(s.stats.sold > 25 && s.healed > 20, `${s.stats.sold} sold, ${s.healed} healed`); const back = C.normalize(JSON.parse(JSON.stringify(C.pack(s)))); assert.deepEqual([back.shelf, back.stats.sold], [Object.fromEntries(Object.entries(s.shelf).filter((q) => q[1])), s.stats.sold]);
+});
+
+test('the arrow leaves to the crew what the crew carries', () => {
+  const s = C.newState(); for (const id of Object.keys(C.PLOTS)) if (id !== 'bridge') s.built[id] = 1; s.x = 1400; s.y = 1400; for (let i = 0; i < 1200; i++) { const h = C.hint(s); assert.ok(!h || !['reap', 'fetch'].includes(h.why)); C.step(s, STILL, 0.05); }
+});
+
+test('soup makes the sick pay more', () => {
+  const run = (bag) => { const s = C.newState(); s.sick = [{ id: 0, look: 0, t: 0, at: 'bed', bed: 0, x: 150, y: 455 }]; s.x = 150; s.y = 501; s.bag = bag; let sum = 0; for (let i = 0; i < 80; i++) for (const e of C.step(s, STILL, 0.05)) if (e.e === 'coins') sum += e.n; return sum; };
+  const brew = { k: 'potion', t: 0 }; assert.equal(run([{ ...brew }]), 10); assert.equal(run([{ k: 'good', t: 4 }, { ...brew }]), 15);
+});
+
+test('the quarter is entered only by the arch, and only when it is open', () => {
+  for (const [y, open, east] of [[1330, true, true], [1330, false, false], [1450, true, false]]) { const s = C.newState(); s.built = { gate: 1, market: 1, ...(open ? { crafts: 1 } : {}) }; s.x = 940; s.y = y; for (let i = 0; i < 100; i++) C.step(s, { x: 1, y: 0 }, 0.05); assert.equal(s.x > C.EAST, east, `${y} ${open}`); }
+  // from every corner of the quarter the way leads home, and back
+  for (const from of [[1060, 1180], [1582, 1409], [1579, 1600], [1740, 1840], [1740, 1500], [1640, 1700], [1760, 1200], [1120, 1840]]) { const s = C.newState(); for (const id of ['gate', 'market', 'crafts']) s.built[id] = 1; [s.x, s.y] = from;
+    for (const goal of [{ x: 520, y: 640 }, { x: from[0], y: from[1] }]) { let i = 0; for (; i < 1200 && Math.hypot(goal.x - s.x, goal.y - s.y) > 25; i++) { const w = C.route(s, goal), d = Math.hypot(w.x - s.x, w.y - s.y) || 1; C.step(s, { x: (w.x - s.x) / d, y: (w.y - s.y) / d }, 0.05); } assert.ok(i < 1200, `${from} to ${goal.x},${goal.y}: stuck at ${s.x | 0},${s.y | 0}`); } }
+});
+
 test('coins are spent only after a second inside the circle', () => {
   const fresh = (x, y) => { const s = C.newState(); s.coins = 50; s.x = x; s.y = y; return s; }, p = C.PLOTS.bed2;
   const s = fresh(p.x, p.y); for (let i = 0; i < 19; i++) C.step(s, STILL, 0.05); assert.equal(s.coins, 50); for (let i = 0; i < 40; i++) C.step(s, STILL, 0.05); assert.ok(s.built.bed2);

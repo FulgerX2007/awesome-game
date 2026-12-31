@@ -1,7 +1,7 @@
 'use strict';
 // Draws the sheets that «The Healer» still lacked, in the manner of the approved ones: shapes with soft volume, and
 // parts of the approved sprites where they exist (the infirmary, the garden boxes, the head of the cat).
-//   node tools/healer/draw.cjs [10 11 12 13 14 15]     writes art/healer/drawn/*.png; 15 stands for all six textures
+//   node tools/healer/draw.cjs [10 11 12 13 14 15 23 24]     writes art/healer/drawn/*.png; 15 stands for all six textures
 // Needs Playwright with Chromium. Names and cells follow docs/concepts/healer-design-prompt-2.md, so a sheet made by
 // hand or by another tool can take the place of any of these.
 const fs = require('node:fs');
@@ -78,6 +78,31 @@ function supper() {
   return { file: '14_supper', w: 1000, h: 500, svg: [232, 398, 562, 728].map((x) => chair(x, 196, '#8f5a34', '#5f3820')).join('') + table + food + crimson + [270, 480, 690].map((x) => front(x, 404)).join('') };
 }
 
+// What the crafts quarter grows, grinds and bakes.
+function goods() {
+  const ear = (x, y, a, k = 1) => g(`translate(${x} ${y}) rotate(${a}) scale(${k})`, l('#c99a3a', 5, 'M0 0V130') + [0, 1, 2, 3].map((i) => e('#efbf4e', -9, 8 + i * 17, 9, 13, '', `transform="rotate(-24 -9 ${8 + i * 17})"`) + e('#dda53a', 9, 8 + i * 17, 9, 13, '', `transform="rotate(24 9 ${8 + i * 17})"`)).join('') + e('#f7d06a', 0, -8, 8, 14, ''));
+  const wheat = `<g filter="url(#s)">${[[84, 74, -26], [122, 50, -13], [160, 40, 0], [198, 50, 13], [236, 74, 26]].map(([x, y, a]) => ear(x, y, a, 1.12)).join('')}<path d="M112 296L146 196H174L208 296Q160 312 112 296Z" fill="#cf9f3c"/></g>` + l('#e6bf62', 4, 'M134 286L152 210M160 292V210M186 286L168 210') + r('#b23a48', 128, 190, 64, 22, 9, 's');
+  const flour = p('#e9dcc0', 'M82 128C50 190 52 280 92 294H228C268 280 270 190 238 128Q160 104 82 128Z', 'v') + p('#f4ead2', 'M92 118C70 70 104 58 126 76C140 50 180 50 194 76C216 58 250 70 228 118Q160 98 92 118Z', 'm') + l('#a8743c', 11, 'M90 124Q160 104 230 124', 's') + `<g transform="translate(160 172) scale(.62)" filter="url(#s)">${[-20, 0, 20].map((a) => g(`rotate(${a} 0 130)`, ear(0, 0, 0))).join('')}</g>`;
+  const bread = p('#b9702f', 'M34 214C24 132 100 92 164 92C234 92 300 136 286 214C278 250 44 252 34 214Z', 'v') + p('#dd9c50', 'M50 196C48 136 108 106 164 106C224 106 276 142 270 196C230 214 92 216 50 196Z', 'm') + l('#f8dfae', 13, 'M106 134L88 186M160 122L150 188M216 134L212 186', 's') + l('#f8dfae', 3, 'M66 228Q160 244 256 228', '', 'opacity=".5"');
+  const leaf = (x, y, a, k = 1) => g(`translate(${x} ${y}) rotate(${a}) scale(${k})`, p('#6da544', 'M0 0C-26 -30 -20 -74 0 -92C20 -74 26 -30 0 0Z', 's') + l('#43742f', 3, 'M0 -6V-76'));
+  const carrot = (x, y, a, c) => g(`translate(${x} ${y}) rotate(${a})`, leaf(-8, 6, -24, 0.8) + leaf(8, 6, 24, 0.8) + leaf(0, 6, 0, 0.95) + p(c, 'M-26 4C-24 -12 24 -12 26 4C26 50 8 112 0 128C-8 112 -26 50 -26 4Z', 'm') + l('#c25e1c', 3, 'M-20 26H-4M4 48H16M-12 70H0'));
+  const veg = carrot(96, 142, 24, '#ee8a35') + carrot(228, 142, -24, '#e67c2a') + carrot(162, 130, 0, '#f59a45') + cabbage(110, 244, 0.66) + cabbage(212, 246, 0.6);
+  const soup = l('#ffffff', 9, 'M124 96C108 72 140 60 126 34M168 90C152 66 184 54 170 28M212 96C196 72 228 60 214 34', '', 'opacity=".55"') + p('#9c5230', 'M36 158H284C284 226 240 270 208 278H112C80 270 36 226 36 158Z', 'v') + e('#bd6a40', 160, 158, 124, 36, 's') + e('#dd8c36', 160, 160, 106, 27, '') + e('#f0b35c', 124, 154, 20, 8, '') + e('#ee8a35', 176, 150, 13, 8, 's') + e('#ee8a35', 206, 166, 13, 8, 's') + e('#7fae58', 148, 170, 13, 6, 's') + e('#7fae58', 98, 166, 10, 5, 's') + e('#f6ecc8', 226, 152, 12, 6, 's') + r('#7c3d22', 116, 270, 88, 18, 7, 's');
+  return { file: '23_goods', w: 1600, h: 320, svg: [wheat, flour, bread, veg, soup].map((q, i) => g(`translate(${i * 320} 0)`, g('translate(16 10) scale(.9)', q))).join('') };
+}
+const cabbage = (x, y, k) => g(`translate(${x} ${y}) scale(${k})`, p('#5c9440', 'M-62 14C-78 -26 -40 -58 -20 -44C-8 -66 34 -62 38 -40C70 -44 78 0 58 20C48 46 -44 48 -62 14Z', 's') + p('#8fc062', 'M-40 14C-48 -20 -20 -44 2 -40C30 -42 48 -14 38 12C26 36 -28 36 -40 14Z', 's') + p('#b5d987', 'M-18 10C-24 -12 -6 -28 8 -24C26 -20 26 4 16 14C6 24 -12 22 -18 10Z', 's') + l('#dcefb8', 3, 'M-46 18Q-34 -10 -26 -22M44 16Q42 -8 32 -22'));
+
+// A strip of wheat and a box of vegetables: full, half taken, empty.
+function fields() {
+  const soil = p('#4a2c1a', 'M22 210Q14 192 40 184H300Q326 192 318 210L328 290Q326 308 300 308H40Q14 308 12 290Z', 'm') + [208, 238, 268, 296].map((y) => l('#6b4328', 9, `M34 ${y}Q170 ${y - 5} 306 ${y}`, 's')).join('');
+  const ear = (x, y, h, a) => g(`translate(${x} ${y}) rotate(${a})`, l('#a98a34', 3.4, `M0 0V${-h}`) + l('#8f9a3c', 3, `M0 ${-h * 0.35}q-9 -8 -11 -20`) + [0, 1, 2, 3].map((i) => e('#e9b844', -4.2, -h + i * 10, 4.8, 7, '', `transform="rotate(-24 -4.2 ${-h + i * 10})"`) + e('#d69c34', 4.2, -h + i * 10, 4.8, 7, '', `transform="rotate(24 4.2 ${-h + i * 10})"`)).join('') + e('#f8d673', 0, -h - 7, 4, 7, ''));
+  const wheat = (part) => soil + [222, 250, 278, 304].map((y, j) => `<g filter="url(#s)">${Array.from({ length: 16 }, (_, i) => { const x = 38 + i * 17.6 + (j % 2) * 7, k = Math.sin(i * 7.3 + j * 3.1); return part === 2 || (part === 1 && i < 8) ? ear(x, y, 104 + k * 11, k * 5) : l('#c9a24a', 4, `M${x} ${y}v-13M${x + 6} ${y}v-9`); }).join('')}</g>`).join('');
+  const [w] = size('garden_empty'), box = image('garden_empty', (340 - w) / 2, 330 - 24 - size('garden_empty')[1], w);
+  const top = (x, y) => g(`translate(${x} ${y})`, l('#5f9a3c', 5, 'M0 0C-4 -22 -16 -30 -22 -40M0 0C0 -26 0 -34 0 -52M0 0C4 -22 16 -30 22 -40', 's') + e('#ee8a35', 0, 2, 11, 7, 's'));
+  const all = [[96, 150, 0], [150, 146, 1], [204, 150, 0], [254, 148, 1], [78, 186, 1], [132, 190, 0], [190, 190, 1], [248, 190, 0]], veg = (n) => box + all.filter((q) => n === 2 || (n === 1 && q[0] < 170)).map(([x, y, c]) => (c ? top(x, y) : cabbage(x, y - 8, 0.44))).join('');
+  return { file: '24_fields', w: 2040, h: 330, svg: [wheat(2), wheat(1), wheat(0), veg(2), veg(1), veg(0)].map((q, i) => g(`translate(${i * 340} 0)`, q)).join('') };
+}
+
 // ---- in the page: things that need pixels ----
 const PAGE = {
   // The head of the cat out of its portrait: the violet behind it goes, the collar and the bell stay.
@@ -139,6 +164,8 @@ ${[[70, 150], [120, 142], [172, 150], [224, 144], [92, 178], [150, 172], [206, 1
   if (want('12')) jobs.push(sheet(infirmary()));
   if (want('13')) jobs.push(run('head', sprite('face_cat')).then((u) => sheet(cat(u))));
   if (want('14')) jobs.push(sheet(supper()));
+  if (want('23')) jobs.push(sheet(goods()));
+  if (want('24')) jobs.push(sheet(fields()));
   if (want('15')) ['floor_warm', 'floor_cold', 'grass', 'cobbles', 'path', 'water'].forEach((k, i) => jobs.push(run('texture', k).then((u) => save(`${15 + i}_${k}`, u))));
   await Promise.all(jobs); await browser.close();
 })();
