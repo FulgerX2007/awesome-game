@@ -1,5 +1,5 @@
 """Cut the sheets on a painted checkerboard (sheet-3.webp, sheet-4-seapig.webp) into atlas cards for Глубина:
-web/deep/art/<species>.webp.
+godot/deep/assets/art/<species>.webp.
 
 These sheets paint each animal on a checkerboard that only looks transparent: the squares are in the pixels.
 The checkerboard is light and grey, so the background is every light, colourless pixel joined to the edge of
@@ -27,7 +27,7 @@ SHEETS = {'sheet-3.webp': {
 }, 'sheet-4-seapig.webp': {
     'seapig': ((0, 0, 1672, 940), None, None),
 }}
-OUT = 'web/deep/art'
+OUT = 'godot/deep/assets/art'
 W, H = 520, 260
 MARGIN = 14
 

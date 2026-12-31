@@ -1,4 +1,4 @@
-"""Cut the second creature sheet (sheet-2.png) into atlas cards for Глубина: web/deep/art/<species>.webp.
+"""Cut the second creature sheet (sheet-2.png) into atlas cards for Глубина: godot/deep/assets/art/<species>.webp.
 
 sheet-2 has one panel per animal: a big side view under a caption, plus small extra views (top, front,
 silhouette) that the game does not use. Each card is the inside of the big panel with the caption painted over
@@ -19,7 +19,7 @@ CARDS = {
     'abysso': ((796, 526, 1195, 756), (798, 528, 1155, 587)),
     'sunfish': ((104, 774, 612, 1012), (104, 776, 302, 834)),
 }
-OUT = 'web/deep/art'
+OUT = 'godot/deep/assets/art'
 RATIO = 2.0
 FEATHER = 14
 

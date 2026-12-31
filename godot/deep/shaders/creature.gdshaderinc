@@ -1,4 +1,4 @@
-// Bends a creature sprite baked straight from web/deep/models.js, so it swims like the canvas model.
+// Bends a creature sprite baked straight from the old canvas version's models.js, so it swims like the canvas model.
 // Coordinates are model units (s): x runs from the tail (-) to the head (+), like in models.js.
 uniform vec2 tex_px;          // sprite size in pixels
 uniform vec2 origin_px;       // the model origin inside the sprite

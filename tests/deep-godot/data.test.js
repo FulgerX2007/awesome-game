@@ -1,31 +1,23 @@
 'use strict';
-// Глубина on Godot (godot/deep): the data it ships must match the web version it was built from.
-// When this fails, run tools/deep-godot/build.sh (or just `node tools/deep-godot/data.cjs`).
+// Глубина on Godot (godot/deep): every species has its art, and the web export is in place.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { build } = require('../../tools/deep-godot/data.cjs');
-const C = require('../../web/deep/core.js');
 
 const GODOT = path.join(__dirname, '../../godot/deep');
 const WEB = path.join(__dirname, '../../web/deep-godot');
-
-test('species, zones, stages and the Romanian dictionary are copied from web/deep', () => {
-  const { json, csv } = build();
-  assert.equal(fs.readFileSync(path.join(GODOT, 'data/deep.json'), 'utf8'), json, 'data/deep.json is stale');
-  assert.equal(fs.readFileSync(path.join(GODOT, 'data/deep.csv'), 'utf8'), csv, 'data/deep.csv is stale');
-});
+const { SPECIES } = JSON.parse(fs.readFileSync(path.join(GODOT, 'data/deep.json'), 'utf8'));
 
 test('every species has a baked sprite and an atlas card', () => {
   const baked = JSON.parse(fs.readFileSync(path.join(GODOT, 'data/creatures.json'), 'utf8'));
-  for (const sp of C.SPECIES) {
-    assert.ok(baked[sp.id], `${sp.id}: run tools/deep-godot/bake.cjs`);
+  for (const sp of SPECIES) {
+    assert.ok(baked[sp.id], `${sp.id}: no baked sprite`);
     assert.ok(fs.existsSync(path.join(GODOT, 'assets/creatures', `${sp.id}.png`)), `${sp.id}.png`);
     if (baked[sp.id].glow) assert.ok(fs.existsSync(path.join(GODOT, 'assets/creatures', `${sp.id}.glow.png`)), `${sp.id}.glow.png`);
     assert.ok(fs.existsSync(path.join(GODOT, 'assets/art', `${sp.id}.webp`)), `${sp.id}.webp`);
   }
-  assert.deepEqual(Object.keys(baked).sort(), C.SPECIES.map((s) => s.id).sort());
+  assert.deepEqual(Object.keys(baked).sort(), SPECIES.map((s) => s.id).sort());
 });
 
 test('the web export is in place: our loading page and the game pack; the engine is shared', () => {

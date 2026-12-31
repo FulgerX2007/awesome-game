@@ -3,7 +3,7 @@
 # Build a static binary; the web games are embedded into it.
 # The build stage runs on the builder's own platform and cross-compiles, so multi-arch images
 # don't need to emulate the Go toolchain.
-FROM --platform=$BUILDPLATFORM golang:1.24-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
