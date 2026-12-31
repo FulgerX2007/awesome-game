@@ -1,0 +1,2823 @@
+{
+ "sources": {
+  "01_key_art.png": "b431b93a8f37d960d75d35eae7b9916de3de212f3bfd62838fc0328cb37222c4",
+  "02_healer_turnaround.png": "dcd408ce6783e51c204698d997bdd39030649c1c7a3f98406adbd61cdb1a7a60",
+  "03_helpers.png": "3cd55fb96f1ed1f4a127d76cbcb8de80b26eb9369fd4ff554bbda777d42f0f6d",
+  "04_faces.png": "a3a65c37789597ce33866bc0fd6d4a5ff7da9a1b87efb5f4319cb265019cc073",
+  "05_people_before_after.png": "c063a396d3621b11b0c480b69458830947085d3b64802b56eee60b1f34d98146",
+  "06_herbs_potions_gardens.png": "262d97aa7edd1caae68f195ff5741d0f978e2b9b624992c62a591c8343819d14",
+  "07_props_reference.png": "8d5bffd54e2a17987feced2e51e7aaf082a9f7eb7e2c4651959f5a1b3bc0992b",
+  "08_town.png": "fb3ff183d678bee99bee0e31dbac1f3653823f0b8ec9da37f8c41a193f4331cb",
+  "09_ground_tiles_3x2.png": "0408e78399b63263033b2d15644c9a4d7e9b5f81ed4a80490dc01de972f5a633"
+ },
+ "sprites": {
+  "healer_side": {
+   "sheet": "02_healer_turnaround.png",
+   "box": [
+    262,
+    15,
+    705,
+    718
+   ],
+   "size": [
+    443,
+    703
+   ],
+   "foot": [
+    221,
+    696
+   ]
+  },
+  "healer_front": {
+   "sheet": "02_healer_turnaround.png",
+   "box": [
+    849,
+    10,
+    1310,
+    718
+   ],
+   "size": [
+    461,
+    708
+   ],
+   "foot": [
+    233,
+    701
+   ]
+  },
+  "healer_back": {
+   "sheet": "02_healer_turnaround.png",
+   "box": [
+    1457,
+    10,
+    1912,
+    718
+   ],
+   "size": [
+    455,
+    708
+   ],
+   "foot": [
+    234,
+    701
+   ]
+  },
+  "helper_marta": {
+   "sheet": "03_helpers.png",
+   "box": [
+    48,
+    55,
+    408,
+    698
+   ],
+   "size": [
+    360,
+    643
+   ],
+   "foot": [
+    190,
+    636
+   ]
+  },
+  "helper_ana": {
+   "sheet": "03_helpers.png",
+   "box": [
+    419,
+    60,
+    709,
+    698
+   ],
+   "size": [
+    290,
+    638
+   ],
+   "foot": [
+    156,
+    632
+   ]
+  },
+  "helper_luca": {
+   "sheet": "03_helpers.png",
+   "box": [
+    728,
+    89,
+    1112,
+    698
+   ],
+   "size": [
+    384,
+    609
+   ],
+   "foot": [
+    192,
+    603
+   ]
+  },
+  "helper_toma": {
+   "sheet": "03_helpers.png",
+   "box": [
+    1122,
+    32,
+    1451,
+    699
+   ],
+   "size": [
+    329,
+    667
+   ],
+   "foot": [
+    170,
+    660
+   ]
+  },
+  "helper_til": {
+   "sheet": "03_helpers.png",
+   "box": [
+    1471,
+    49,
+    1790,
+    698
+   ],
+   "size": [
+    319,
+    649
+   ],
+   "foot": [
+    173,
+    643
+   ]
+  },
+  "helper_agata": {
+   "sheet": "03_helpers.png",
+   "box": [
+    1792,
+    66,
+    2144,
+    698
+   ],
+   "size": [
+    352,
+    632
+   ],
+   "foot": [
+    188,
+    626
+   ]
+  },
+  "person_01_sick": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    58,
+    15,
+    378,
+    478
+   ],
+   "size": [
+    320,
+    463
+   ],
+   "foot": [
+    140,
+    456
+   ]
+  },
+  "person_02_sick": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    426,
+    25,
+    719,
+    479
+   ],
+   "size": [
+    293,
+    454
+   ],
+   "foot": [
+    146,
+    447
+   ]
+  },
+  "person_03_sick": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    780,
+    15,
+    1075,
+    479
+   ],
+   "size": [
+    295,
+    464
+   ],
+   "foot": [
+    152,
+    457
+   ]
+  },
+  "person_04_sick": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    1130,
+    19,
+    1466,
+    481
+   ],
+   "size": [
+    336,
+    462
+   ],
+   "foot": [
+    163,
+    455
+   ]
+  },
+  "person_01_well": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    75,
+    478,
+    368,
+    1017
+   ],
+   "size": [
+    293,
+    539
+   ],
+   "foot": [
+    179,
+    532
+   ]
+  },
+  "person_02_well": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    440,
+    504,
+    708,
+    1016
+   ],
+   "size": [
+    268,
+    512
+   ],
+   "foot": [
+    148,
+    505
+   ]
+  },
+  "person_03_well": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    766,
+    487,
+    1113,
+    1016
+   ],
+   "size": [
+    347,
+    529
+   ],
+   "foot": [
+    178,
+    522
+   ]
+  },
+  "person_04_well": {
+   "sheet": "05_people_before_after.png",
+   "box": [
+    1156,
+    509,
+    1492,
+    1016
+   ],
+   "size": [
+    336,
+    507
+   ],
+   "foot": [
+    161,
+    500
+   ]
+  },
+  "herb_01": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    14,
+    42,
+    345,
+    359
+   ],
+   "size": [
+    331,
+    317
+   ],
+   "foot": [
+    105,
+    311
+   ]
+  },
+  "herb_02": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    346,
+    54,
+    631,
+    360
+   ],
+   "size": [
+    285,
+    306
+   ],
+   "foot": [
+    54,
+    299
+   ]
+  },
+  "herb_03": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    647,
+    15,
+    944,
+    364
+   ],
+   "size": [
+    297,
+    349
+   ],
+   "foot": [
+    41,
+    342
+   ]
+  },
+  "herb_04": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    933,
+    16,
+    1229,
+    363
+   ],
+   "size": [
+    296,
+    347
+   ],
+   "foot": [
+    33,
+    340
+   ]
+  },
+  "herb_05": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    1211,
+    26,
+    1515,
+    363
+   ],
+   "size": [
+    304,
+    337
+   ],
+   "foot": [
+    125,
+    330
+   ]
+  },
+  "potion_01": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    41,
+    374,
+    289,
+    679
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  },
+  "potion_02": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    345,
+    375,
+    593,
+    679
+   ],
+   "size": [
+    248,
+    304
+   ],
+   "foot": [
+    122,
+    297
+   ]
+  },
+  "potion_03": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    645,
+    375,
+    893,
+    680
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    123,
+    298
+   ]
+  },
+  "potion_04": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    947,
+    375,
+    1196,
+    679
+   ],
+   "size": [
+    249,
+    304
+   ],
+   "foot": [
+    123,
+    297
+   ]
+  },
+  "potion_05": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    1248,
+    375,
+    1498,
+    680
+   ],
+   "size": [
+    250,
+    305
+   ],
+   "foot": [
+    123,
+    298
+   ]
+  },
+  "garden_01": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    17,
+    702,
+    323,
+    986
+   ],
+   "size": [
+    306,
+    284
+   ],
+   "foot": [
+    152,
+    277
+   ]
+  },
+  "garden_02": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    323,
+    701,
+    623,
+    986
+   ],
+   "size": [
+    300,
+    285
+   ],
+   "foot": [
+    149,
+    278
+   ]
+  },
+  "garden_03": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    623,
+    685,
+    923,
+    986
+   ],
+   "size": [
+    300,
+    301
+   ],
+   "foot": [
+    149,
+    294
+   ]
+  },
+  "garden_04": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    923,
+    692,
+    1221,
+    986
+   ],
+   "size": [
+    298,
+    294
+   ],
+   "foot": [
+    148,
+    287
+   ]
+  },
+  "garden_05": {
+   "sheet": "06_herbs_potions_gardens.png",
+   "box": [
+    1220,
+    690,
+    1524,
+    986
+   ],
+   "size": [
+    304,
+    296
+   ],
+   "foot": [
+    151,
+    289
+   ]
+  },
+  "bed_made": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    797,
+    28,
+    946,
+    210
+   ],
+   "size": [
+    149,
+    182
+   ],
+   "foot": [
+    74,
+    175
+   ]
+  },
+  "bed_unmade": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    965,
+    28,
+    1112,
+    210
+   ],
+   "size": [
+    147,
+    182
+   ],
+   "foot": [
+    72,
+    175
+   ]
+  },
+  "cauldron": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    1125,
+    2,
+    1289,
+    207
+   ],
+   "size": [
+    164,
+    205
+   ],
+   "foot": [
+    82,
+    198
+   ]
+  },
+  "stall_potions": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    596,
+    644,
+    812,
+    820
+   ],
+   "size": [
+    216,
+    176
+   ],
+   "foot": [
+    113,
+    169
+   ]
+  },
+  "bridge": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    770,
+    843,
+    937,
+    998
+   ],
+   "size": [
+    167,
+    155
+   ],
+   "foot": [
+    83,
+    148
+   ]
+  },
+  "bookcase": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    801,
+    222,
+    943,
+    406
+   ],
+   "size": [
+    142,
+    184
+   ],
+   "foot": [
+    71,
+    177
+   ]
+  },
+  "cabinet": {
+   "sheet": "07_props_reference.png",
+   "box": [
+    964,
+    230,
+    1119,
+    392
+   ],
+   "size": [
+    155,
+    162
+   ],
+   "foot": [
+    77,
+    156
+   ]
+  },
+  "cottage": {
+   "sheet": "08_town.png",
+   "box": [
+    10,
+    9,
+    295,
+    241
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "cottage_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    285,
+    22,
+    537,
+    239
+   ],
+   "size": [
+    252,
+    217
+   ],
+   "foot": [
+    130,
+    210
+   ]
+  },
+  "townhouse": {
+   "sheet": "08_town.png",
+   "box": [
+    538,
+    1,
+    797,
+    249
+   ],
+   "size": [
+    259,
+    248
+   ],
+   "foot": [
+    127,
+    241
+   ]
+  },
+  "townhouse_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    783,
+    29,
+    1013,
+    246
+   ],
+   "size": [
+    230,
+    217
+   ],
+   "foot": [
+    119,
+    211
+   ]
+  },
+  "infirmary_cross": {
+   "sheet": "08_town.png",
+   "box": [
+    1014,
+    10,
+    1309,
+    244
+   ],
+   "size": [
+    295,
+    234
+   ],
+   "foot": [
+    145,
+    227
+   ]
+  },
+  "infirmary_cross_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    1296,
+    21,
+    1529,
+    242
+   ],
+   "size": [
+    233,
+    221
+   ],
+   "foot": [
+    119,
+    214
+   ]
+  },
+  "chapel": {
+   "sheet": "08_town.png",
+   "box": [
+    14,
+    234,
+    264,
+    477
+   ],
+   "size": [
+    250,
+    243
+   ],
+   "foot": [
+    123,
+    236
+   ]
+  },
+  "chapel_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    259,
+    247,
+    524,
+    478
+   ],
+   "size": [
+    265,
+    231
+   ],
+   "foot": [
+    136,
+    224
+   ]
+  },
+  "mill": {
+   "sheet": "08_town.png",
+   "box": [
+    545,
+    242,
+    763,
+    473
+   ],
+   "size": [
+    218,
+    231
+   ],
+   "foot": [
+    104,
+    224
+   ]
+  },
+  "mill_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    771,
+    254,
+    973,
+    476
+   ],
+   "size": [
+    202,
+    222
+   ],
+   "foot": [
+    103,
+    216
+   ]
+  },
+  "bakery": {
+   "sheet": "08_town.png",
+   "box": [
+    995,
+    244,
+    1279,
+    471
+   ],
+   "size": [
+    284,
+    227
+   ],
+   "foot": [
+    142,
+    220
+   ]
+  },
+  "bakery_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    1274,
+    278,
+    1526,
+    470
+   ],
+   "size": [
+    252,
+    192
+   ],
+   "foot": [
+    129,
+    185
+   ]
+  },
+  "market_stall": {
+   "sheet": "08_town.png",
+   "box": [
+    16,
+    484,
+    272,
+    658
+   ],
+   "size": [
+    256,
+    174
+   ],
+   "foot": [
+    121,
+    168
+   ]
+  },
+  "market_stall_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    281,
+    486,
+    512,
+    657
+   ],
+   "size": [
+    231,
+    171
+   ],
+   "foot": [
+    108,
+    165
+   ]
+  },
+  "greenhouse": {
+   "sheet": "08_town.png",
+   "box": [
+    513,
+    480,
+    760,
+    655
+   ],
+   "size": [
+    247,
+    175
+   ],
+   "foot": [
+    123,
+    168
+   ]
+  },
+  "greenhouse_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    760,
+    484,
+    965,
+    655
+   ],
+   "size": [
+    205,
+    171
+   ],
+   "foot": [
+    99,
+    165
+   ]
+  },
+  "barn": {
+   "sheet": "08_town.png",
+   "box": [
+    968,
+    471,
+    1255,
+    660
+   ],
+   "size": [
+    287,
+    189
+   ],
+   "foot": [
+    137,
+    183
+   ]
+  },
+  "barn_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    1255,
+    477,
+    1535,
+    661
+   ],
+   "size": [
+    280,
+    184
+   ],
+   "foot": [
+    139,
+    178
+   ]
+  },
+  "tree_green": {
+   "sheet": "08_town.png",
+   "box": [
+    7,
+    654,
+    188,
+    828
+   ],
+   "size": [
+    181,
+    174
+   ],
+   "foot": [
+    96,
+    168
+   ]
+  },
+  "tree_autumn": {
+   "sheet": "08_town.png",
+   "box": [
+    184,
+    652,
+    352,
+    828
+   ],
+   "size": [
+    168,
+    176
+   ],
+   "foot": [
+    80,
+    169
+   ]
+  },
+  "tree_blossom": {
+   "sheet": "08_town.png",
+   "box": [
+    353,
+    657,
+    497,
+    826
+   ],
+   "size": [
+    144,
+    169
+   ],
+   "foot": [
+    73,
+    162
+   ]
+  },
+  "tree_snow": {
+   "sheet": "08_town.png",
+   "box": [
+    494,
+    656,
+    636,
+    828
+   ],
+   "size": [
+    142,
+    172
+   ],
+   "foot": [
+    71,
+    165
+   ]
+  },
+  "tree_bare": {
+   "sheet": "08_town.png",
+   "box": [
+    636,
+    661,
+    766,
+    826
+   ],
+   "size": [
+    130,
+    165
+   ],
+   "foot": [
+    64,
+    159
+   ]
+  },
+  "bush_green": {
+   "sheet": "08_town.png",
+   "box": [
+    775,
+    698,
+    890,
+    788
+   ],
+   "size": [
+    115,
+    90
+   ],
+   "foot": [
+    57,
+    83
+   ]
+  },
+  "bush_white": {
+   "sheet": "08_town.png",
+   "box": [
+    886,
+    697,
+    1002,
+    790
+   ],
+   "size": [
+    116,
+    93
+   ],
+   "foot": [
+    57,
+    87
+   ]
+  },
+  "bush_violet": {
+   "sheet": "08_town.png",
+   "box": [
+    1001,
+    693,
+    1119,
+    794
+   ],
+   "size": [
+    118,
+    101
+   ],
+   "foot": [
+    58,
+    94
+   ]
+  },
+  "bush_berries": {
+   "sheet": "08_town.png",
+   "box": [
+    1114,
+    696,
+    1213,
+    789
+   ],
+   "size": [
+    99,
+    93
+   ],
+   "foot": [
+    48,
+    87
+   ]
+  },
+  "bush_yellow": {
+   "sheet": "08_town.png",
+   "box": [
+    1208,
+    703,
+    1302,
+    790
+   ],
+   "size": [
+    94,
+    87
+   ],
+   "foot": [
+    46,
+    80
+   ]
+  },
+  "rock_large": {
+   "sheet": "08_town.png",
+   "box": [
+    1299,
+    698,
+    1435,
+    790
+   ],
+   "size": [
+    136,
+    92
+   ],
+   "foot": [
+    67,
+    85
+   ]
+  },
+  "rock_small": {
+   "sheet": "08_town.png",
+   "box": [
+    1430,
+    709,
+    1533,
+    787
+   ],
+   "size": [
+    103,
+    78
+   ],
+   "foot": [
+    51,
+    71
+   ]
+  },
+  "gate": {
+   "sheet": "08_town.png",
+   "box": [
+    2,
+    835,
+    242,
+    997
+   ],
+   "size": [
+    240,
+    162
+   ],
+   "foot": [
+    118,
+    155
+   ]
+  },
+  "arch_ruin": {
+   "sheet": "08_town.png",
+   "box": [
+    237,
+    830,
+    406,
+    992
+   ],
+   "size": [
+    169,
+    162
+   ],
+   "foot": [
+    84,
+    156
+   ]
+  },
+  "wall_ivy": {
+   "sheet": "08_town.png",
+   "box": [
+    403,
+    868,
+    587,
+    983
+   ],
+   "size": [
+    184,
+    115
+   ],
+   "foot": [
+    91,
+    109
+   ]
+  },
+  "fence": {
+   "sheet": "08_town.png",
+   "box": [
+    586,
+    881,
+    764,
+    971
+   ],
+   "size": [
+    178,
+    90
+   ],
+   "foot": [
+    87,
+    83
+   ]
+  },
+  "signpost": {
+   "sheet": "08_town.png",
+   "box": [
+    769,
+    841,
+    871,
+    992
+   ],
+   "size": [
+    102,
+    151
+   ],
+   "foot": [
+    51,
+    144
+   ]
+  },
+  "well": {
+   "sheet": "08_town.png",
+   "box": [
+    872,
+    838,
+    1010,
+    994
+   ],
+   "size": [
+    138,
+    156
+   ],
+   "foot": [
+    68,
+    150
+   ]
+  },
+  "fountain": {
+   "sheet": "08_town.png",
+   "box": [
+    1010,
+    834,
+    1171,
+    991
+   ],
+   "size": [
+    161,
+    157
+   ],
+   "foot": [
+    79,
+    150
+   ]
+  },
+  "lamp": {
+   "sheet": "08_town.png",
+   "box": [
+    1164,
+    814,
+    1230,
+    989
+   ],
+   "size": [
+    66,
+    175
+   ],
+   "foot": [
+    34,
+    168
+   ]
+  },
+  "banner": {
+   "sheet": "08_town.png",
+   "box": [
+    1234,
+    820,
+    1331,
+    988
+   ],
+   "size": [
+    97,
+    168
+   ],
+   "foot": [
+    47,
+    161
+   ]
+  },
+  "barrels": {
+   "sheet": "08_town.png",
+   "box": [
+    1326,
+    848,
+    1526,
+    992
+   ],
+   "size": [
+    200,
+    144
+   ],
+   "foot": [
+    100,
+    137
+   ]
+  },
+  "face_healer": {
+   "sheet": "04_faces.png",
+   "box": [
+    13,
+    13,
+    434,
+    434
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_marta": {
+   "sheet": "04_faces.png",
+   "box": [
+    455,
+    13,
+    876,
+    434
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_ana": {
+   "sheet": "04_faces.png",
+   "box": [
+    898,
+    13,
+    1319,
+    434
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_luca": {
+   "sheet": "04_faces.png",
+   "box": [
+    1341,
+    13,
+    1762,
+    434
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_toma": {
+   "sheet": "04_faces.png",
+   "box": [
+    13,
+    455,
+    434,
+    876
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_til": {
+   "sheet": "04_faces.png",
+   "box": [
+    455,
+    455,
+    876,
+    876
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_agata": {
+   "sheet": "04_faces.png",
+   "box": [
+    898,
+    455,
+    1319,
+    876
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "face_cat": {
+   "sheet": "04_faces.png",
+   "box": [
+    1341,
+    455,
+    1762,
+    876
+   ],
+   "size": [
+    421,
+    421
+   ],
+   "note": "rounded corners cut away"
+  },
+  "lost_knife": {
+   "sheet": "drawn/10_lost_things.png",
+   "box": [
+    44,
+    77,
+    258,
+    253
+   ],
+   "size": [
+    214,
+    176
+   ],
+   "foot": [
+    38,
+    169
+   ]
+  },
+  "lost_music_box": {
+   "sheet": "drawn/10_lost_things.png",
+   "box": [
+    369,
+    51,
+    624,
+    263
+   ],
+   "size": [
+    255,
+    212
+   ],
+   "foot": [
+    110,
+    205
+   ]
+  },
+  "lost_book": {
+   "sheet": "drawn/10_lost_things.png",
+   "box": [
+    684,
+    42,
+    920,
+    293
+   ],
+   "size": [
+    236,
+    251
+   ],
+   "foot": [
+    74,
+    244
+   ]
+  },
+  "lost_keys": {
+   "sheet": "drawn/10_lost_things.png",
+   "box": [
+    1028,
+    42,
+    1221,
+    287
+   ],
+   "size": [
+    193,
+    245
+   ],
+   "foot": [
+    95,
+    238
+   ]
+  },
+  "lost_flute": {
+   "sheet": "drawn/10_lost_things.png",
+   "box": [
+    1317,
+    73,
+    1591,
+    254
+   ],
+   "size": [
+    274,
+    181
+   ],
+   "foot": [
+    34,
+    174
+   ]
+  },
+  "garden_empty": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    20,
+    78,
+    320,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "garden_01_half": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    360,
+    78,
+    660,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "garden_02_half": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    700,
+    78,
+    1000,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "garden_03_half": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    20,
+    401,
+    320,
+    636
+   ],
+   "size": [
+    300,
+    235
+   ],
+   "foot": [
+    149,
+    228
+   ]
+  },
+  "garden_04_half": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    360,
+    405,
+    660,
+    636
+   ],
+   "size": [
+    300,
+    231
+   ],
+   "foot": [
+    149,
+    224
+   ]
+  },
+  "garden_05_half": {
+   "sheet": "drawn/11_garden_states.png",
+   "box": [
+    700,
+    404,
+    1000,
+    636
+   ],
+   "size": [
+    300,
+    232
+   ],
+   "foot": [
+    149,
+    225
+   ]
+  },
+  "infirmary": {
+   "sheet": "drawn/12_infirmary.png",
+   "box": [
+    20,
+    16,
+    315,
+    250
+   ],
+   "size": [
+    295,
+    234
+   ],
+   "foot": [
+    145,
+    227
+   ]
+  },
+  "infirmary_ruin": {
+   "sheet": "drawn/12_infirmary.png",
+   "box": [
+    360,
+    29,
+    593,
+    250
+   ],
+   "size": [
+    233,
+    221
+   ],
+   "foot": [
+    119,
+    214
+   ]
+  },
+  "cat_walk_1": {
+   "sheet": "drawn/13_cat.png",
+   "box": [
+    30,
+    60,
+    400,
+    349
+   ],
+   "size": [
+    370,
+    289
+   ],
+   "foot": [
+    145,
+    283
+   ]
+  },
+  "cat_walk_2": {
+   "sheet": "drawn/13_cat.png",
+   "box": [
+    430,
+    60,
+    800,
+    349
+   ],
+   "size": [
+    370,
+    289
+   ],
+   "foot": [
+    149,
+    283
+   ]
+  },
+  "cat_sit": {
+   "sheet": "drawn/13_cat.png",
+   "box": [
+    855,
+    56,
+    1134,
+    355
+   ],
+   "size": [
+    279,
+    299
+   ],
+   "foot": [
+    114,
+    293
+   ]
+  },
+  "cat_sleep": {
+   "sheet": "drawn/13_cat.png",
+   "box": [
+    1253,
+    161,
+    1587,
+    364
+   ],
+   "size": [
+    334,
+    203
+   ],
+   "foot": [
+    147,
+    197
+   ]
+  },
+  "supper": {
+   "sheet": "drawn/14_supper.png",
+   "box": [
+    80,
+    94,
+    962,
+    500
+   ],
+   "size": [
+    882,
+    406
+   ],
+   "foot": [
+    399,
+    404
+   ]
+  },
+  "good_wheat": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    69,
+    17,
+    251,
+    290
+   ],
+   "size": [
+    182,
+    273
+   ],
+   "foot": [
+    90,
+    267
+   ]
+  },
+  "good_flour": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    383,
+    54,
+    577,
+    281
+   ],
+   "size": [
+    194,
+    227
+   ],
+   "foot": [
+    96,
+    221
+   ]
+  },
+  "good_bread": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    679,
+    86,
+    922,
+    234
+   ],
+   "size": [
+    243,
+    148
+   ],
+   "foot": [
+    120,
+    142
+   ]
+  },
+  "good_veg": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    1008,
+    47,
+    1235,
+    259
+   ],
+   "size": [
+    227,
+    212
+   ],
+   "foot": [
+    113,
+    206
+   ]
+  },
+  "good_soup": {
+   "sheet": "drawn/23_goods.png",
+   "box": [
+    1322,
+    25,
+    1558,
+    276
+   ],
+   "size": [
+    236,
+    251
+   ],
+   "foot": [
+    117,
+    244
+   ]
+  },
+  "field_wheat": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    6,
+    87,
+    334,
+    314
+   ],
+   "size": [
+    328,
+    227
+   ],
+   "foot": [
+    163,
+    221
+   ]
+  },
+  "field_wheat_half": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    346,
+    88,
+    674,
+    314
+   ],
+   "size": [
+    328,
+    226
+   ],
+   "foot": [
+    163,
+    220
+   ]
+  },
+  "field_wheat_empty": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    686,
+    178,
+    1014,
+    314
+   ],
+   "size": [
+    328,
+    136
+   ],
+   "foot": [
+    163,
+    130
+   ]
+  },
+  "field_veg": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1040,
+    78,
+    1340,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "field_veg_half": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1380,
+    78,
+    1680,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "field_veg_empty": {
+   "sheet": "drawn/24_fields.png",
+   "box": [
+    1720,
+    78,
+    2020,
+    306
+   ],
+   "size": [
+    300,
+    228
+   ],
+   "foot": [
+    149,
+    221
+   ]
+  },
+  "garden_06": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    3,
+    162,
+    338,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_06_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    343,
+    162,
+    678,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_06_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    683,
+    162,
+    1018,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_07": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1021,
+    144,
+    1357,
+    318
+   ],
+   "size": [
+    336,
+    174
+   ],
+   "foot": [
+    166,
+    167
+   ]
+  },
+  "garden_07_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1361,
+    144,
+    1695,
+    318
+   ],
+   "size": [
+    334,
+    174
+   ],
+   "foot": [
+    166,
+    167
+   ]
+  },
+  "garden_07_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1701,
+    175,
+    2035,
+    318
+   ],
+   "size": [
+    334,
+    143
+   ],
+   "foot": [
+    166,
+    136
+   ]
+  },
+  "garden_08": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2057,
+    175,
+    2367,
+    316
+   ],
+   "size": [
+    310,
+    141
+   ],
+   "foot": [
+    152,
+    135
+   ]
+  },
+  "garden_08_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2397,
+    188,
+    2703,
+    316
+   ],
+   "size": [
+    306,
+    128
+   ],
+   "foot": [
+    152,
+    122
+   ]
+  },
+  "garden_08_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2737,
+    188,
+    3043,
+    316
+   ],
+   "size": [
+    306,
+    128
+   ],
+   "foot": [
+    152,
+    122
+   ]
+  },
+  "herb_06": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    32,
+    26,
+    288,
+    300
+   ],
+   "size": [
+    256,
+    274
+   ],
+   "foot": [
+    127,
+    268
+   ]
+  },
+  "herb_07": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    343,
+    84,
+    597,
+    297
+   ],
+   "size": [
+    254,
+    213
+   ],
+   "foot": [
+    126,
+    206
+   ]
+  },
+  "herb_08": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    688,
+    16,
+    912,
+    310
+   ],
+   "size": [
+    224,
+    294
+   ],
+   "foot": [
+    110,
+    288
+   ]
+  },
+  "lost_horn": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    996,
+    64,
+    1261,
+    248
+   ],
+   "size": [
+    265,
+    184
+   ],
+   "foot": [
+    167,
+    177
+   ]
+  },
+  "beacon": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1324,
+    151,
+    1558,
+    303
+   ],
+   "size": [
+    234,
+    152
+   ],
+   "foot": [
+    116,
+    146
+   ]
+  },
+  "beacon_lit": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1644,
+    10,
+    1878,
+    303
+   ],
+   "size": [
+    234,
+    293
+   ],
+   "foot": [
+    116,
+    287
+   ]
+  },
+  "pine": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1982,
+    6,
+    2178,
+    304
+   ],
+   "size": [
+    196,
+    298
+   ],
+   "foot": [
+    97,
+    292
+   ]
+  },
+  "pine_snow": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    2302,
+    6,
+    2498,
+    304
+   ],
+   "size": [
+    196,
+    298
+   ],
+   "foot": [
+    97,
+    292
+   ]
+  },
+  "folk_miller": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    26,
+    19,
+    373,
+    548
+   ],
+   "size": [
+    347,
+    529
+   ],
+   "foot": [
+    178,
+    522
+   ]
+  },
+  "folk_baker": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    466,
+    36,
+    734,
+    548
+   ],
+   "size": [
+    268,
+    512
+   ],
+   "foot": [
+    148,
+    505
+   ]
+  },
+  "folk_trader": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    853,
+    9,
+    1146,
+    548
+   ],
+   "size": [
+    293,
+    539
+   ],
+   "foot": [
+    179,
+    532
+   ]
+  },
+  "folk_ranger": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1253,
+    9,
+    1546,
+    548
+   ],
+   "size": [
+    293,
+    539
+   ],
+   "foot": [
+    179,
+    532
+   ]
+  },
+  "folk_ruta": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1666,
+    36,
+    1934,
+    548
+   ],
+   "size": [
+    268,
+    512
+   ],
+   "foot": [
+    148,
+    505
+   ]
+  },
+  "folk_berg": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    2026,
+    19,
+    2373,
+    548
+   ],
+   "size": [
+    347,
+    529
+   ],
+   "foot": [
+    178,
+    522
+   ]
+  },
+  "face_miller": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    50,
+    570,
+    350,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_baker": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    450,
+    570,
+    750,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_trader": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    850,
+    570,
+    1150,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_ranger": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1250,
+    570,
+    1550,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_ruta": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1650,
+    570,
+    1950,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_berg": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    2050,
+    570,
+    2350,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "barn_moss": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    16,
+    129,
+    303,
+    318
+   ],
+   "size": [
+    287,
+    189
+   ],
+   "foot": [
+    137,
+    183
+   ]
+  },
+  "cottage_moss": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    337,
+    86,
+    622,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "hut": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    657,
+    86,
+    942,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "hut_ruin": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    977,
+    86,
+    1262,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "cottage_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1297,
+    86,
+    1582,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "townhouse_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1630,
+    70,
+    1889,
+    318
+   ],
+   "size": [
+    259,
+    248
+   ],
+   "foot": [
+    127,
+    241
+   ]
+  },
+  "barn_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1936,
+    129,
+    2223,
+    318
+   ],
+   "size": [
+    287,
+    189
+   ],
+   "foot": [
+    137,
+    183
+   ]
+  },
+  "potion_06": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2276,
+    13,
+    2524,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  },
+  "potion_07": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2596,
+    13,
+    2844,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  },
+  "potion_08": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2916,
+    13,
+    3164,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  }
+ },
+ "tiles": {
+  "floor_warm": {
+   "box": [
+    15,
+    15,
+    393,
+    393
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    15.71,
+    15.98
+   ]
+  },
+  "floor_cold": {
+   "box": [
+    411,
+    15,
+    789,
+    393
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    10.82,
+    14.93
+   ]
+  },
+  "grass": {
+   "box": [
+    807,
+    15,
+    1185,
+    393
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    1.81,
+    2.64
+   ]
+  },
+  "cobbles_night": {
+   "box": [
+    15,
+    411,
+    393,
+    789
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    10.84,
+    10.94
+   ]
+  },
+  "path": {
+   "box": [
+    411,
+    411,
+    789,
+    789
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    2.0,
+    1.69
+   ]
+  },
+  "water": {
+   "box": [
+    807,
+    411,
+    1185,
+    789
+   ],
+   "size": [
+    378,
+    378
+   ],
+   "seam": [
+    17.9,
+    7.72
+   ]
+  },
+  "15_floor_warm": {
+   "file": "drawn/15_floor_warm.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    0.94,
+    0.79
+   ]
+  },
+  "16_floor_cold": {
+   "file": "drawn/16_floor_cold.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    0.93,
+    0.77
+   ]
+  },
+  "17_grass": {
+   "file": "drawn/17_grass.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.05,
+    1.03
+   ]
+  },
+  "18_cobbles": {
+   "file": "drawn/18_cobbles.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    0.97,
+    0.68
+   ]
+  },
+  "19_path": {
+   "file": "drawn/19_path.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.09,
+    0.95
+   ]
+  },
+  "20_water": {
+   "file": "drawn/20_water.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.13,
+    1.02
+   ]
+  },
+  "25_forest": {
+   "file": "drawn/25_forest.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    0.97,
+    1.13
+   ]
+  },
+  "26_bog": {
+   "file": "drawn/26_bog.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.1,
+    1.0
+   ]
+  },
+  "27_snow": {
+   "file": "drawn/27_snow.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.07,
+    1.05
+   ]
+  }
+ }
+}
