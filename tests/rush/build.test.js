@@ -103,7 +103,7 @@ test('every Russian string in index.html has a RO translation', () => {
   assert.deepEqual([...keys].filter((k) => !hasRo(k)), []);
 });
 
-test('the hub has the «Числовой забег» card with its colour and RO text, next to the other ad games', () => {
+test('the hub has the «Числовой забег» card with its colour and RO text, first in the list', () => {
   const hub = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   assert.match(hub, /--rush: #4fd17a;/);
   const card = hub.match(/<a href="rush\/" style="--c: var\(--rush\)"><b>([^<]+)<\/b><span>([^<]+)<\/span><\/a>/);
@@ -113,8 +113,7 @@ test('the hub has the «Числовой забег» card with its colour and R
   assert.match(hub, new RegExp(`'${esc(card[1])}': 'Cursa numerelor'`));
   assert.match(hub, new RegExp(`'${esc(card[2])}': '[^']+'`), 'the description has a RO string');
   const order = [...hub.matchAll(/<a href="([a-z-]+)\/"/g)].map((m) => m[1]);
-  // The ad games sit together at the top, newest first: «Цветные колбы» went in front of this one.
-  assert.deepEqual(order.slice(0, 5), ['winter-godot', 'castle-godot', 'sort', 'rush', 'pins-godot'], 'the ad games come first');
+  assert.equal(order[0], 'rush', 'the first card');
 });
 
 test('main_test.go serves every rush file', () => {

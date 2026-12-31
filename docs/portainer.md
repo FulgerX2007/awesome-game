@@ -88,7 +88,7 @@ docker run --rm -v awesome-game_games-data:/data -v "$PWD":/backup alpine:3.20 \
   tar xzf /backup/games-data.tgz -C /data
 ```
 
-Внутри лежат `scores-wonders.json`, `scores-bastion.json` и папка `saves/` с облачными сохранениями.
+Внутри лежат `scores-wonders.json` и папка `saves/` с облачными сохранениями.
 
 ## 6. Безопасность и ресурсы
 

@@ -125,7 +125,7 @@ func probe(addr string) int {
 }
 
 // Games with a leaderboard; anything else under /api/boards/ is a 404.
-var boardGames = []string{"wonders", "bastion"}
+var boardGames = []string{"wonders"}
 
 func newBoards(path func(string) string) (map[string]*leaderboard.Board, error) {
 	boards := make(map[string]*leaderboard.Board, len(boardGames))
