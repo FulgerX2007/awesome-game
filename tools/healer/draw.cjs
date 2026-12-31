@@ -1,0 +1,144 @@
+'use strict';
+// Draws the sheets that «The Healer» still lacked, in the manner of the approved ones: shapes with soft volume, and
+// parts of the approved sprites where they exist (the infirmary, the garden boxes, the head of the cat).
+//   node tools/healer/draw.cjs [10 11 12 13 14 15]     writes art/healer/drawn/*.png; 15 stands for all six textures
+// Needs Playwright with Chromium. Names and cells follow docs/concepts/healer-design-prompt-2.md, so a sheet made by
+// hand or by another tool can take the place of any of these.
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const ROOT = path.join(__dirname, '..', '..', 'art', 'healer'), OUT = path.join(ROOT, 'drawn');
+const sprite = (n) => 'data:image/png;base64,' + fs.readFileSync(path.join(ROOT, 'processed', 'sprites', n + '.png')).toString('base64');
+const size = (n) => { const b = fs.readFileSync(path.join(ROOT, 'processed', 'sprites', n + '.png')); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+const image = (n, x, y, w, extra = '') => { const [a, b] = size(n); return `<image href="${sprite(n)}" x="${x}" y="${y}" width="${w}" height="${w * b / a}" ${extra}/>`; };
+
+// Light from the upper left, a darker lower right, a little paper grain. k: how deep the volume is, in pixels.
+const vol = (id, k, dark = 0.42, light = 0.3) => `<filter id="${id}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+<feOffset in="SourceAlpha" dx="${-k}" dy="${-k * 1.2}"/><feGaussianBlur stdDeviation="${k * 0.9}" result="a"/><feComposite in="SourceAlpha" in2="a" operator="out" result="b"/><feFlood flood-color="#2a1026" flood-opacity="${dark}"/><feComposite in2="b" operator="in" result="d"/>
+<feOffset in="SourceAlpha" dx="${k * 0.6}" dy="${k * 0.7}"/><feGaussianBlur stdDeviation="${k * 0.45}" result="e"/><feComposite in="SourceAlpha" in2="e" operator="out" result="f"/><feFlood flood-color="#fff0cf" flood-opacity="${light}"/><feComposite in2="f" operator="in" result="l"/>
+<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .1  0 0 0 0 .1  0 0 0 .22 -.06"/><feComposite in2="SourceAlpha" operator="in" result="n"/>
+<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="d"/><feMergeNode in="l"/><feMergeNode in="n"/></feMerge></filter>`;
+const DEFS = `<defs>${vol('v', 9)}${vol('m', 5)}${vol('s', 2.6)}</defs>`;
+const p = (c, d, f = 'm', x = '') => `<path fill="${c}" d="${d}" filter="url(#${f})" ${x}/>`;
+const l = (c, w, d, f = '', x = '') => `<path fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}" ${f && `filter="url(#${f})"`} ${x}/>`;
+const e = (c, x, y, rx, ry = rx, f = 's', q = '') => `<ellipse fill="${c}" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" ${f && `filter="url(#${f})"`} ${q}/>`;
+const r = (c, x, y, w, h, q = 6, f = 'm') => `<rect fill="${c}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" filter="url(#${f})"/>`;
+const g = (t, s) => `<g transform="${t}">${s}</g>`;
+
+function lostThings() {
+  const knife = g('rotate(-38 160 160)', p('#cfd6dd', 'M150 132C196 120 246 122 292 156C262 176 206 182 150 176Z', 'm') + l('#f4f7f9', 4, 'M166 140C206 132 242 136 272 152') + r('#c9993f', 136, 128, 22, 52, 6, 's')
+    + p('#8a5230', 'M20 142C40 124 90 130 140 132V178C96 184 44 188 20 172C10 164 10 152 20 142Z', 'm') + e('#e3b552', 54, 156, 7) + e('#e3b552', 104, 156, 7) + l('#6a3a20', 3, 'M34 146Q70 138 88 146M40 170Q78 172 90 166'));
+  const star = 'M160 150l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2Z';
+  const box = p('#c8698c', 'M52 124L74 54Q160 38 246 54L268 124Z', 'm') + p('#7c3350', 'M70 118L88 68Q160 56 232 68L250 118Z', 's') + p('#e08fac', 'M44 124H276L268 260Q160 274 52 260Z', 'v') + p('#5c2440', 'M62 130H258L254 152H66Z', 's') + p('#f2c04c', star, 's', 'transform="translate(0 -46)"')
+    + r('#d8a63e', 44, 174, 232, 12, 5, 's') + e('#f2c04c', 160, 214, 22, 22, 's') + e('#a86a22', 160, 210, 5, 5, '') + r('#a86a22', 157, 210, 6, 14, 2, 's') + l('#d8a63e', 9, 'M272 200H302V168', 's') + e('#e9e0cc', 302, 160, 11, 11);
+  const book = g('rotate(-7 160 160)', p('#4a2418', 'M48 74Q50 54 72 54H262Q276 56 276 72V246Q276 264 260 264H70Q48 264 48 244Z', 'v') + p('#f0e2bd', 'M66 236H270V252Q170 256 72 252Q60 246 66 236Z', 's') + l('#c9b588', 2, 'M76 242H266M78 248H266') + p('#8a4a2c', 'M52 70Q54 48 76 48H258Q272 50 272 66V238H74Q54 238 52 250Z', 'v')
+    + l('#5f2f1c', 4, 'M84 50V236') + r('#c99a45', 110, 78, 136, 126, 10, 's') + r('#7a3f26', 117, 85, 122, 112, 8, 's') + p('#7fae58', 'M178 178C146 160 150 120 178 102C206 120 210 160 178 178Z', 's') + l('#4f7a38', 4, 'M178 112V190')
+    + r('#5b2d1b', 52, 214, 224, 18, 4, 's') + r('#e3b552', 230, 208, 26, 30, 5, 's') + p('#b23a48', 'M118 246H142V296L130 284L118 296Z', 's'));
+  const key = (a, c, k) => g(`rotate(${a} 160 96) translate(160 96) scale(${k})`, e(c, 0, 62, 27, 27, 's') + e('#5f4a4f', 0, 60, 13, 13, '') + r(c, -8, 84, 16, 92, 5, 's') + r(c, 4, 134, 28, 13, 3, 's') + r(c, 4, 156, 22, 13, 3, 's'));
+  const keys = key(34, '#c98f34', 0.92) + key(-30, '#d9a441', 0.98) + key(2, '#efc256', 1.12) + `<circle cx="160" cy="92" r="48" fill="none" stroke="#6b6472" stroke-width="15" filter="url(#s)"/>`;
+  const flute = g('rotate(-34 160 160)', p('#b9783e', 'M16 142H292Q306 160 292 180H16Q6 160 16 142Z', 'm') + l('#dfa566', 5, 'M30 148H280') + [118, 152, 186, 220, 254].map((x) => e('#3d2013', x, 158, 8, 7, '')).join('') + p('#3d2013', 'M46 150H70L64 164H50Z', 's') + r('#8a5230', 84, 138, 12, 46, 4, 's') + l('#c23b3f', 8, 'M270 140V182M280 140V182', 's') + l('#c23b3f', 5, 'M276 182C262 206 286 216 270 244M280 182C300 204 284 222 298 238', 's'));
+  return { file: '10_lost_things', w: 1600, h: 320, svg: [knife, box, book, keys, flute].map((q, i) => g(`translate(${i * 320} 0)`, g('translate(16 16) scale(.9)', q))).join('') };
+}
+
+function infirmary() {
+  const leaf = (c, v) => p(c, 'M-4 15C-23 8 -23 -12 -8 -22C5 -12 8 5 -4 15Z', 's') + l(v, 2, 'M-7 -14L-4 19');
+  const [w, h] = size('infirmary_cross'), [w2, h2] = size('infirmary_cross_ruin');
+  const whole = image('infirmary_cross', 0, 0, w) + g('translate(193.5 85.5)', e('#f7ecd4', 0, 0, 28, 28.5, 's') + leaf('#6da544', '#3f7030') + image('potion_01', 1, -11, 22));
+  // The old sign hangs over the painted cross: weathered, cracked, a piece gone.
+  const ruin = image('infirmary_cross_ruin', 0, 0, w2) + g('translate(57.5 77)', p('#6d5f63', 'M-22 0A22 23 0 1 1 9 21L3 11L-5 22A22 23 0 0 1 -22 0Z', 's') + p('#b9a893', 'M-18.5 0A18.5 19.5 0 1 1 7 18L2 8L-5 18.7A18.5 19.5 0 0 1 -18.5 0Z', 's') + g('scale(.62) translate(3 1)', leaf('#6f8a55', '#4b5f3e')) + l('#5a4b4e', 1.6, 'M2 8L-2 1L4 -6L0 -18M-2 1L-12 4'));
+  return { file: '12_infirmary', w: 640, h: 270, svg: g(`translate(20 ${250 - h})`, whole) + g(`translate(360 ${250 - h2})`, ruin) };
+}
+
+function cat(head) {
+  const C1 = '#2f2735', C2 = '#3a3142';
+  const rim = (d) => l('#e0a184', 3, d, '', 'opacity=".75"');
+  const at = (x, y, k, a = 0, over = '') => g(`translate(${x} ${y}) rotate(${a}) scale(${k})`, `<image href="${head}" x="-210" y="-300" width="421" height="421"/>` + over);
+  const walk = (a, b) => l(C1, 26, 'M92 214C44 206 34 150 58 112C66 98 84 104 78 120', 'm') + rim('M48 178C40 146 46 122 60 104')
+    + l('#241d2a', 30, `M124 236L${116 - b} 318M236 240L${236 + b} 318`, 'm') + p(C2, 'M84 222C76 170 130 160 176 168C214 160 262 168 266 214C268 262 226 270 178 268C126 272 90 262 84 222Z', 'v') + rim('M92 194C104 172 136 168 168 172')
+    + l(C1, 32, `M138 240L${134 + a} 322M224 244L${222 - a * 0.6} 322`, 'm') + e(C2, 140 + a, 330, 22, 13) + e(C2, 228 - a * 0.6, 330, 22, 13) + at(282, 236, 0.6);
+  const sit = l(C1, 28, 'M150 322C70 340 60 286 92 262', 'm') + p(C2, 'M140 336C108 300 128 214 184 196H232C268 220 272 300 256 336Z', 'v') + rim('M140 296C140 250 158 218 182 206') + l(C1, 30, 'M196 262V324M238 262V324', 'm') + e(C2, 200, 332, 21, 12) + e(C2, 243, 332, 21, 12) + l(C2, 27, 'M108 318C140 344 190 346 226 342', 'm') + at(216, 232, 0.6);
+  const nap = p(C2, 'M60 280C56 210 132 178 206 184C290 190 340 236 332 288C326 336 262 344 196 342C122 342 64 332 60 280Z', 'v') + rim('M72 250C92 210 140 192 190 192') + at(262, 316, 0.56, 14, e('#2c222f', 11, -121, 39, 36, '') + e('#2c222f', 99, -148, 26, 31, '') + l('#f0c9a0', 6, 'M-18 -118Q8 -98 38 -118M82 -144Q99 -128 116 -146')) + l(C1, 34, 'M78 296C96 336 190 350 292 338', 'm') + rim('M92 318C130 338 190 342 230 340');
+  return { file: '13_cat', w: 1600, h: 400, svg: [walk(26, 22), walk(-20, -24), sit, nap].map((q, i) => g(`translate(${i * 400} 0)`, q)).join('') };
+}
+
+function supper() {
+  const chair = (x, y, c, d) => r(d, x - 38, y - 6, 12, 74, 4, 's') + r(d, x + 26, y - 6, 12, 74, 4, 's') + r(c, x - 42, y - 96, 13, 104, 5, 's') + r(c, x + 29, y - 96, 13, 104, 5, 's') + r(c, x - 40, y - 92, 80, 22, 8, 's') + r(c, x - 34, y - 58, 68, 14, 5, 's') + r(c, x - 34, y - 32, 68, 14, 5, 's');
+  const front = (x, y) => chair(x, y + 26, '#8f5a34', '#5f3820') + p('#a56c40', `M${x - 46} ${y - 4}H${x + 46}L${x + 40} ${y + 20}H${x - 40}Z`, 's');
+  const cup = (x, y) => e('#8b4a30', x, y + 10, 11, 5, 's') + p('#c0714a', `M${x - 11} ${y - 8}H${x + 11}L${x + 9} ${y + 11}Q${x} ${y + 16} ${x - 9} ${y + 11}Z`, 's') + e('#5a2a20', x, y - 8, 9, 3.4, '');
+  const plate = (x, y) => e('#e9dcc2', x, y, 27, 11, 's') + e('#f8f0dc', x, y - 1, 18, 6.5, '');
+  const pear = (x, y, c) => p(c, `M${x} ${y - 24}C${x + 9} ${y - 24} ${x + 7} ${y - 10} ${x + 13} ${y - 2}C${x + 17} ${y + 12} ${x - 17} ${y + 12} ${x - 13} ${y - 2}C${x - 7} ${y - 10} ${x - 9} ${y - 24} ${x} ${y - 24}Z`, 's') + l('#6a4326', 3, `M${x} ${y - 24}l3 -9`);
+  const candle = (x, y) => e('#b98a3c', x, y + 2, 18, 7, 's') + r('#fff3d6', x - 7, y - 46, 14, 48, 4, 's') + p('#ffb23e', `M${x} ${y - 76}C${x + 13} ${y - 58} ${x + 8} ${y - 48} ${x} ${y - 48}C${x - 8} ${y - 48} ${x - 13} ${y - 58} ${x} ${y - 76}Z`, 's') + e('#fff2b0', x, y - 55, 3.6, 6, '');
+  const table = r('#5f3820', 116, 330, 22, 92, 5) + r('#5f3820', 822, 330, 22, 92, 5) + p('#f4e8cf', 'M130 190H830L874 300H86Z', 'm') + p('#e4d3b2', 'M86 298H874L866 366Q838 384 812 368Q784 386 756 368Q728 386 700 368Q672 386 644 368Q616 386 588 368Q560 386 532 368Q504 386 476 368Q448 386 420 368Q392 386 364 368Q336 386 308 368Q280 386 252 368Q224 386 196 368Q168 386 140 368Q116 384 94 366Z', 'm') + l('#c25a6a', 4, 'M92 312H868', '', 'opacity=".75"');
+  const bread = p('#c98442', 'M250 250C240 216 280 200 318 206C358 204 380 226 368 250Q310 264 250 250Z', 'm') + l('#f0c68a', 6, 'M282 216L272 236M308 212L300 236M336 214L330 238');
+  const soup = l('#4b4654', 9, 'M430 214C408 206 410 238 434 238M546 214C568 206 566 238 542 238', 's') + p('#5f5969', 'M430 204H546L536 256Q488 274 440 256Z', 'm') + e('#746d80', 488, 204, 60, 18, 's') + e('#d98a3a', 488, 204, 49, 12.5, '') + e('#f0b35c', 474, 202, 10, 4, '') + e('#7fae58', 504, 206, 7, 3, '') + e('#e9dcb0', 492, 198, 6, 2.6, '');
+  const vase = image('herb_03', 710, 128, 84) + p('#5d86b0', 'M714 196C704 216 708 240 722 246H744C758 240 762 216 752 196Z', 's');
+  const food = [[190, 224], [330, 282], [600, 284], [420, 286], [780, 280]].map((q) => plate(...q)).join('') + bread + soup + vase + candle(404, 238) + candle(590, 240) + pear(640, 252, '#b8bf4c') + pear(664, 262, '#d9b34a') + pear(622, 268, '#a9b545') + [[164, 262], [250, 284], [520, 282], [700, 280]].map((q) => cup(...q)).join('');
+  const crimson = g('translate(912 300)', r('#7c2238', 26, 16, 12, 92, 4, 's') + r('#7c2238', -34, 24, 12, 92, 4, 's') + p('#cf4a63', 'M-44 4H34L44 32H-34Z', 's') + r('#b8354f', 26, -100, 14, 124, 5, 's') + r('#b8354f', -2, -112, 13, 116, 5, 's') + p('#cf4a63', 'M0 -110L38 -98V-72L0 -84Z', 's') + p('#cf4a63', 'M2 -70L36 -58V-40L2 -52Z', 's') + p('#f2c04c', 'M19 -99l3 7 7 1-5 5 1 7-6-4-6 3 1-7-5-5 7-1Z', 's'));
+  return { file: '14_supper', w: 1000, h: 500, svg: [232, 398, 562, 728].map((x) => chair(x, 196, '#8f5a34', '#5f3820')).join('') + table + food + crimson + [270, 480, 690].map((x) => front(x, 404)).join('') };
+}
+
+// ---- in the page: things that need pixels ----
+const PAGE = {
+  // The head of the cat out of its portrait: the violet behind it goes, the collar and the bell stay.
+  async head(src) {
+    const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'), n = c.width = c.height = 421, x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, n, n), a = d.data, out = new Uint8Array(n * n), todo = [];
+    const back = (i) => a[i * 4 + 3] < 250 || (a[i * 4 + 2] > 63 && a[i * 4 + 2] > a[i * 4] + 7 && a[i * 4] < 112 && a[i * 4 + 2] > a[i * 4 + 1] + 14);
+    for (let i = 0; i < n; i++) todo.push(i, i * n, i * n + n - 1); while (todo.length) { const i = todo.pop(); if (i < 0 || i >= n * n || out[i] || !back(i)) continue; out[i] = 1; if (i % n) todo.push(i - 1); if (i % n < n - 1) todo.push(i + 1); todo.push(i - n, i + n); }
+    for (let i = 0; i < n * n; i++) if (out[i]) a[i * 4 + 3] = 0; x.putImageData(d, 0, 0);
+    const o = document.createElement('canvas'); o.width = o.height = n; const y = o.getContext('2d'); y.beginPath(); y.moveTo(60, 0); y.lineTo(421, 0); y.lineTo(421, 250); y.lineTo(330, 262); y.lineTo(306, 274); y.lineTo(304, 306); y.quadraticCurveTo(230, 330, 166, 312); y.lineTo(166, 276); y.lineTo(60, 250); y.closePath(); y.moveTo(303, 333); y.arc(277, 333, 26, 0, 7); y.clip('nonzero'); y.drawImage(c, 0, 0); return o.toDataURL();
+  },
+  // The garden: the front board is the approved one, the inside is painted anew, the plants that stay are the approved plants.
+  async garden(srcs, svg) {
+    const load = async (s) => { const i = new Image(); i.src = s; await i.decode(); return i; }, W = 340, H = 330, c = document.createElement('canvas'); c.width = W * 3; c.height = H * 2; const x = c.getContext('2d'), im = await Promise.all(srcs.map(load)), back = await load(svg);
+    const box = im[2], base = 24; // the box of the lavender for all: they differ by a pixel or two
+    for (let k = 0; k < 6; k++) {
+      const X = (k % 3) * W + Math.round((W - box.width) / 2), Y = Math.floor(k / 3) * H + H - base - box.height; x.drawImage(back, X, Y); x.drawImage(box, 0, 199, box.width, box.height - 199, X, Y + 199, box.width, box.height - 199);
+      if (!k) continue; const q = im[k - 1], o = document.createElement('canvas'); o.width = q.width; o.height = q.height; const y = o.getContext('2d'); y.drawImage(q, 0, 0); const d = y.getImageData(0, 0, q.width, q.height), a = d.data, dy = box.height - q.height;
+      for (let j = 0; j < q.height; j++) for (let i = 0; i < q.width; i++) {
+        const n = (j * q.width + i) * 4, R = a[n], G = a[n + 1], B = a[n + 2], wood = R > G * 1.22 && G > B * 1.05 && R < 205 && !(B > 90 && R > 150);
+        if (wood || j + dy > 200) a[n + 3] = 0;
+      }
+      y.putImageData(d, 0, 0); const z = 0.64; x.drawImage(o, 0, 0, q.width, 200 - dy, X + 22, Y + 196 - (200 - dy) * z, q.width * z, (200 - dy) * z); // the same plants, fewer of them: a smaller clump to one side
+    }
+    return c.toDataURL();
+  },
+  // Six textures that repeat without a seam: everything is drawn wrapped around the edges.
+  texture(kind) {
+    const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); let seed = 7 + kind.length * 31; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), css = (q, a = 1) => `rgba(${q.map((v) => Math.round(Math.max(0, Math.min(255, v)))).join()},${a})`;
+    const wrap = (X, Y, R, f) => { for (const i of [-N, 0, N]) for (const j of [-N, 0, N]) if (X + i > -R && X + i < N + R && Y + j > -R && Y + j < N + R) { x.save(); x.translate(X + i, Y + j); f(); x.restore(); } };
+    const fill = (q) => { x.fillStyle = css(q); x.fillRect(0, 0, N, N); };
+    const clouds = (n, R, dark, light, a) => { for (let i = 0; i < n; i++) { const q = rnd() < 0.5 ? dark : light, k = R * (0.6 + rnd()), sx = 1 + rnd(); wrap(rnd() * N, rnd() * N, k * 2, () => { x.scale(sx, 1); const m = x.createRadialGradient(0, 0, 0, 0, 0, k); m.addColorStop(0, css(q, a)); m.addColorStop(1, css(q, 0)); x.fillStyle = m; x.fillRect(-k, -k, k * 2, k * 2); }); } };
+    // A stone: an uneven rounded shape, lit from the upper left. pts are kept so that every wrapped copy is the same.
+    const stone = (X, Y, w, h, q, round, rough) => { const n = 16, pts = []; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, C = Math.cos(t), S = Math.sin(t), k = Math.pow(Math.pow(Math.abs(C), round) + Math.pow(Math.abs(S), round), -1 / round) * (1 - rnd() * rough); pts.push([C * k * w / 2, S * k * h / 2]); }
+      const shape = () => { x.beginPath(); for (let i = 0; i <= n; i++) { const a = pts[i % n], b = pts[(i + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (i) x.quadraticCurveTo(a[0], a[1], m[0], m[1]); else x.moveTo(m[0], m[1]); } x.closePath(); };
+      wrap(X, Y, Math.max(w, h), () => { shape(); x.fillStyle = css(mix(q, [20, 16, 40], 0.22)); x.fill(); x.save(); x.translate(-w * 0.012 - 1, -h * 0.02 - 2); x.scale(0.965, 0.95); shape(); const m = x.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); m.addColorStop(0, css(mix(q, [255, 244, 220], 0.1))); m.addColorStop(0.5, css(q)); m.addColorStop(1, css(mix(q, [30, 20, 50], 0.08))); x.fillStyle = m; x.fill(); x.restore(); }); };
+    const slabs = (base, gap, rows, cols, spread, other) => { fill(gap); for (let j = 0; j < rows; j++) { const h = N / rows; let at = (j % 2) * N / cols / 2; for (let i = 0; i < cols; i++) { const w = N / cols * (i % 2 === (j >> 1) % 2 ? 1.12 : 0.88); const q = mix(mix(base, other, rnd() * spread), rnd() < 0.5 ? [255, 250, 235] : [30, 24, 40], rnd() * 0.05); stone(at + w / 2, j * h + h / 2, w - 9, h - 9, q, 7, 0.035); at += w; } } };
+    const grain = (n) => { const d = x.getImageData(0, 0, N, N), a = d.data; for (let i = 0; i < a.length; i += 4) { const k = (rnd() - 0.5) * n; a[i] += k; a[i + 1] += k; a[i + 2] += k; } x.putImageData(d, 0, 0); };
+    if (kind === 'floor_warm') { slabs([170, 154, 138], [124, 110, 102], 8, 6, 0.6, [158, 138, 126]); clouds(90, 110, [120, 96, 84], [214, 196, 166], 0.07); }
+    if (kind === 'floor_cold') { slabs([82, 80, 104], [56, 55, 76], 8, 6, 0.7, [72, 76, 98]); clouds(90, 110, [48, 48, 74], [112, 110, 136], 0.08); for (let i = 0; i < 7; i++) { const X = rnd() * N, Y = rnd() * N, q = []; let a = rnd() * 6; for (let j = 0; j < 4; j++) { a += (rnd() - 0.5) * 1.3; q.push([Math.cos(a) * 26, Math.sin(a) * 20]); } wrap(X, Y, 130, () => { x.beginPath(); x.moveTo(0, 0); let u = 0, v = 0; for (const [m, n] of q) x.lineTo(u += m, v += n); x.strokeStyle = 'rgba(38,36,56,.5)'; x.lineWidth = 2.4; x.lineJoin = 'round'; x.stroke(); }); } }
+    if (kind === 'grass') { fill([57, 87, 77]); clouds(120, 130, [44, 72, 68], [74, 106, 84], 0.13); for (let i = 0; i < 1500; i++) { const X = rnd() * N, Y = rnd() * N, h = 9 + rnd() * 9, q = mix([50, 80, 70], [84, 118, 90], rnd()), t = rnd() * 4 - 2; wrap(X, Y, 30, () => { x.strokeStyle = css(q, 0.55); x.lineWidth = 3; x.lineCap = 'round'; for (const k of [-1, 0, 1]) { x.beginPath(); x.moveTo(k * 2, 0); x.quadraticCurveTo(k * 3, -h * 0.6, k * 6 + t, -h * (k ? 0.85 : 1.1)); x.stroke(); } }); } }
+    if (kind === 'cobbles') { fill([52, 51, 66]); const R = 12, K = 9; for (let j = 0; j < R; j++) for (let i = 0; i < K; i++) { const w = N / K, h = N / R, q = mix(mix([73, 73, 92], [82, 77, 98], rnd()), [66, 74, 92], rnd() * 0.6); stone((i + 0.5 + (j % 2) * 0.5) * w + (rnd() - 0.5) * 7, (j + 0.5) * h + (rnd() - 0.5) * 6, w - 11 - rnd() * 7, h - 10 - rnd() * 6, q, 3.6, 0.07); } clouds(70, 120, [44, 42, 62], [98, 94, 122], 0.08); }
+    if (kind === 'path') { fill([112, 105, 101]); clouds(170, 90, [92, 85, 84], [136, 126, 116], 0.14); for (let i = 0; i < 70; i++) { const w = 38 + rnd() * 46; stone(rnd() * N, rnd() * N, w, w * (0.55 + rnd() * 0.2), mix([122, 115, 112], [136, 128, 121], rnd()), 2.5, 0.08); } for (let i = 0; i < 500; i++) { const k = 2 + rnd() * 3, q = rnd() < 0.5 ? [90, 83, 82] : [146, 137, 128]; wrap(rnd() * N, rnd() * N, 9, () => { x.fillStyle = css(q, 0.55); x.beginPath(); x.ellipse(0, 0, k, k * 0.7, 0, 0, 7); x.fill(); }); } clouds(60, 120, [92, 85, 84], [140, 130, 118], 0.1); }
+    if (kind === 'water') { fill([36, 86, 110]); clouds(110, 140, [26, 68, 94], [50, 108, 130], 0.16); for (let i = 0; i < 150; i++) { const w = 60 + rnd() * 120, h = 3 + rnd() * 4, q = rnd() < 0.55 ? [70, 132, 154] : [26, 66, 92]; wrap(rnd() * N, rnd() * N, 200, () => { x.fillStyle = css(q, 0.34); x.beginPath(); x.moveTo(-w / 2, 0); x.quadraticCurveTo(0, -h * 2.2, w / 2, 0); x.quadraticCurveTo(0, h * 0.4, -w / 2, 0); x.fill(); }); } }
+    grain(7); return c.toDataURL();
+  },
+};
+
+const BACK = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${DEFS}${p('#9a5a2a', 'M22 79H278Q283 79 284 85L294 204H6L16 85Q17 79 22 79Z', 's')}${p('#5a3218', 'M42 98H258L270 204H30Z', 's')}${p('#3a2114', 'M46 124H254L270 206H30Z', 's')}
+${[[70, 150], [120, 142], [172, 150], [224, 144], [92, 178], [150, 172], [206, 180], [246, 172], [56, 190]].map(([x, y]) => e('#5a3622', x, y, 15, 6, 's')).join('')}${[[84, 156], [138, 186], [190, 158], [232, 188], [216, 134]].map(([x, y]) => l('#7fae58', 5, `M${x} ${y}v-11M${x} ${y - 5}l-7 -7M${x} ${y - 5}l7 -7`, 's')).join('')}</svg>`;
+
+(async () => {
+  const only = process.argv.slice(2), want = (n) => !only.length || only.includes(n); fs.mkdirSync(OUT, { recursive: true });
+  const browser = await chromium.launch();
+  const jobs = [], save = (file, url) => { fs.writeFileSync(path.join(OUT, file + '.png'), Buffer.from(url.split(',')[1], 'base64')); console.log(file); };
+  const run = async (fn, ...a) => { const page = await browser.newPage(); const v = await page.evaluate(`(${('' + PAGE[fn]).replace(/^(async )?\w+/, '$1function')})(${a.map((q) => JSON.stringify(q)).join()})`); await page.close(); return v; };
+  const sheet = async ({ file, w, h, svg }) => { const page = await browser.newPage({ viewport: { width: w, height: h } }); await page.setContent(`<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="display:block">${DEFS}${svg}</svg>`); await page.evaluate(() => Promise.all([...document.querySelectorAll('image')].map((i) => i.decode && i.decode()))); await page.screenshot({ path: path.join(OUT, file + '.png'), omitBackground: true }); await page.close(); console.log(file); };
+  if (want('10')) jobs.push(sheet(lostThings()));
+  if (want('11')) { const [w, h] = size('garden_03'); jobs.push(run('garden', [1, 2, 3, 4, 5].map((i) => sprite('garden_0' + i)), 'data:image/svg+xml;base64,' + Buffer.from(BACK(w, h)).toString('base64')).then((u) => save('11_garden_states', u))); }
+  if (want('12')) jobs.push(sheet(infirmary()));
+  if (want('13')) jobs.push(run('head', sprite('face_cat')).then((u) => sheet(cat(u))));
+  if (want('14')) jobs.push(sheet(supper()));
+  if (want('15')) ['floor_warm', 'floor_cold', 'grass', 'cobbles', 'path', 'water'].forEach((k, i) => jobs.push(run('texture', k).then((u) => save(`${15 + i}_${k}`, u))));
+  await Promise.all(jobs); await browser.close();
+})();

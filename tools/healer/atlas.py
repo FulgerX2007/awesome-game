@@ -18,7 +18,9 @@ SCALE = {
     **{f'person_0{i}_{v}': 0.137 for i in (1, 2, 3, 4) for v in ('sick', 'well')},
     **{f'herb_0{i}': 20 / 320 for i in range(1, 6)}, **{f'potion_0{i}': 22 / 300 for i in range(1, 6)}, **{f'garden_0{i}': 0.32 for i in range(1, 6)},
     'bed_made': 0.45, 'bed_unmade': 0.45, 'cauldron': 0.44, 'stall_potions': 0.5, 'bookcase': 0.33, 'cabinet': 0.33,
-    **{b + v: TOWN for b in ('cottage', 'townhouse', 'bakery', 'barn', 'mill', 'greenhouse') for v in ('', '_ruin')}, 'chapel': 0.5, 'chapel_ruin': 0.5,
+    'garden_empty': 0.32, **{f'garden_0{i}_half': 0.32 for i in range(1, 6)}, **{'lost_' + n: 0.12 for n in ('knife', 'music_box', 'book', 'keys', 'flute')},
+    **{'cat_' + n: 0.125 for n in ('walk_1', 'walk_2', 'sit', 'sleep')}, 'supper': 0.21,
+    **{b + v: TOWN for b in ('infirmary', 'cottage', 'townhouse', 'bakery', 'barn', 'mill', 'greenhouse') for v in ('', '_ruin')}, 'chapel': 0.5, 'chapel_ruin': 0.5,
     'tree_green': 0.52, 'tree_bare': 0.52, 'tree_blossom': 0.55, 'bush_green': 0.4, 'bush_violet': 0.4, 'rock_small': 0.4, 'rock_large': 0.4,
     'well': 0.58, 'fountain': 0.68, 'lamp': 0.5, 'barrels': 0.36, 'signpost': 0.42, 'pillar_left': 0.62, 'pillar_right': 0.62,
     **{'face_' + n: 0.4 for n in ('healer', 'marta', 'ana', 'luca', 'toma', 'til', 'agata')},
@@ -51,7 +53,7 @@ def main():
         small = img.convert('RGBa').resize(size, Image.LANCZOS).convert('RGBA')
         ready.append((name, small, foot[0] * k, foot[1] * k, unit / k))
     ready.sort(key=lambda r: -r[1].height)
-    width, x, y, row, frames, places = 1536, 0, 0, 0, {}, []
+    width, x, y, row, frames, places = 2048, 0, 0, 0, {}, []
     for name, img, fx, fy, unit in ready:
         if x + img.width + 2 > width:
             x, y, row = 0, y + row + 2, 0
@@ -66,6 +68,18 @@ def main():
         f.write("'use strict';\n// Made by tools/healer/atlas.py: [x, y, w, h, foot x, foot y, units per pixel].\nself.HealerAtlas = {\n")
         f.writelines(f'  {n}: {json.dumps(v)},\n' for n, v in frames.items())
         f.write('};\n')
+    # Six ground textures side by side; the game cuts them apart again to repeat each.
+    names = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water')
+    # Each lies in a cell of 544 with its own edge repeated around it, or compression lets the neighbours in.
+    ground = Image.new('RGB', (544 * 3, 544 * 2))
+    for i, n in enumerate(names):
+        t = Image.open(os.path.join(SRC, '..', 'drawn', n + '.png')).convert('RGB')
+        wide = Image.new('RGB', (3072, 3072))
+        for k in range(9):
+            wide.paste(t, (k % 3 * 1024, k // 3 * 1024))
+        ground.paste(wide.crop((992, 992, 2080, 2080)).resize((544, 544), Image.LANCZOS), (i % 3 * 544, i // 3 * 544))
+    ground.save(os.path.join(ROOT, 'web', 'healer', 'ground.webp'), quality=90, method=6)
+    print('ground', os.path.getsize(os.path.join(ROOT, 'web', 'healer', 'ground.webp')) // 1024, 'KB')
     print(sheet.size, os.path.getsize(os.path.join(ROOT, 'web', 'healer', 'atlas.webp')) // 1024, 'KB')
 
 

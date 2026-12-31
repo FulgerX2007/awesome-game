@@ -18,6 +18,7 @@ test('nothing asks for a picture that is not there', () => {
   C.KINDS.forEach((_, t) => { A.pot(g, t, true, 3, 1); for (let n = 0; n <= C.PLANTS; n++) A.patch(g, t, n); });
   C.HOUSES.forEach((_, i) => { A.house(g, i, true); A.house(g, i, false); });
   for (let i = 0; i < 30; i++) A.rubble(g, i); for (const whole of [true, false]) A.chapel(g, whole, true, 0); A.tree(g, true); A.tree(g, false); A.tree(g, false, 'blossom');
+  for (const id of ['herbalist', 'maid', 'nurse', 'keeper', 'till']) A.thing(g, id); for (const [walk, rest] of [[true, 0], [false, 1], [false, 9]]) for (const t of [0, 0.2]) A.cat(g, t, walk, rest); A.supper(g);
   const names = [...fs.readFileSync(path.join(WEB, 'game.js'), 'utf8').matchAll(/(?:thingOf\(g, |\[\d+, \d+, )'(\w+)'/g)].map((m) => m[1]);
   assert.ok(names.length > 10); for (const n of names) assert.ok(F[n], n);
 });

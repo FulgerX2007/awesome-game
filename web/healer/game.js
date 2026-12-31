@@ -12,27 +12,25 @@
   let pitch = 0, payAt = 0;
 
   // ---- the ground: painted once, again when something is built ----
-  const cv = $('view'), g = cv.getContext('2d'), base = document.createElement('canvas'), b = base.getContext('2d'), glow = document.createElement('canvas'), K = 1.5;
+  const cv = $('view'), g = cv.getContext('2d'), base = document.createElement('canvas'), b = base.getContext('2d'), glow = document.createElement('canvas'), K = 2;
   glow.width = glow.height = 128; { const q = glow.getContext('2d'), r = q.createRadialGradient(64, 64, 4, 64, 64, 64); r.addColorStop(0, 'rgba(255,190,100,.75)'); r.addColorStop(0.45, 'rgba(255,150,70,.25)'); r.addColorStop(1, 'rgba(255,140,60,0)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128); }
   base.width = C.W * K; base.height = C.H * K; let vw = 0, vh = 0, dpr = 1, z = 1, cx = s.x, cy = s.y;
   function resize() { vw = innerWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; z = Math.max(vw / C.W, vh / C.H, Math.min(1.35, Math.max(0.82, Math.min(vw / 560, vh / 560)))); }
   const rnd = (i) => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
   function floorOf(x, y, w, h, on) {
-    R(b, 'rgba(8,10,24,.3)', x - 8, y - 4, w + 16, h + 18, 8); R(b, on ? '#8f8176' : '#4d4c5e', x, y, w, h, 4);
-    for (let j = 0; j * 30 < h; j++) for (let i = 0; i * 45 < w; i++) R(b, on ? ['#a39486', '#998a7d', '#ab9d8f'][Math.floor(rnd(i * 7 + j * 13 + x) * 3)] : ['#55546a', '#4a495c', '#5d5b70'][Math.floor(rnd(i * 7 + j * 13 + x) * 3)], x + i * 45 + 1.5, y + j * 30 + 1.5, Math.min(42, w - i * 45 - 3), Math.min(27, h - j * 30 - 3), 3);
+    R(b, 'rgba(8,10,24,.3)', x - 8, y - 4, w + 16, h + 18, 8); R(b, A.ground(b, on ? 'warm' : 'cold'), x, y, w, h, 4);
     R(b, on ? '#6f6880' : '#3f3f52', x - 8, y - 44, w + 16, 46, 5); R(b, on ? '#857e96' : '#4a4a5e', x - 8, y - 48, w + 16, 12, 4); for (let i = 0; i * 34 < w; i++) R(b, on ? '#787189' : '#454558', x + i * 34, y - 30 + (i % 2) * 12, 24, 9, 2);
     if (on) for (let i = 0; i < 2; i++) { const q = x + w * (0.33 + i * 0.34); R(b, '#3a3148', q - 9, y - 36, 18, 28, 9); R(b, '#ffcf7a', q - 6, y - 33, 12, 22, 6); }
   }
   function paint() {
-    b.setTransform(K, 0, 0, K, 0, 0); R(b, '#3b5a50', 0, 0, C.W, C.H); for (let i = 0; i < 620; i++) { const x = rnd(i) * C.W, y = rnd(i + 900) * C.H; if (i % 3) O(b, i % 2 ? '#42655833' : '#33504a66', x, y, 20 + rnd(i + 5) * 26, 10 + rnd(i + 6) * 10); else S(b, '#527a62', 1.6, `M${x} ${y}l-3 -6M${x} ${y}l1 -8M${x} ${y}l4 -5`); }
-    // the city lies on paving, the river closes it
-    R(b, '#454554', 0, 925, C.W, 1000); for (let j = 0; j * 30 < 1000; j++) for (let i = 0; i < 21; i++) { const q = rnd(i * 5 + j * 17); R(b, q < 0.4 ? '#4c4c5c' : q < 0.75 ? '#50505f' : '#41414f', i * 50 - (j % 2) * 25 + 1.5, 926 + j * 30, 46, 27, 6); }
-    for (let i = 0; i < 60; i++) S(b, '#5b7a63', 1.8, `M${rnd(i + 70) * C.W} ${940 + rnd(i + 170) * 960}l-3 -6m3 6l1 -8m-1 8l5 -5`);
-    R(b, '#3b5a50', 60, 1745, 390, 125, 26); R(b, '#3b5a50', 550, 1745, 390, 125, 26);
-    R(b, '#565266', 0, 1893, C.W, 20); R(b, '#6f6a80', 0, 1888, C.W, 9, 2); R(b, '#24566e', 0, 1913, C.W, 160); for (let i = 0; i < 70; i++) R(b, i % 2 ? '#2f6a84' : '#1f4c62', rnd(i + 3) * C.W, 1922 + rnd(i + 33) * 140, 30 + rnd(i) * 50, 3, 1.5);
+    const grass = A.ground(b, 'grass'); b.setTransform(K, 0, 0, K, 0, 0); R(b, grass, 0, 0, C.W, 930);
+    // the city lies on cobbles, the river closes it
+    R(b, A.ground(b, 'cobbles'), 0, 925, C.W, 1000); for (let i = 0; i < 60; i++) S(b, '#5b7a63', 1.8, `M${rnd(i + 70) * C.W} ${940 + rnd(i + 170) * 960}l-3 -6m3 6l1 -8m-1 8l5 -5`);
+    R(b, '#2c4640', 57, 1742, 396, 131, 28); R(b, '#2c4640', 547, 1742, 396, 131, 28); R(b, grass, 60, 1745, 390, 125, 26); R(b, grass, 550, 1745, 390, 125, 26);
+    R(b, '#565266', 0, 1893, C.W, 20); R(b, '#6f6a80', 0, 1888, C.W, 9, 2); R(b, A.ground(b, 'water'), 0, 1913, C.W, 160); R(b, 'rgba(10,14,34,.3)', 0, 1913, C.W, 9);
     for (let i = 0; i < 9; i++) if (C.has(s, 'bridge') || i < 2 || i === 7) { R(b, '#4a3022', 446, 1886 + i * 20, 108, 17, 2); R(b, i % 2 ? '#8a5f3e' : '#7a5236', 448, 1886 + i * 20, 104, 14, 2); } if (C.has(s, 'bridge')) for (const x of [440, 552]) R(b, '#5b3d2a', x, 1872, 8, 200, 2);
     // paths
-    b.lineCap = 'round'; b.lineJoin = 'round'; for (const [c, w] of [['#5d5a58', 66], ['#77706a', 56]]) { S(b, c, w, 'M500 930V640M500 660Q500 340 520 320H640M270 620H740M500 330H440'); S(b, c, w, 'M500 930V1890M70 1008H930M70 1164H930M100 1330H900M100 1736H900'); } for (let i = 0; i < 160; i++) { const y = 340 + rnd(i) * 1540; O(b, i % 2 ? '#857d75' : '#6a645f', 480 + rnd(i + 40) * 40, y, 5 + rnd(i + 9) * 4, 3.6); }
+    b.lineCap = 'round'; b.lineJoin = 'round'; for (const [c, w] of [['#4d4b4e', 66], [A.ground(b, 'path'), 58]]) { S(b, c, w, 'M500 930V640M500 660Q500 340 520 320H640M270 620H740M500 330H440'); S(b, c, w, 'M500 930V1890M70 1008H930M70 1164H930M100 1330H900M100 1736H900'); }
     // the wall of the monastery with the gate
     for (const [x, w] of [[50, 390], [560, 390]]) { R(b, 'rgba(8,10,24,.35)', x, 905, w, 16, 4); R(b, '#565266', x, 868, w, 42, 4); R(b, '#6f6a80', x, 862, w, 12, 3); for (let i = 0; i * 30 < w - 20; i++) R(b, i % 2 ? '#625d74' : '#4f4b60', x + 6 + i * 30, 880 + (i % 2) * 12, 22, 9, 2); }
     for (const x of [50, 936]) { R(b, '#565266', x, 60, 14, 830); R(b, '#6f6a80', x, 60, 14, 820, 3); } R(b, '#565266', 50, 60, 900, 30, 4); R(b, '#6f6a80', 50, 54, 900, 14, 3); 
@@ -74,7 +72,7 @@
   let cat = null, view = 'side';
   const DECOR = [[443, 918, 'pillar_left'], [557, 918, 'pillar_right'], [687, 186, 'bookcase', 20], [802, 186, 'cabinet', 20], [452, 1052, 'lamp', 9], [548, 1204, 'lamp', 9], [452, 1640, 'lamp', 9], [548, 1784, 'lamp', 9],
     [548, 1056, 'signpost', 10], [925, 1330, 'barrels', 34], [66, 1640, 'bush_violet', 20], [930, 1620, 'bush_green', 20], [585, 880, 'bush_violet', 20], [905, 850, 'bush_green', 20], [915, 520, 'rock_large', 24], [40, 1215, 'rock_small', 18]];
-  const homeLit = (i) => Math.max(s.lit[i], C.HOUSES[i].street >= 0 ? litAt[C.HOUSES[i].street] : C.has(s, 'bridge') ? 1 : 0);
+  const homeLit = (i) => Math.max(s.lit[i], i === 13 && C.has(s, 'clinic') ? 1 : 0, C.HOUSES[i].street >= 0 ? litAt[C.HOUSES[i].street] : C.has(s, 'bridge') ? 1 : 0);
   function draw(dt) {
     cx += (s.x - cx) * Math.min(1, dt * 7); cy += (s.y - 20 - cy) * Math.min(1, dt * 7); const hw = vw / 2 / z, hh = vh / 2 / z; cx = Math.max(hw, Math.min(C.W - hw, cx)); cy = Math.max(hh - 60 / z, Math.min(C.H - hh + (vw < 700 ? 70 / z : 0), cy)); if (hw * 2 > C.W) cx = C.W / 2;
     const k = z * dpr; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1f2a33'; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(k, 0, 0, k, (vw / 2 - cx * z) * dpr, (vh / 2 - cy * z) * dpr); g.drawImage(base, 0, 0, C.W, C.H); g.lineCap = g.lineJoin = 'round';
@@ -87,8 +85,8 @@
     for (const id of Object.keys(s.helpers)) { const q = s.helpers[id]; at(q.x, q.y, () => A.helper(g, id, clock, q.walk, q.bag), { flip: q.dir }); }
     // what they have lost lies where it was dropped; the cat follows Till; the table waits in the yard
     for (const id of Object.keys(s.quest)) { const f = C.wish(s, id).need.find; if (f && !s.quest[id].found) at(f[0], f[1], () => { const k = calm ? 0.5 : 0.5 + Math.sin(clock * 3) * 0.5; O(g, `rgba(255,214,102,${0.16 + k * 0.16})`, 0, -6, 26 + k * 6, 20 + k * 4); A.thing(g, id); }); }
-    if (C.perk(s, 'till', 2) && s.helpers.till) { const q = s.helpers.till; cat = cat || { x: q.x - 40, y: q.y, dir: 1 }; const dx = q.x - cat.x, dy = q.y + 6 - cat.y, d = Math.hypot(dx, dy), go = d > 44; if (go) { const v = Math.min(d - 40, 165 * dt); cat.x += dx / d * v; cat.y += dy / d * v; cat.dir = Math.sign(dx) || 1; } at(cat.x, cat.y, () => A.cat(g, clock, go), { flip: cat.dir }); }
-    if (C.perk(s, 'agata', 2)) at(745, 655, () => A.supper(g));
+    if (C.perk(s, 'till', 2) && s.helpers.till) { const q = s.helpers.till; cat = cat || { x: q.x - 40, y: q.y, dir: 1 }; const dx = q.x - cat.x, dy = q.y + 6 - cat.y, d = Math.hypot(dx, dy), go = d > 44; if (go) { const v = Math.min(d - 40, 165 * dt); cat.x += dx / d * v; cat.y += dy / d * v; cat.dir = Math.sign(dx) || 1; } cat.rest = go ? 0 : (cat.rest || 0) + dt; at(cat.x, cat.y, () => A.cat(g, clock, go, cat.rest), { flip: cat.dir }); }
+    if (C.perk(s, 'agata', 2)) at(745, 688, () => A.supper(g));
     at(500, 750, () => A.thingOf(g, 'well', 38), { sort: 735 }); at(500, 120, () => A.chapel(g, C.has(s, 'bell'), ring > 0 && !calm, clock));
     for (const [x, y, name, r] of DECOR) at(x, y, () => A.thingOf(g, name, r));
     if (s.walk) view = Math.abs(dir.x) > Math.abs(dir.y) * 0.7 ? 'side' : dir.y < 0 ? 'back' : 'front'; at(s.x, s.y, () => A.healer(g, clock, s.walk, s.bag, view), { flip: view === 'side' ? s.dir || 1 : 1 });

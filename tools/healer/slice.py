@@ -35,7 +35,7 @@ SHEETS = {
                                'stall_potions': (598, 644, 812, 818), 'bridge': (770, 844, 936, 997), 'bookcase': (801, 223, 942, 404), 'cabinet': (965, 230, 1120, 392)},
     '08_town.png': {
         'cottage': (10, 9, 292, 239), 'cottage_ruin': (291, 22, 535, 238), 'townhouse': (539, 1, 789, 246), 'townhouse_ruin': (787, 31, 1010, 244),
-        'infirmary': (1015, 10, 1306, 241), 'infirmary_ruin': (1302, 21, 1530, 241), 'chapel': (14, 235, 261, 476), 'chapel_ruin': (260, 247, 523, 476),
+        'infirmary_cross': (1015, 10, 1306, 241), 'infirmary_cross_ruin': (1302, 21, 1530, 241), 'chapel': (14, 235, 261, 476), 'chapel_ruin': (260, 247, 523, 476),
         'mill': (546, 245, 762, 472), 'mill_ruin': (772, 254, 972, 474), 'bakery': (996, 244, 1277, 470), 'bakery_ruin': (1276, 278, 1525, 468),
         'market_stall': (16, 485, 270, 657), 'market_stall_ruin': (282, 487, 511, 657), 'greenhouse': (513, 480, 759, 654), 'greenhouse_ruin': (762, 484, 964, 654),
         'barn': (969, 471, 1252, 659), 'barn_ruin': (1257, 477, 1534, 660),
@@ -45,6 +45,15 @@ SHEETS = {
         'gate': (3, 835, 246, 996), 'arch_ruin': (240, 830, 406, 991), 'wall_ivy': (404, 868, 585, 982), 'fence': (587, 881, 762, 969), 'signpost': (771, 841, 870, 991),
         'well': (873, 837, 1009, 993), 'fountain': (1011, 834, 1167, 990), 'lamp': (1164, 814, 1235, 988), 'banner': (1236, 820, 1330, 987), 'barrels': (1327, 848, 1526, 991)},
 }
+# Sheets drawn by draw.cjs into art/healer/drawn: clean alpha and even cells, so a cell is simply trimmed. x, y, w, h.
+DRAWN = {
+    '10_lost_things.png': {f'lost_{n}': (i * 320, 0, 320, 320) for i, n in enumerate(('knife', 'music_box', 'book', 'keys', 'flute'))},
+    '11_garden_states.png': {n: (i % 3 * 340, i // 3 * 330, 340, 330) for i, n in enumerate(['garden_empty'] + [f'garden_0{k}_half' for k in range(1, 6)])},
+    '12_infirmary.png': {'infirmary': (0, 0, 340, 270), 'infirmary_ruin': (340, 0, 300, 270)},
+    '13_cat.png': {n: (i * 400, 0, 400, 400) for i, n in enumerate(('cat_walk_1', 'cat_walk_2', 'cat_sit', 'cat_sleep'))},
+    '14_supper.png': {'supper': (0, 0, 1000, 500)},
+}
+TEXTURES = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water')
 FACES = {'healer': (13, 13), 'marta': (455, 13), 'ana': (898, 13), 'luca': (1341, 13), 'toma': (13, 455), 'til': (455, 455), 'agata': (898, 455), 'cat': (1341, 455)}
 FACE = 421
 # The frame of 3 px is drawn inside the 384 px cell, so the texture itself is 378 px.
@@ -121,6 +130,27 @@ def main(pack, cut):
         info['tiles'][name] = {'box': list(b), 'size': list(t.size), 'seam': seam(np.array(t))}
         if cut:
             t.save(os.path.join(out, 'tiles', name + '.png'), optimize=True)
+    here = os.path.join(HERE, '..', '..', 'art', 'healer', 'drawn')
+    for f, cells in DRAWN.items():
+        if not os.path.exists(os.path.join(here, f)):
+            continue
+        img = Image.open(os.path.join(here, f)).convert('RGBA')
+        contact(img, {n: (x, y, x + w - 1, y + h - 1) for n, (x, y, w, h) in cells.items()}, os.path.join(out, 'contact', f[:-4] + '.jpg'))
+        for name, (x, y, w, h) in cells.items():
+            cell = img.crop((x, y, x + w, y + h))
+            b = cell.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox()
+            b = (max(0, b[0] - PAD), max(0, b[1] - PAD), min(w, b[2] + PAD), min(h, b[3] + PAD))
+            part = cell.crop(b)
+            low = np.array(part)[..., 3] > 128
+            row = low.nonzero()[0].max()
+            foot = low[max(0, row - 24):row + 1].any(0).nonzero()[0]
+            info['sprites'][name] = {'sheet': 'drawn/' + f, 'box': [x + b[0], y + b[1], x + b[2], y + b[3]], 'size': list(part.size), 'foot': [int((foot.min() + foot.max()) // 2), int(row + 1)]}
+            if cut:
+                part.save(os.path.join(out, 'sprites', name + '.png'), optimize=True)
+    for f in TEXTURES:
+        if os.path.exists(os.path.join(here, f + '.png')):
+            t = Image.open(os.path.join(here, f + '.png')).convert('RGB')
+            info['tiles'][f] = {'file': f'drawn/{f}.png', 'size': list(t.size), 'seam': seam(np.array(t))}
     json.dump(info, open(os.path.join(out, 'coordinates.json'), 'w'), indent=1)
     print(len(info['sprites']), 'sprites;', {k: v['seam'] for k, v in info['tiles'].items()})
 
