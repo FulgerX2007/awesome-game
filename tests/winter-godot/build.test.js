@@ -32,16 +32,14 @@ test('the web export is in place: our loading page and the game pack; the engine
   const html = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8');
   assert.match(html, /Разводим костёр/, 'index.html comes from godot/winter/shell.html');
   assert.match(html, /\.\.\/godot\/engine\.js/, 'the page loads the shared engine');
-  assert.match(html, /href="\.\.\/winter\/"/, 'a link to the light version');
   assert.ok(fs.statSync(path.join(WEB, 'index.pck')).size > 1e6);
   assert.deepEqual(fs.readdirSync(WEB).sort(), ['index.html', 'index.pck'], 'only the page and the pack: the engine lives in web/godot');
 });
 
-test('the hub has the card, right after the web version, with a RO title and description', () => {
+test('the hub has the card, with a RO title and description', () => {
   const hub = fs.readFileSync(path.join(ROOT, 'web/index.html'), 'utf8');
   const card = hub.match(/<a href="winter-godot\/" style="--c: var\(--winter\)"><b>([^<]+)<\/b><span>([^<]+)<\/span><\/a>/);
   assert.ok(card, 'card');
-  assert.ok(hub.indexOf('href="winter/"') < hub.indexOf('href="winter-godot/"'));
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(hub, new RegExp(`'${esc(card[1])}': '[^']+'`));
   assert.match(hub, new RegExp(`'${esc(card[2])}': '[^']+'`));

@@ -2,7 +2,7 @@ class_name DeepSea
 extends Node
 ## Draws the ocean. Everything is placed in screen space every frame, like the canvas version:
 ## the world can be tens of thousands of units wide, too much for 32-bit node transforms.
-## Creatures are sprites baked from web/deep/models.js (tools/deep-godot/bake.cjs) and bent by a
+## Creatures are sprites baked from the old canvas version's models.js and bent by a
 ## shader as they swim. The deep zones are real 2D lighting: the zone darkens the scene
 ## (CanvasModulate), the player carries a light, and glowing creatures and vents shine on their own.
 

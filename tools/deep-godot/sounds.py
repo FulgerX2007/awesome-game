@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Глубина on Godot: renders the sounds of web/deep/game.js (Web Audio tones) into WAV files.
+"""Глубина on Godot: renders the sounds of the game (Web Audio style tones) into WAV files.
 
-The web version synthesizes every sound live; Godot plays these recordings and changes their pitch
-where the web version changes the frequency (the gulp follows the prey size, the zone chime the depth).
+The old canvas version synthesized every sound live; Godot plays these recordings and changes their pitch
+where it changed the frequency (the gulp follows the prey size, the zone chime the depth).
     python3 tools/deep-godot/sounds.py   ->  godot/deep/assets/sounds/*.wav
 """
 import math

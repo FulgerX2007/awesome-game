@@ -83,7 +83,7 @@ static func level_wave(wave: Dictionary) -> Dictionary:
 
 
 ## ── Endless ──
-## The original generator of web/castle/core.js (waveDef): waves 1–3 teach, then a budget that grows by
+## The original generator of the old canvas version's core.js (waveDef): waves 1–3 teach, then a budget that grows by
 ## BUDGET_GROWTH per wave (ENDLESS_GROWTH past the 30th) buys the kinds unlocked so far; at most MAX_ENEMIES,
 ## the rest of the budget makes them tougher. The new kinds join at their own waves; every 10th wave brings a
 ## boss, the five in turn.

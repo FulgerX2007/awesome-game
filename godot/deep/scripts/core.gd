@@ -1,8 +1,8 @@
 class_name DeepCore
 extends RefCounted
-## Глубина — the eat-and-grow ocean simulation, a line-by-line port of web/deep/core.js.
+## Глубина — the eat-and-grow ocean simulation, a line-by-line port of the old canvas version's core.js.
 ## No nodes and no rendering, so tests can run it headless. The tables (species, zones, stages)
-## come from data/deep.json, which tools/deep-godot/data.cjs copies out of core.js.
+## come from data/deep.json, first copied out of core.js.
 ## Keep the order of random draws identical to core.js: tests compare the two runs step by step.
 
 const GAIN := 0.5          # share of prey mass you keep

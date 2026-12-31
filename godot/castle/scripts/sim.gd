@@ -1,7 +1,7 @@
 class_name CastleSim
 extends RefCounted
 ## Последняя крепость — the rules of a siege, with no nodes: the same code runs in the game and in the headless
-## tests and bots. It is web/castle/core.js carried over (metres and seconds, the ground at y = 0, the wall at
+## tests and bots. It is the old canvas version's core.js carried over (metres and seconds, the ground at y = 0, the wall at
 ## x ∈ [0, WALL_X], the archer shooting parabolas from ARCHER, fixed 1/60 s ticks, the shield, the ward, the
 ## between-wave cards and the wall shop) and grown: enemy variants from data/enemies.json, bosses with their own
 ## brains (boss.gd), defences in slots before the wall (data/defenses.json), area effects and enemy missiles.

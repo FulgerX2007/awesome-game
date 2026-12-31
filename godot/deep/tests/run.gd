@@ -1,8 +1,6 @@
 extends SceneTree
 ## Headless tests for the Godot port of Глубина:
 ##   godot --headless --path godot/deep -s res://tests/run.gd
-## With "-- trace <seed> <r0> <depth> <steps>" it prints a bot run instead, for the parity test
-## in tests/deep-godot/parity.test.js, which plays the same bot through web/deep/core.js.
 
 const Core := preload("res://scripts/core.gd")
 
@@ -12,11 +10,6 @@ var passed := 0
 
 func _initialize() -> void:
 	Core.load_data()
-	var args := OS.get_cmdline_user_args()
-	if args.size() >= 5 and args[0] == "trace":
-		print(JSON.stringify(trace(int(args[1]), float(args[2]), float(args[3]), int(args[4]))))
-		quit(0)
-		return
 	for name in ["test_rng", "test_length", "test_species_for", "test_stages", "test_bot_grows", "test_leviathan"]:
 		var before := failed
 		call(name)
@@ -35,7 +28,7 @@ func check(ok: bool, what: String) -> void:
 		printerr("  ", what)
 
 
-## The greedy bot from tests/deep/core.test.js: flee the nearest big hunter, else chase the best bite.
+## A greedy bot: flee the nearest big hunter, else chase the best bite.
 static func bot_input(w) -> Dictionary:
 	var p = w.player
 	var threat = null
@@ -55,18 +48,6 @@ static func bot_input(w) -> Dictionary:
 	if food:
 		return {tx = food.x, ty = food.y + (2.5 - p.depth) * p.r * 3}
 	return {}
-
-
-static func trace(rng_seed: int, r0: float, depth: float, steps: int) -> Array:
-	var w = Core.create_world(rng_seed, r0, depth)
-	var out := []
-	for i in steps:
-		Core.step(w, 1.0 / 30, bot_input(w))
-		w.events.clear()
-		if i % 30 == 29:
-			out.append([w.player.r, w.player.x, w.player.y, w.ents.size(), w.next_id])
-	Core.free_world(w)
-	return out
 
 
 func test_rng() -> void:
@@ -109,7 +90,7 @@ func test_stages() -> void:
 
 
 func test_bot_grows() -> void:
-	# the greedy bot of core.test.js: a fish gains at least a third of its size in five minutes
+	# the greedy bot: a fish gains at least a third of its size in five minutes
 	var w = Core.create_world(7, 30, 1.2)
 	for i in 9000:
 		Core.step(w, 1.0 / 30, bot_input(w))

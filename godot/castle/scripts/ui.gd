@@ -15,7 +15,7 @@ const WARN := Color("#ffb23a")
 const PANEL := Color(0.12, 0.09, 0.065, 0.93)
 const PANEL2 := Color(0.2, 0.15, 0.1, 0.96)
 const LINE := Color("#7a5c36")
-const FULL_DRAG := 170.0            # canvas px of pull for full power (as web/castle/view.js)
+const FULL_DRAG := 170.0            # canvas px of pull for full power (as the old canvas version's view.js)
 const DEAD_DRAG := 8.0
 const REGION_COLORS := {frontier = Color("#86d36f"), frost = Color("#9fd4ff"), ash = Color("#ff9a5a"), cursed = Color("#b79cff"), citadel = Color("#ff6a7a")}
 
@@ -1080,7 +1080,7 @@ func show_result(r: Dictionary) -> void:
 
 
 ## Slingshot aim from a pull in canvas px (screen y grows down): the arrow flies opposite to the pull,
-## as web/castle/view.js. → Vector2(angle, power) or null for a pull too short to mean anything.
+## as the old canvas version's view.js. → Vector2(angle, power) or null for a pull too short to mean anything.
 static func aim_from_drag(d: Vector2):
 	var len := d.length()
 	if len < DEAD_DRAG:

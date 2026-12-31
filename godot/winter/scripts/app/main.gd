@@ -1,6 +1,6 @@
 extends Node
 ## Долгая зима on Godot: the game's screens, input and saves. The rules live in scripts/sim (WinterSim, a port of
-## web/winter/core.js); the world view in scripts/world; the HUD and windows in scripts/ui. This node owns the one
+## the old canvas version's core.js); the world view in scripts/world; the HUD and windows in scripts/ui. This node owns the one
 ## game state `g`, steps it with real time, turns its events into banners, sounds and effects, and saves it the way
 ## the web game does: every 10 s, on pause, when the page or window goes away, and at every dawn (the point
 ## «Начать день заново» returns to).
@@ -763,7 +763,5 @@ func _on_panel(what: String, arg: Variant) -> void:
 			var st = WinterSim.retry_day(save)
 			if st != null:
 				begin(st)
-		"classic":
-			JavaScriptBridge.eval("location.href = '../winter/'")
 		"home":
 			JavaScriptBridge.eval("location.href = '../'")

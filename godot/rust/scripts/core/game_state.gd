@@ -3,7 +3,7 @@ extends RefCounted
 ## Everything that is saved about one game, and nothing else. The rules that change it live in the
 ## managers (ProductionManager, WorkerManager, UpgradeManager, ReconstructionManager, EventManager,
 ## AchievementManager); the Game autoload is the only caller in the running game.
-## Field names follow web/rust/core.js where a field exists there.
+## Field names follow the old canvas version's core.js where a field exists there.
 
 const VERSION := 2
 

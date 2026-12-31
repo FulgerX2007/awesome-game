@@ -1,6 +1,6 @@
 class_name DeepSound
 extends Node
-## The sounds of web/deep/game.js, rendered to WAV by tools/deep-godot/sounds.py.
+## The sounds of the old canvas version's game.js, rendered to WAV by tools/deep-godot/sounds.py.
 ## A quiet underwater hum loops all the time; a low throb fades in while a predator chases you.
 
 var muted := false

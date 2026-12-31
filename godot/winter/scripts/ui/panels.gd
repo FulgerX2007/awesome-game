@@ -616,7 +616,6 @@ func open_menu(sv: Dictionary, has_current: bool, current_day: int) -> void:
 	acts.append([tr("Лютая зима"), "start", "harsh", "", bool(sv.unlocked), "" if sv.unlocked else tr("Откроется после первой весны")])
 	acts.append([tr("Настройки"), "settings", null])
 	if WinterStore.on_web():
-		acts.append([tr("Лёгкая версия"), "classic", null])
 		acts.append([tr("Все игры"), "home", null])
 	var bb := _buttons(v, acts, true)
 	bb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

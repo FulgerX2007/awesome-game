@@ -3,7 +3,7 @@ extends RefCounted
 ## A greedy player for balance tests: 4 clicks a second (repair, else sort, else dig), puts every free
 ## robot where the dispatcher would, builds the ark as soon as it can, otherwise buys the cheapest upgrade
 ## (a core counted as 100 parts), and reacts to events when `events` is on. The same strategy, without
-## events, launches the web game's ark in 85 / 31 / 19 minutes (web/rust/core.js).
+## events, launches the web game's ark in 85 / 31 / 19 minutes (the old canvas version's core.js).
 
 var events := true
 var _clicks := 0.0

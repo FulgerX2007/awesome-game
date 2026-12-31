@@ -1,8 +1,7 @@
 extends SceneTree
 ## Rules, data, saves and translations of Долгая зима on Godot, headless:
 ##   godot --headless --path godot/winter -s res://tests/run.gd
-## Ported from the main cases of tests/winter/*.test.js. That the port plays exactly like web/winter/core.js over a
-## whole winter is checked by tests/winter-godot/parity.test.js (tests/parity.gd).
+## Ported from the main cases of the tests of the old canvas version.
 
 const S := preload("res://scripts/sim/sim.gd")
 const V := preload("res://scripts/sim/view_math.gd")

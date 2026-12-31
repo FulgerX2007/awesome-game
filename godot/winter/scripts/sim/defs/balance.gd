@@ -1,7 +1,6 @@
 class_name WinterBalance
 extends Resource
-## Every number of the rules of Долгая зима (data/balance.tres, generated from web/winter/core.js by
-## tools/winter-godot/data.cjs). Times are seconds, distances tiles, stats 0..stat_max.
+## Every number of the rules of Долгая зима (data/balance.tres). Times are seconds, distances tiles, stats 0..stat_max.
 
 @export_group("Time")
 @export var tick := 0.05

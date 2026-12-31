@@ -1,8 +1,8 @@
 class_name PinsWorld
 extends Node2D
 ## Тяни штифт on Godot: one level as a real 2D physics world. The level data is the grid of web/pins
-## (36×54 cells, see tools/pins-godot/data.cjs); here every cell of water, lava, gold and gas becomes a
-## small rigid ball, rock and pins become static boxes, and the rules of web/pins/core.js are kept:
+## (36×54 cells); here every cell of water, lava, gold and gas becomes a
+## small rigid ball, rock and pins become static boxes, and the rules of the old canvas version's core.js are kept:
 ##   lava + water → stone (the lava ball freezes in place, the water ball is gone); the new stone stays red-hot
 ##   for a while and boils away all the water that falls on it, and each ball it boils sets one ball of lava
 ##   next to it (so water poured on a pool still sets all of it, as on the grid),
@@ -66,7 +66,7 @@ var _pending_kill: Array = []  # balls to remove after the physics step
 var _materials := {}
 
 
-## The cell of a pin's ring (handleCell in web/pins/core.js).
+## The cell of a pin's ring (handleCell in the old canvas version's core.js).
 static func _handle_cell(p: Dictionary) -> Vector2i:
 	if p.handle == "left":
 		return Vector2i(int(p.x) - 1, int(p.y) + ((int(p.h) - 1) >> 1))
@@ -145,7 +145,7 @@ func build(def: Dictionary) -> void:
 
 
 ## The rock as few boxes: runs of rock per row, merged downwards while the same run repeats
-## (the rock() of web/pins/levels.js).
+## (the rock() of the old canvas version's levels.js).
 func _build_rock() -> void:
 	if rock:
 		rock.queue_free()

@@ -1,5 +1,5 @@
 extends Node
-## Глубина on Godot: the game loop, input, events, saves and language. A port of web/deep/game.js;
+## Глубина on Godot: the game loop, input, events, saves and language. A port of the old canvas version's game.js;
 ## the simulation is core.gd, the picture sea.gd, the interface hud.gd.
 
 const Core := preload("res://scripts/core.gd")

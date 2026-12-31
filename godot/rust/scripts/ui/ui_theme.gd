@@ -1,6 +1,6 @@
 class_name UiTheme
 extends RefCounted
-## The interface's look, taken from web/rust/style.css: dusk panels, rust titles, one body font
+## The interface's look, taken from the old canvas version's style.css: dusk panels, rust titles, one body font
 ## (Golos Text, OFL) and the same accent colours as the scene.
 
 const BG := Color("171223")

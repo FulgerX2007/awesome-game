@@ -12,7 +12,7 @@ extends Node2D
 ##     texture; fast streams stretch out and splash;
 ##   - the hero, the door with its sign and the torch are the reference's sprites, animated by code;
 ##   - the torch and the lava are 2D lights over a dark CanvasModulate; soft shadows, embers and sparks.
-## The goblins, kegs and stone lumps are still the art baked from web/pins (tools/pins-godot/bake.cjs).
+## The goblins, kegs and stone lumps are still the art baked from the old canvas version.
 ## Nothing here touches the physics: positions come from PinsWorld every frame.
 
 signal finished_walk
@@ -980,7 +980,7 @@ func _draw_hint() -> void:
 	_overlay.draw_colored_polygon(PackedVector2Array([tip + dir * 7, tip + side * 6, tip - side * 6]), Color(1, 0.85, 0.35))
 
 
-## The cell of a pin's ring (handleCell in web/pins/core.js).
+## The cell of a pin's ring (handleCell in the old canvas version's core.js).
 static func handle_cell(p: Dictionary) -> Vector2:
 	if p.handle == "left":
 		return Vector2(p.x - 1, p.y + ((int(p.h) - 1) >> 1))

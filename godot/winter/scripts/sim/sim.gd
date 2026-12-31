@@ -1,11 +1,11 @@
 class_name WinterSim
 extends RefCounted
-## Долгая зима — the rules, ported line for line from web/winter/core.js. No nodes: static functions over one
+## Долгая зима — the rules, ported line for line from the old canvas version's core.js. No nodes: static functions over one
 ## plain Dictionary per game whose keys are exactly the JS keys ("hero", "stock", "regrowAt"...), so a snapshot is
-## the same JSON as the web save. tests/winter-godot/parity.test.js plays the web bot's recorded moves on both
-## and compares them every second; keep the two in step when you change anything here.
+## the same JSON as the web save. The canvas version is gone from the repo; while it was there, a parity
+## test compared the two every second.
 ##
-## Porting rules kept throughout (they are what makes the parity hold):
+## Porting rules kept throughout (they kept it bit for bit the same):
 ## - only float/int, never Vector2 (float32); WinterRng.hypot is Math.hypot as V8 computes it;
 ## - a JS array or object is truthy even when empty: `if (h.path)` is `h.path != null` here;
 ## - indexes taken from the state are cast with int() (JSON gives floats), divisions use float operands;

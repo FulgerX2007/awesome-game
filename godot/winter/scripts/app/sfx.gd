@@ -1,6 +1,6 @@
 class_name WinterSfx
 extends Node
-## The sounds of web/winter/audio.js, synthesized at start into short buffers (no files): the axe, the pick,
+## The sounds of the old canvas version's audio.js, synthesized at start into short buffers (no files): the axe, the pick,
 ## crunching snow, the fire, wolves, the bear, the trader's bells, snares, the aurora, the creaking roof, and two
 ## loops — the fire's crackle and the wind — whose volume follows the game. Each sound has the same minimum gap
 ## as on the web. On/off is saved under KEY.

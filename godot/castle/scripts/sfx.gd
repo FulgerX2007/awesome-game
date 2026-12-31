@@ -1,6 +1,6 @@
 class_name CastleSfx
 extends Node
-## Sound effects synthesized at start (like web/castle/audio.js, which builds them with Web Audio): no files.
+## Sound effects synthesized at start (like the old canvas version's audio.js, which builds them with Web Audio): no files.
 ## Each sound is a short mono 16-bit buffer made from oscillators, noise and envelopes; a small pool of players
 ## plays them, the same sound at most every 40 ms. On/off is saved under KEY (the web game keeps "castle.audio").
 

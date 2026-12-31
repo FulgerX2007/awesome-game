@@ -1,6 +1,6 @@
 extends SceneTree
 ## Every level with real physics. The grid solver of web/pins gives each level its winning pull orders
-## and its shortest losing orders (data/levels.json, made by tools/pins-godot/data.cjs). Here:
+## and its shortest losing orders (data/levels.json). Here:
 ##   - the level's plan (data/plans.json) must win for a patient player, who pulls each pin once
 ##     everything rests; the plan is also the hint the game shows;
 ##   - at least one of the losing orders must not win;

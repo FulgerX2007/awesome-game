@@ -1,6 +1,6 @@
-"""Cut the creature sheet (sheet.png) into atlas cards for Глубина: web/deep/art/<species>.webp.
+"""Cut the creature sheet (sheet.png) into atlas cards for Глубина: godot/deep/assets/art/<species>.webp.
 
-The sheet is one painted picture, 7 rows of 5 cards in the species order of web/deep/core.js,
+The sheet is one painted picture, 7 rows of 5 cards in the species order of godot/deep/data/deep.json,
 with a caption under every picture. Each card is cut above its caption.
 Run from the repo root: python3 tools/deep-art/crop.py
 """
@@ -12,7 +12,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from cells import cells  # noqa: E402
 
-# Species ids in sheet order (the order of SPECIES in web/deep/core.js when the sheet was painted).
+# Species ids in sheet order (the order of SPECIES in godot/deep/data/deep.json when the sheet was painted).
 IDS = [
     'diatom', 'noctiluca', 'snow', 'ciliate', 'radiolarian',
     'foram', 'xeno', 'copepod', 'krill', 'shrimp',
@@ -24,7 +24,7 @@ IDS = [
 ]
 # Where the captions start in each row (the first caption line is white text).
 CAPTION_TOP = [139, 305, 468, 640, 817, 980, 1149]
-OUT = 'web/deep/art'
+OUT = 'godot/deep/assets/art'
 
 
 def main():

@@ -1,6 +1,6 @@
 class_name WinterViewMath
 extends RefCounted
-## The pure helpers of web/winter/view.js the Godot view needs, over the same state: the clock, how dark the
+## The pure helpers of the old canvas version's view.js the Godot view needs, over the same state: the clock, how dark the
 ## night is, the aurora, the lights that burn, and markers on the screen edge. No nodes, no rendering.
 
 

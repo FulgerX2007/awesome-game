@@ -1,7 +1,7 @@
 extends SceneTree
 ## Rules, data and saves of Ржавый рассвет on Godot, headless:
 ##   godot --headless --path godot/rust -s res://tests/run.gd
-## The parity tests replay fixed scenarios whose expected numbers come from web/rust/core.js.
+## The parity tests replay fixed scenarios whose expected numbers come from the old canvas version's core.js.
 
 var failed := 0
 var passed := 0
@@ -49,7 +49,7 @@ func tick_n(s: GameState, n: int, dt := 0.1, events := true) -> void:
 		ProductionManager.tick(s, dt, events)
 
 
-# ── parity with web/rust/core.js ──
+# ── parity with the old canvas version's core.js ──
 
 func test_parity_manual() -> void:
 	var s := fresh()

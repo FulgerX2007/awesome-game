@@ -2,8 +2,8 @@ extends SceneTree
 ## The campaign against the bots of tests/bot.gd, with no armory upgrades bought (the campaign must not need them):
 ##   - a competent archer (aim error σ 1.5°, leads its target) who builds defences wins every level on 3 seeds;
 ##   - a player who never shoots loses every level, even with defences built: traps alone never win;
-##   - a casual archer (σ 4°, ±10 % pull, re-aims every 0.3 s, doesn't lead, random cards — the casual bot of
-##     tests/castle/bot.js) wins the first three levels and at least 12 of 20, but not all: the bosses bite;
+##   - a casual archer (σ 4°, ±10 % pull, re-aims every 0.3 s, doesn't lead, random cards — as the casual
+##     bot of the old canvas version) wins the first three levels and at least 12 of 20, but not all: the bosses bite;
 ##   - the competent archer without defences loses at least one level: defences matter.
 ##   godot --headless --path godot/castle -s res://tests/balance.gd [-- 4 8 12]
 

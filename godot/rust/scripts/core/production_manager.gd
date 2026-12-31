@@ -1,7 +1,7 @@
 class_name ProductionManager
 extends RefCounted
 ## The numbers every rule uses (derived), the manual actions, and automation over time (tick).
-## Formulas match web/rust/core.js; the ark stages, power and the drone multiply on top of them and
+## Formulas match the old canvas version's core.js; the ark stages, power and the drone multiply on top of them and
 ## are 1 (or 0) at the start, so an early game plays exactly like the web version.
 
 const OFFLINE_CAP := 8 * 3600.0

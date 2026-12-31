@@ -1,6 +1,6 @@
 class_name WinterRng
 extends RefCounted
-## The number helpers that make the GDScript rules play bit for bit like web/winter/core.js:
+## The number helpers that make the GDScript rules play bit for bit like the old canvas version's core.js:
 ## mulberry32 over uint32 (Math.imul and >>> emulated on 64-bit ints) and Math.hypot as V8 computes it.
 
 const MASK := 0xFFFFFFFF

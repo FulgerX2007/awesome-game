@@ -47,7 +47,7 @@ Every asset of the game is listed here with its source, author and license. No w
   Without it the game uses its own generated flame (`assets/effects/fire/`).
 
 ## Sound
-- No files: every sound is synthesized at start by `scripts/app/sfx.gd` (a port of `web/winter/audio.js`).
+- No files: every sound is synthesized at start by `scripts/app/sfx.gd` (a port of `the old canvas version's audio.js`).
 
 ## Fonts
 - `assets/fonts/GolosText.ttf` — Golos Text by Paratype, SIL Open Font License 1.1 (`assets/fonts/OFL-GolosText.txt`).
