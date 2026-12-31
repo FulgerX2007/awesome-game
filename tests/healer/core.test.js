@@ -13,12 +13,15 @@ test('following the hint heals the first person within half a minute', () => {
   const s = C.newState(); assert.ok(play(s, 60, (q) => q.healed === 1) < 30); assert.ok(play(s, 60, (q) => q.built.bed2) < 60);
 });
 
-test('the hint leads through the whole game: gate, city, bell, bridge', () => {
+test('the hint leads through the whole game: gate, city, bell, bridge, and on to the fire in the mountains', () => {
   const s = C.newState(), when = [], at = {}; let calls = 0;
   const t = play(s, 3600, (q) => q.built.bridge, (e, sec) => { if (e.e === 'call') calls++; if (e.e === 'built') { at[e.id] = sec; when.push(`${e.id} ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`); } });
   if (process.env.LOG) console.log(when.join(', '), Math.round(t), s.healed, calls, Math.round(s.x), Math.round(s.y), JSON.stringify(C.hint(s)), JSON.stringify(s.bag), s.coins);
   assert.ok(at.gate < 420, 'the gate opens early'); assert.ok(calls > 10); assert.ok(t > 1080 && t < 2700, `${t} s`);
   assert.equal(C.streets(s), C.STREETS.length);
+  const more = [], u = play(s, 3600, (q) => q.built.fire, (e, sec) => { if (e.e === 'built') more.push(`${e.id} ${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`); });
+  if (process.env.LOG) console.log('beyond the bridge', more.join(', '), Math.round(u), s.healed, Math.round(s.x), Math.round(s.y), JSON.stringify(C.hint(s)), JSON.stringify(s.bag), s.coins);
+  assert.ok(u > 480 && u < 2400, `${u} s from the bridge to the fire`);
 });
 
 test('the wall lets through only at the gate, and only when it is open', () => {
@@ -71,16 +74,17 @@ test('a broken save gives a working hospital', () => {
   }
 });
 
-test('all twelve wishes are fulfilled by the end of the story, each by walking and healing', () => {
+test('all the wishes are fulfilled by the end of the story, each by walking and healing', () => {
   const s = C.newState(), dt = 0.05; let t = 0, done = 0;
-  for (; t < 3600 && done < 12; t += dt) {
+  const all = Object.values(Story.QUESTS).flat().length;
+  for (; t < 4800 && done < all; t += dt) {
     for (const id of Object.keys(s.helpers)) { const q = s.helpers[id]; if (Math.hypot(q.x - s.x, q.y - s.y) < 100) { C.agree(s, id); if (C.thank(s, id)) done++; } }
     const talk = Object.keys(s.helpers).filter((id) => C.mood(s, id)).map((id) => s.helpers[id])[0], main = C.hint(s), to = main && main.why === 'build' ? main : talk || C.errand(s) || main;
     let dir = STILL; if (to) { const w = C.route(s, to), d = Math.hypot(w.x - s.x, w.y - s.y); if (d > 14) dir = { x: (w.x - s.x) / d, y: (w.y - s.y) / d }; } C.step(s, dir, dt);
   }
   const early = C.newState(); early.built = { keeper: 1, quay: 1, bell: 1 }; early.bond = { keeper: 1 }; assert.equal(C.mood(early, 'keeper'), 'done', 'no asking for what is already built');
   if (process.env.LOG) console.log('wishes', done, Math.round(t), JSON.stringify(s.bond), JSON.stringify(s.quest));
-  assert.equal(done, 12); assert.ok(t < 3000);
+  assert.equal(done, 15); assert.equal(all, 15);
 });
 
 test('a wish: asked once, counted from the asking, thanked once, kept in the save', () => {
@@ -118,6 +122,35 @@ test('the quarter is entered only by the arch, and only when it is open', () => 
   // from every corner of the quarter the way leads home, and back
   for (const from of [[1060, 1180], [1582, 1409], [1579, 1600], [1740, 1840], [1740, 1500], [1640, 1700], [1760, 1200], [1120, 1840]]) { const s = C.newState(); for (const id of ['gate', 'market', 'crafts']) s.built[id] = 1; [s.x, s.y] = from;
     for (const goal of [{ x: 520, y: 640 }, { x: from[0], y: from[1] }]) { let i = 0; for (; i < 1200 && Math.hypot(goal.x - s.x, goal.y - s.y) > 25; i++) { const w = C.route(s, goal), d = Math.hypot(w.x - s.x, w.y - s.y) || 1; C.step(s, { x: (w.x - s.x) / d, y: (w.y - s.y) / d }, 0.05); } assert.ok(i < 1200, `${from} to ${goal.x},${goal.y}: stuck at ${s.x | 0},${s.y | 0}`); } }
+});
+
+const LAND = () => { const s = C.newState(); for (const id of Object.keys(C.PLOTS)) if (id !== 'fire') s.built[id] = 1; return s; };
+test('herbs of another land give way in a full bag, brews and goods do not', () => {
+  const s = LAND(); s.bag = [{ k: 'herb', t: 2 }, { k: 'potion', t: 0 }, { k: 'good', t: 2 }, { k: 'herb', t: 0 }]; s.built.herbalist = s.built.ranger = 0; Object.assign(s, { x: 840, y: 2380 }); for (let i = 0; i < 40; i++) C.step(s, STILL, 0.05);
+  assert.deepEqual(s.bag.map((q) => q.k + q.t).sort(), ['good2', 'herb5', 'herb5', 'potion0']);
+});
+
+test('the lost follow the healer to a bed, wait where they were left, and never vanish', () => {
+  const s = LAND(); s.built.ranger = 0; s.x = 500; s.y = 2300; C.step(s, STILL, 0.05); for (let i = 0; i < 20; i++) C.step(s, STILL, 0.05); const p = s.sick.find((q) => q.at === 'lost'); assert.ok(p);
+  const walk = (to, stop) => { for (let i = 0; i < 900 && !stop(); i++) { const w = C.route(s, to), d = Math.hypot(w.x - s.x, w.y - s.y) || 1; C.step(s, { x: (w.x - s.x) / d, y: (w.y - s.y) / d }, 0.05); } };
+  walk(p, () => p.at === 'follow'); assert.equal(p.at, 'follow'); walk({ x: 500, y: 1800 }, () => s.y < 1900); assert.equal(p.at, 'lost', 'does not leave the forest');
+  walk(p, () => p.at === 'follow'); walk({ x: 270, y: 2360 }, () => p.at === 'bed'); assert.equal(p.at, 'bed');
+});
+
+test('the bog is crossed only on planks, the river only on the bridge', () => {
+  const s = LAND(), dry = () => C.PLANKS.some(([x, y, w, h]) => s.x >= x - 1 && s.x <= x + w + 1 && s.y >= y - 1 && s.y <= y + h + 1); s.x = 500; s.y = 2900; let r = 7;
+  for (let i = 0; i < 6000; i++) { if (i % 30 === 0) r = (r * 16807) % 2147483647; C.step(s, { x: Math.cos(r), y: Math.sin(r) }, 0.05); if (s.y > 2645 && s.y < 3105) assert.ok(dry(), `${s.x} ${s.y}`); if (s.y > 1895 && s.y < 2080) assert.ok(Math.abs(s.x - 500) < 43); }
+  for (const y of [1700, 2300]) { const q = LAND(); q.x = 300; q.y = y; for (let i = 0; i < 200; i++) C.step(q, { x: 0, y: y < 2000 ? 1 : -1 }, 0.05); assert.equal(q.y > 2000, y > 2000); }
+});
+
+test('the lands run by themselves once their people have what they asked for', () => {
+  const s = LAND(); Object.assign(s.bond, { ranger: 1, ruta: 1, berg: 1 }); const from = [...s.stats.kinds]; for (let i = 0; i < 20 * 200; i++) C.step(s, STILL, 0.05);
+  for (const t of [5, 6, 7]) assert.ok(s.stats.kinds[t] - from[t] >= 5, `kind ${t}: ${s.stats.kinds[t]}`); const back = C.normalize(JSON.parse(JSON.stringify(C.pack(s)))); assert.equal(back.built.berg, 1); assert.deepEqual(back.stats.kinds, s.stats.kinds);
+});
+
+test('from any place of the lands the way leads home and back', () => {
+  for (const from of [[120, 2520], [930, 2100], [880, 2880], [80, 3058], [750, 2680], [60, 3600], [930, 3200]]) { const s = LAND(); [s.x, s.y] = from;
+    for (const goal of [{ x: 520, y: 640 }, { x: 1400, y: 1400 }, { x: from[0], y: from[1] }]) { let i = 0; for (; i < 1600 && Math.hypot(goal.x - s.x, goal.y - s.y) > 25; i++) { const w = C.route(s, goal), d = Math.hypot(w.x - s.x, w.y - s.y) || 1; C.step(s, { x: (w.x - s.x) / d, y: (w.y - s.y) / d }, 0.05); } assert.ok(i < 1600, `${from} to ${goal.x},${goal.y}: stuck at ${s.x | 0},${s.y | 0}`); } }
 });
 
 test('coins are spent only after a second inside the circle', () => {

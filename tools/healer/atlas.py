@@ -21,6 +21,9 @@ SCALE = {
     'garden_empty': 0.32, **{f'garden_0{i}_half': 0.32 for i in range(1, 6)}, **{'lost_' + n: 0.12 for n in ('knife', 'music_box', 'book', 'keys', 'flute')},
     **{'cat_' + n: 0.125 for n in ('walk_1', 'walk_2', 'sit', 'sleep')}, 'supper': 0.21,
     **{'good_' + n: 0.088 for n in ('wheat', 'flour', 'bread', 'veg', 'soup')}, **{f'field_{n}{v}': 0.32 for n in ('wheat', 'veg') for v in ('', '_half', '_empty')},
+    **{f'garden_0{i}{v}': 0.32 for i in (6, 7, 8) for v in ('', '_half', '_empty')}, **{f'herb_0{i}': 0.075 for i in (6, 7, 8)}, **{f'potion_0{i}': 22 / 300 for i in (6, 7, 8)}, 'lost_horn': 0.12, 'beacon': 0.4, 'beacon_lit': 0.4,
+    **{f'folk_{n}': 0.137 for n in ('miller', 'baker', 'trader', 'ranger', 'ruta', 'berg')}, **{f'face_{n}': 0.4 for n in ('miller', 'baker', 'trader', 'ranger', 'ruta', 'berg')}, 'pine': 0.52, 'pine_snow': 0.52,
+    **{n: TOWN for n in ('barn_moss', 'cottage_moss', 'hut', 'hut_ruin', 'cottage_snow', 'townhouse_snow', 'barn_snow')}, 'tree_snow': 0.52, 'tree_autumn': 0.52,
     'market_stall': 0.5, 'market_stall_ruin': 0.5, 'banner': 0.45, 'fence': 0.4,
     **{b + v: TOWN for b in ('infirmary', 'cottage', 'townhouse', 'bakery', 'barn', 'mill', 'greenhouse') for v in ('', '_ruin')}, 'chapel': 0.5, 'chapel_ruin': 0.5,
     'tree_green': 0.52, 'tree_bare': 0.52, 'tree_blossom': 0.55, 'bush_green': 0.4, 'bush_violet': 0.4, 'rock_small': 0.4, 'rock_large': 0.4,
@@ -71,9 +74,9 @@ def main():
         f.writelines(f'  {n}: {json.dumps(v)},\n' for n, v in frames.items())
         f.write('};\n')
     # Six ground textures side by side; the game cuts them apart again to repeat each.
-    names = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water')
+    names = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water', '25_forest', '26_bog', '27_snow')
     # Each lies in a cell of 544 with its own edge repeated around it, or compression lets the neighbours in.
-    ground = Image.new('RGB', (544 * 3, 544 * 2))
+    ground = Image.new('RGB', (544 * 3, 544 * 3))
     for i, n in enumerate(names):
         t = Image.open(os.path.join(SRC, '..', 'drawn', n + '.png')).convert('RGB')
         wide = Image.new('RGB', (3072, 3072))

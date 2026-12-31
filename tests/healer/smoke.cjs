@@ -61,15 +61,21 @@ async function story(browser, base, phone) {
   }
 }
 
-// The crafts quarter at three ages: just opened, half built, complete. The stall sells, nothing breaks.
+// The crafts quarter at three ages, then the lands beyond the bridge at every step of their opening.
 async function quarter(browser, base, phone) {
   const tag = phone ? 'phone' : 'desktop', C = require('../../web/healer/core.js'), some = Object.fromEntries(['bed2', 'bed3', 'herbalist', 'ward2', 'gate', 'red', 'maid', 'market', 'crafts'].map((k) => [k, 1]));
-  await Promise.all([['new', some], ['half built', { ...some, mill: 1, stall: 1, bakery: 1, miller: 1 }], ['complete', Object.fromEntries(Object.keys(C.PLOTS).map((k) => [k, 1]))]].map(async ([name, built]) => {
+  const ids = Object.keys(C.PLOTS), late = ids.slice(ids.indexOf('forest')), upto = (n) => Object.fromEntries(ids.filter((k) => !late.slice(n).includes(k)).map((k) => [k, 1]));
+  const lands = [['the bridge', 0, 2100], ['the forest', 4, 2300], ['the bog', 6, 2880], ['the mountains', late.length, 3400]].map(async ([name, n, y]) => {
+    const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
+    await page.addInitScript(([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v), [KEY, JSON.stringify({ x: 500, y, coins: 0, healed: 300, built: upto(n) })]); await page.goto(`${base}/healer/?lang=ro`); await until(async () => (await saved()).stats, 8000); await sleep(1500); const q = await saved();
+    check(q.y > 2000 && Object.keys(q.built).length === Object.keys(upto(n)).length, `${tag}: ${name}: kept in the save`, q); check(!errors.length && await page.evaluate(() => I18n.missing.size === 0), `${tag}: ${name}: no errors`, errors.slice(0, 2)); await ctx.close();
+  });
+  await Promise.all([...lands, ...[['new', some], ['half built', { ...some, mill: 1, stall: 1, bakery: 1, miller: 1 }], ['complete', Object.fromEntries(Object.keys(C.PLOTS).map((k) => [k, 1]))]].map(async ([name, built]) => {
     const ctx = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 720 } }), page = await ctx.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); const saved = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
     await page.addInitScript(([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v), [KEY, JSON.stringify({ x: 1400, y: 1400, coins: 0, healed: 40, built, shelf: { 2: 4 } })]); await page.goto(`${base}/healer/?lang=ro`);
     if (built.stall) check(await until(async () => (await saved()).stats?.sold > 0, 20000), `${tag}: the quarter, ${name}: bread is sold`); else await until(async () => (await saved()).stats, 8000);
     const q = await saved(); check(q.x > C.EAST && q.built.crafts === 1, `${tag}: the quarter, ${name}: kept in the save`, q); check(!errors.length && await page.evaluate(() => I18n.missing.size === 0), `${tag}: the quarter, ${name}: no errors`, errors.slice(0, 2)); await ctx.close();
-  }));
+  })]);
 }
 
 (async () => {

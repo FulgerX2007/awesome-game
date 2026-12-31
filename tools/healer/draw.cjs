@@ -1,7 +1,7 @@
 'use strict';
 // Draws the sheets that «The Healer» still lacked, in the manner of the approved ones: shapes with soft volume, and
 // parts of the approved sprites where they exist (the infirmary, the garden boxes, the head of the cat).
-//   node tools/healer/draw.cjs [10 11 12 13 14 15 23 24]     writes art/healer/drawn/*.png; 15 stands for all six textures
+//   node tools/healer/draw.cjs [10 11 12 13 14 15 23 24 25 28 29]     writes art/healer/drawn/*.png; 15 stands for the six textures 15-20, 25 for 25-27
 // Needs Playwright with Chromium. Names and cells follow docs/concepts/healer-design-prompt-2.md, so a sheet made by
 // hand or by another tool can take the place of any of these.
 const fs = require('node:fs');
@@ -103,6 +103,34 @@ function fields() {
   return { file: '24_fields', w: 2040, h: 330, svg: [wheat(2), wheat(1), wheat(0), veg(2), veg(1), veg(0)].map((q, i) => g(`translate(${i * 340} 0)`, q)).join('') };
 }
 
+// Beyond the bridge: raspberries of the forest, water lilies of the bog, edelweiss of the mountains.
+const berry = (x, y, k) => g(`translate(${x} ${y}) scale(${k})`, p('#c92f4f', 'M-15 -8C-16 -18 16 -18 15 -8C15 8 6 18 0 20C-6 18 -15 8 -15 -8Z', 's') + [[-8, -7], [0, -9], [8, -7], [-5, 1], [5, 1], [0, 9]].map(([a, b]) => e('#ee5f78', a, b, 3.6, 3.6, '')).join('') + p('#6da544', 'M0 -12L-12 -18L-4 -20L0 -27L4 -20L12 -18Z', 's'));
+const sheetLeaf = (x, y, a, k, c = '#4f8f45') => g(`translate(${x} ${y}) rotate(${a}) scale(${k})`, p(c, 'M0 0C-24 -16 -26 -44 0 -70C26 -44 24 -16 0 0Z', 's') + l('#2f6335', 2.6, 'M0 -4V-58M0 -22L-11 -32M0 -22L11 -32M0 -38L-8 -46M0 -38L8 -46'));
+const petals = (n, rx, ry, d, c, turn = 0) => Array.from({ length: n }, (_, i) => `<ellipse cx="0" cy="${-d}" rx="${rx}" ry="${ry}" fill="${c}" transform="rotate(${turn + i * 360 / n})"/>`).join('');
+const lily = (x, y, k) => g(`translate(${x} ${y}) scale(${k} ${k * 0.78})`, `<g filter="url(#s)">${petals(9, 13, 30, 30, '#e79ab8')}</g><g filter="url(#s)">${petals(8, 11, 24, 21, '#f8c9d9', 20)}</g><g filter="url(#s)">${petals(6, 8, 15, 12, '#fff0f3', 10)}</g>` + e('#f2c04c', 0, 0, 9, 9));
+const pad = (x, y, k, a = 0) => g(`translate(${x} ${y}) scale(${k} ${k * 0.55}) rotate(${a})`, p('#4b9a68', 'M0 0L46 -14A48 48 0 1 0 46 14Z', 's') + l('#8cc795', 3, 'M0 0L-40 0M0 0L-24 -30M0 0L-24 30M0 0L10 -40M0 0L10 40'));
+const edel = (x, y, k) => g(`translate(${x} ${y}) scale(${k})`, `<g filter="url(#s)">${petals(8, 8, 25, 24, '#dfe6e4')}</g><g filter="url(#s)">${petals(7, 7, 19, 17, '#ffffff', 18)}</g>` + [[0, 0], [-7, -4], [7, -4], [-4, 6], [5, 6]].map(([a, b]) => e('#e8bf4a', a, b, 5, 5)).join(''));
+const flame = (x, y, k) => g(`translate(${x} ${y}) scale(${k})`, p('#e8622c', 'M0 0C-52 -10 -46 -62 -22 -92C-22 -70 -10 -66 -6 -78C-2 -104 -12 -122 -2 -146C10 -116 44 -92 46 -48C46 -18 26 0 0 0Z', 'm') + p('#ffad3b', 'M0 -4C-32 -10 -30 -44 -12 -64C-10 -50 0 -52 2 -66C6 -84 4 -90 6 -100C18 -76 32 -58 30 -34C28 -14 16 -4 0 -4Z', 's') + p('#fff0ac', 'M0 -8C-14 -12 -14 -30 -2 -44C2 -34 14 -34 14 -22C14 -14 8 -8 0 -8Z', 's'));
+
+function lands() {
+  const rasp = sheetLeaf(108, 160, -52, 1.25) + sheetLeaf(212, 160, 52, 1.25) + sheetLeaf(160, 120, 0, 1.25) + l('#6a4a2c', 7, 'M160 290C164 230 158 180 160 110M160 190L112 206M160 180L210 204', 's') + berry(110, 222, 1.75) + berry(212, 222, 1.75) + berry(161, 176, 1.9);
+  const water = pad(150, 224, 2.5, 16) + lily(164, 172, 1.75);
+  const star = l('#7d9a72', 8, 'M160 170C156 220 160 260 158 300', 's') + sheetLeaf(154, 270, -62, 1, '#9db492') + sheetLeaf(162, 264, 60, 1, '#9db492') + edel(160, 128, 2.15);
+  const horn = p('#d8b27a', 'M44 96C54 190 128 262 262 236C290 230 300 206 288 188C270 160 236 176 206 178C150 180 104 146 88 82C78 66 44 72 44 96Z', 'v') + e('#5a3622', 272, 211, 21, 28, 's', 'transform="rotate(-20 272 211)"') + l('#a8701a', 15, 'M92 164Q112 142 122 134M176 230Q176 200 172 176', 's') + e('#8a5230', 64, 82, 22, 12, 's') + l('#b23a48', 9, 'M104 158C150 70 230 90 214 178', 's');
+  const stones = [[90, 268, 40, 26], [160, 276, 46, 28], [232, 268, 40, 26], [112, 232, 38, 25], [208, 232, 38, 25], [160, 236, 40, 26]].map(([x, y, a, b], i) => p(['#8d8796', '#7d778a', '#97909c'][i % 3], `M${x - a} ${y}C${x - a} ${y - b * 1.2} ${x + a} ${y - b * 1.2} ${x + a} ${y}C${x + a} ${y + b} ${x - a} ${y + b} ${x - a} ${y}Z`, 's')).join('');
+  const logs = l('#6a4326', 17, 'M96 206L214 176M224 206L106 176M160 214V166', 's'), beacon = stones + logs, lit = stones + logs + flame(160, 206, 1.3);
+  const pine = r('#6a4326', 146, 250, 28, 48, 6, 's') + [[258, 92], [204, 78], [150, 62], [98, 44]].map(([y, w], i) => p(['#29584a', '#306553', '#38735c', '#428266'][i], `M160 ${y - 86}C${160 + w * 0.4} ${y - 44} ${160 + w * 0.8} ${y - 14} ${160 + w} ${y}Q${160 + w * 0.7} ${y + 16} ${160 + w * 0.5} ${y + 5}Q${160 + w * 0.25} ${y + 20} 160 ${y + 7}Q${160 - w * 0.25} ${y + 20} ${160 - w * 0.5} ${y + 5}Q${160 - w * 0.7} ${y + 16} ${160 - w} ${y}C${160 - w * 0.8} ${y - 14} ${160 - w * 0.4} ${y - 44} 160 ${y - 86}Z`, 'm')).join('');
+  const white = pine + [[258, 92], [204, 78], [150, 62], [98, 44]].map(([y, w]) => p('#eef4fb', `M160 ${y - 84}C${160 + w * 0.3} ${y - 48} ${160 + w * 0.6} ${y - 30} ${160 + w * 0.68} ${y - 20}Q${160 + w * 0.36} ${y - 30} ${160 + w * 0.2} ${y - 22}Q160 ${y - 36} ${160 - w * 0.24} ${y - 20}Q${160 - w * 0.4} ${y - 30} ${160 - w * 0.68} ${y - 20}C${160 - w * 0.6} ${y - 30} ${160 - w * 0.3} ${y - 48} 160 ${y - 84}Z`, 's')).join('');
+  return { file: '29_lands', w: 2560, h: 320, svg: [rasp, water, star, horn, beacon, lit, pine, white].map((q, i) => g(`translate(${i * 320} 0)`, q)).join('') };
+}
+// Plants that grow by themselves: full, half picked, bare.
+function wild() {
+  const bush = (n) => p('#2f6335', 'M44 292C30 246 70 206 108 212C128 172 212 172 232 212C272 206 310 246 296 292C280 312 60 312 44 292Z', 'v') + [[70, 262, -46], [270, 262, 46], [104, 226, -24], [236, 226, 24], [170, 214, 0], [130, 280, -14], [210, 280, 14], [170, 286, 0], [60, 296, -66], [280, 296, 66]].map(([x, y, a], i) => sheetLeaf(x, y + 18, a, 1.25, ['#3f7d42', '#4f8f45', '#5b9c4c'][i % 3])).join('') + [[100, 220], [228, 214], [166, 190], [140, 254], [206, 260], [70, 264], [270, 260], [172, 292]].slice(0, n).map(([x, y]) => berry(x, y, 1.15)).join('');
+  const pads = (n) => [[92, 226, 1.25, 20], [236, 218, 1.35, 160], [160, 268, 1.5, 60], [280, 280, 1, 200], [54, 286, 0.95, 300]].map((q) => pad(...q)).join('') + [[104, 208, 0.95], [236, 200, 1.05], [164, 250, 1.1], [286, 266, 0.75]].slice(0, n).map((q) => lily(...q)).join('');
+  const rock = (n) => p('#8d8a9a', 'M26 296C14 252 54 218 92 226C112 188 186 184 208 218C256 200 322 244 316 296C300 314 44 314 26 296Z', 'v') + p('#a8a5b4', 'M58 262C66 240 92 232 108 238C126 208 176 206 192 230C176 244 120 252 58 262Z', 's') + p('#eef4fb', 'M60 254C70 232 92 230 106 234C126 202 180 202 196 224C176 232 158 226 140 238C112 236 92 250 60 254Z', 's') + [[84, 272], [150, 284], [224, 276], [278, 284], [184, 252]].map(([x, y]) => sheetLeaf(x, y + 14, -30, 0.55, '#9db492') + sheetLeaf(x, y + 14, 30, 0.55, '#9db492')).join('') + [[84, 250], [152, 262], [226, 250], [280, 266], [186, 222]].slice(0, n).map(([x, y]) => edel(x, y, 0.82)).join('');
+  return { file: '28_wild', w: 3060, h: 330, svg: [...[8, 3, 0].map((n) => g('translate(26 46) scale(.85)', bush(n))), pads(4), pads(2), pads(0), rock(5), rock(2), rock(0)].map((q, i) => g(`translate(${i * 340} 0)`, q)).join('') };
+}
+
 // ---- in the page: things that need pixels ----
 const PAGE = {
   // The head of the cat out of its portrait: the violet behind it goes, the collar and the bell stay.
@@ -146,6 +174,9 @@ const PAGE = {
     if (kind === 'cobbles') { fill([52, 51, 66]); const R = 12, K = 9; for (let j = 0; j < R; j++) for (let i = 0; i < K; i++) { const w = N / K, h = N / R, q = mix(mix([73, 73, 92], [82, 77, 98], rnd()), [66, 74, 92], rnd() * 0.6); stone((i + 0.5 + (j % 2) * 0.5) * w + (rnd() - 0.5) * 7, (j + 0.5) * h + (rnd() - 0.5) * 6, w - 11 - rnd() * 7, h - 10 - rnd() * 6, q, 3.6, 0.07); } clouds(70, 120, [44, 42, 62], [98, 94, 122], 0.08); }
     if (kind === 'path') { fill([112, 105, 101]); clouds(170, 90, [92, 85, 84], [136, 126, 116], 0.14); for (let i = 0; i < 70; i++) { const w = 38 + rnd() * 46; stone(rnd() * N, rnd() * N, w, w * (0.55 + rnd() * 0.2), mix([122, 115, 112], [136, 128, 121], rnd()), 2.5, 0.08); } for (let i = 0; i < 500; i++) { const k = 2 + rnd() * 3, q = rnd() < 0.5 ? [90, 83, 82] : [146, 137, 128]; wrap(rnd() * N, rnd() * N, 9, () => { x.fillStyle = css(q, 0.55); x.beginPath(); x.ellipse(0, 0, k, k * 0.7, 0, 0, 7); x.fill(); }); } clouds(60, 120, [92, 85, 84], [140, 130, 118], 0.1); }
     if (kind === 'water') { fill([36, 86, 110]); clouds(110, 140, [26, 68, 94], [50, 108, 130], 0.16); for (let i = 0; i < 150; i++) { const w = 60 + rnd() * 120, h = 3 + rnd() * 4, q = rnd() < 0.55 ? [70, 132, 154] : [26, 66, 92]; wrap(rnd() * N, rnd() * N, 200, () => { x.fillStyle = css(q, 0.34); x.beginPath(); x.moveTo(-w / 2, 0); x.quadraticCurveTo(0, -h * 2.2, w / 2, 0); x.quadraticCurveTo(0, h * 0.4, -w / 2, 0); x.fill(); }); } }
+    if (kind === 'forest') { fill([58, 82, 66]); clouds(130, 130, [46, 66, 58], [80, 102, 70], 0.15); for (let i = 0; i < 2600; i++) { const a = rnd() * 6.3, h = 7 + rnd() * 8, q = mix([92, 74, 50], [70, 100, 66], rnd()); wrap(rnd() * N, rnd() * N, 18, () => { x.strokeStyle = css(q, 0.5); x.lineWidth = 2.2; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(a) * h, Math.sin(a) * h); x.stroke(); }); } }
+    if (kind === 'bog') { fill([40, 72, 72]); clouds(120, 130, [30, 56, 62], [66, 98, 78], 0.17); for (let i = 0; i < 90; i++) { const w = 30 + rnd() * 60, q = rnd() < 0.5 ? [78, 112, 82] : [30, 58, 64]; wrap(rnd() * N, rnd() * N, 100, () => { x.fillStyle = css(q, 0.28); x.beginPath(); x.ellipse(0, 0, w, w * 0.34, 0, 0, 7); x.fill(); }); } for (let i = 0; i < 700; i++) { const k = 2 + rnd() * 3; wrap(rnd() * N, rnd() * N, 9, () => { x.fillStyle = 'rgba(126,158,98,.42)'; x.beginPath(); x.ellipse(0, 0, k * 1.5, k, 0, 0, 7); x.fill(); }); } }
+    if (kind === 'snow') { fill([176, 190, 212]); clouds(140, 140, [150, 166, 196], [206, 216, 232], 0.2); for (let i = 0; i < 130; i++) { const w = 60 + rnd() * 110, h = 6 + rnd() * 8; wrap(rnd() * N, rnd() * N, 190, () => { x.fillStyle = 'rgba(222,231,244,.4)'; x.beginPath(); x.moveTo(-w / 2, 0); x.quadraticCurveTo(0, -h * 2, w / 2, 0); x.quadraticCurveTo(0, -h * 0.4, -w / 2, 0); x.fill(); }); } }
     grain(7); return c.toDataURL();
   },
 };
@@ -167,5 +198,8 @@ ${[[70, 150], [120, 142], [172, 150], [224, 144], [92, 178], [150, 172], [206, 1
   if (want('23')) jobs.push(sheet(goods()));
   if (want('24')) jobs.push(sheet(fields()));
   if (want('15')) ['floor_warm', 'floor_cold', 'grass', 'cobbles', 'path', 'water'].forEach((k, i) => jobs.push(run('texture', k).then((u) => save(`${15 + i}_${k}`, u))));
+  if (want('25')) ['forest', 'bog', 'snow'].forEach((k, i) => jobs.push(run('texture', k).then((u) => save(`${25 + i}_${k}`, u))));
+  if (want('28')) jobs.push(sheet(wild()));
+  if (want('29')) jobs.push(sheet(lands()));
   await Promise.all(jobs); await browser.close();
 })();

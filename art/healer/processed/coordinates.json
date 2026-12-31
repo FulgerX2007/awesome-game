@@ -1958,6 +1958,669 @@
     149,
     221
    ]
+  },
+  "garden_06": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    3,
+    162,
+    338,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_06_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    343,
+    162,
+    678,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_06_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    683,
+    162,
+    1018,
+    327
+   ],
+   "size": [
+    335,
+    165
+   ],
+   "foot": [
+    167,
+    159
+   ]
+  },
+  "garden_07": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1021,
+    144,
+    1357,
+    318
+   ],
+   "size": [
+    336,
+    174
+   ],
+   "foot": [
+    166,
+    167
+   ]
+  },
+  "garden_07_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1361,
+    144,
+    1695,
+    318
+   ],
+   "size": [
+    334,
+    174
+   ],
+   "foot": [
+    166,
+    167
+   ]
+  },
+  "garden_07_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    1701,
+    175,
+    2035,
+    318
+   ],
+   "size": [
+    334,
+    143
+   ],
+   "foot": [
+    166,
+    136
+   ]
+  },
+  "garden_08": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2057,
+    175,
+    2367,
+    316
+   ],
+   "size": [
+    310,
+    141
+   ],
+   "foot": [
+    152,
+    135
+   ]
+  },
+  "garden_08_half": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2397,
+    188,
+    2703,
+    316
+   ],
+   "size": [
+    306,
+    128
+   ],
+   "foot": [
+    152,
+    122
+   ]
+  },
+  "garden_08_empty": {
+   "sheet": "drawn/28_wild.png",
+   "box": [
+    2737,
+    188,
+    3043,
+    316
+   ],
+   "size": [
+    306,
+    128
+   ],
+   "foot": [
+    152,
+    122
+   ]
+  },
+  "herb_06": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    32,
+    26,
+    288,
+    300
+   ],
+   "size": [
+    256,
+    274
+   ],
+   "foot": [
+    127,
+    268
+   ]
+  },
+  "herb_07": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    343,
+    84,
+    597,
+    297
+   ],
+   "size": [
+    254,
+    213
+   ],
+   "foot": [
+    126,
+    206
+   ]
+  },
+  "herb_08": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    688,
+    16,
+    912,
+    310
+   ],
+   "size": [
+    224,
+    294
+   ],
+   "foot": [
+    110,
+    288
+   ]
+  },
+  "lost_horn": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    996,
+    64,
+    1261,
+    248
+   ],
+   "size": [
+    265,
+    184
+   ],
+   "foot": [
+    167,
+    177
+   ]
+  },
+  "beacon": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1324,
+    151,
+    1558,
+    303
+   ],
+   "size": [
+    234,
+    152
+   ],
+   "foot": [
+    116,
+    146
+   ]
+  },
+  "beacon_lit": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1644,
+    10,
+    1878,
+    303
+   ],
+   "size": [
+    234,
+    293
+   ],
+   "foot": [
+    116,
+    287
+   ]
+  },
+  "pine": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    1982,
+    6,
+    2178,
+    304
+   ],
+   "size": [
+    196,
+    298
+   ],
+   "foot": [
+    97,
+    292
+   ]
+  },
+  "pine_snow": {
+   "sheet": "drawn/29_lands.png",
+   "box": [
+    2302,
+    6,
+    2498,
+    304
+   ],
+   "size": [
+    196,
+    298
+   ],
+   "foot": [
+    97,
+    292
+   ]
+  },
+  "folk_miller": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    26,
+    19,
+    373,
+    548
+   ],
+   "size": [
+    347,
+    529
+   ],
+   "foot": [
+    178,
+    522
+   ]
+  },
+  "folk_baker": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    466,
+    36,
+    734,
+    548
+   ],
+   "size": [
+    268,
+    512
+   ],
+   "foot": [
+    148,
+    505
+   ]
+  },
+  "folk_trader": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    853,
+    9,
+    1146,
+    548
+   ],
+   "size": [
+    293,
+    539
+   ],
+   "foot": [
+    179,
+    532
+   ]
+  },
+  "folk_ranger": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1253,
+    9,
+    1546,
+    548
+   ],
+   "size": [
+    293,
+    539
+   ],
+   "foot": [
+    179,
+    532
+   ]
+  },
+  "folk_ruta": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1666,
+    36,
+    1934,
+    548
+   ],
+   "size": [
+    268,
+    512
+   ],
+   "foot": [
+    148,
+    505
+   ]
+  },
+  "folk_berg": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    2026,
+    19,
+    2373,
+    548
+   ],
+   "size": [
+    347,
+    529
+   ],
+   "foot": [
+    178,
+    522
+   ]
+  },
+  "face_miller": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    50,
+    570,
+    350,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_baker": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    450,
+    570,
+    750,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_trader": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    850,
+    570,
+    1150,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_ranger": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1250,
+    570,
+    1550,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_ruta": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    1650,
+    570,
+    1950,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "face_berg": {
+   "sheet": "drawn/30_people.png",
+   "box": [
+    2050,
+    570,
+    2350,
+    870
+   ],
+   "size": [
+    300,
+    300
+   ],
+   "foot": [
+    149,
+    298
+   ]
+  },
+  "barn_moss": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    16,
+    129,
+    303,
+    318
+   ],
+   "size": [
+    287,
+    189
+   ],
+   "foot": [
+    137,
+    183
+   ]
+  },
+  "cottage_moss": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    337,
+    86,
+    622,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "hut": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    657,
+    86,
+    942,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "hut_ruin": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    977,
+    86,
+    1262,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "cottage_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1297,
+    86,
+    1582,
+    318
+   ],
+   "size": [
+    285,
+    232
+   ],
+   "foot": [
+    141,
+    225
+   ]
+  },
+  "townhouse_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1630,
+    70,
+    1889,
+    318
+   ],
+   "size": [
+    259,
+    248
+   ],
+   "foot": [
+    127,
+    241
+   ]
+  },
+  "barn_snow": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    1936,
+    129,
+    2223,
+    318
+   ],
+   "size": [
+    287,
+    189
+   ],
+   "foot": [
+    137,
+    183
+   ]
+  },
+  "potion_06": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2276,
+    13,
+    2524,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  },
+  "potion_07": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2596,
+    13,
+    2844,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
+  },
+  "potion_08": {
+   "sheet": "drawn/31_lands_houses.png",
+   "box": [
+    2916,
+    13,
+    3164,
+    318
+   ],
+   "size": [
+    248,
+    305
+   ],
+   "foot": [
+    122,
+    298
+   ]
   }
  },
  "tiles": {
@@ -2121,6 +2784,39 @@
    "seam": [
     1.13,
     1.02
+   ]
+  },
+  "25_forest": {
+   "file": "drawn/25_forest.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    0.97,
+    1.13
+   ]
+  },
+  "26_bog": {
+   "file": "drawn/26_bog.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.1,
+    1.0
+   ]
+  },
+  "27_snow": {
+   "file": "drawn/27_snow.png",
+   "size": [
+    1024,
+    1024
+   ],
+   "seam": [
+    1.07,
+    1.05
    ]
   }
  }

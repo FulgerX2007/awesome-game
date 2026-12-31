@@ -2,6 +2,7 @@
 
     python3 tools/healer/slice.py PACK check     contact sheets and coordinates, nothing is cut
     python3 tools/healer/slice.py PACK cut       the same, then processed/sprites and processed/tiles
+    python3 tools/healer/slice.py PACK drawn     cuts only the sheets of art/healer/drawn, much quicker
 
 PACK is the unpacked The_Healer_Asset_Pack. Needs numpy, scipy, pillow. Boxes were set by hand from the shapes found
 on each sheet (x0, y0, x1, y1); a box is only a frame, the real edge comes from the alpha.
@@ -45,7 +46,8 @@ SHEETS = {
         'gate': (3, 835, 246, 996), 'arch_ruin': (240, 830, 406, 991), 'wall_ivy': (404, 868, 585, 982), 'fence': (587, 881, 762, 969), 'signpost': (771, 841, 870, 991),
         'well': (873, 837, 1009, 993), 'fountain': (1011, 834, 1167, 990), 'lamp': (1164, 814, 1235, 988), 'banner': (1236, 820, 1330, 987), 'barrels': (1327, 848, 1526, 991)},
 }
-# Sheets drawn by draw.cjs into art/healer/drawn: clean alpha and even cells, so a cell is simply trimmed. x, y, w, h.
+FOLK = ('miller', 'baker', 'trader', 'ranger', 'ruta', 'berg')
+# Sheets drawn by draw.cjs and remake.py into art/healer/drawn: clean alpha and even cells, so a cell is simply trimmed. x, y, w, h.
 DRAWN = {
     '10_lost_things.png': {f'lost_{n}': (i * 320, 0, 320, 320) for i, n in enumerate(('knife', 'music_box', 'book', 'keys', 'flute'))},
     '11_garden_states.png': {n: (i % 3 * 340, i // 3 * 330, 340, 330) for i, n in enumerate(['garden_empty'] + [f'garden_0{k}_half' for k in range(1, 6)])},
@@ -54,8 +56,12 @@ DRAWN = {
     '14_supper.png': {'supper': (0, 0, 1000, 500)},
     '23_goods.png': {f'good_{n}': (i * 320, 0, 320, 320) for i, n in enumerate(('wheat', 'flour', 'bread', 'veg', 'soup'))},
     '24_fields.png': {n: (i * 340, 0, 340, 330) for i, n in enumerate(('field_wheat', 'field_wheat_half', 'field_wheat_empty', 'field_veg', 'field_veg_half', 'field_veg_empty'))},
+    '28_wild.png': {n: (i * 340, 0, 340, 330) for i, n in enumerate(f'garden_0{k}{v}' for k in (6, 7, 8) for v in ('', '_half', '_empty'))},
+    '29_lands.png': {n: (i * 320, 0, 320, 320) for i, n in enumerate(('herb_06', 'herb_07', 'herb_08', 'lost_horn', 'beacon', 'beacon_lit', 'pine', 'pine_snow'))},
+    '30_people.png': {**{f'folk_{n}': (i * 400, 0, 400, 560) for i, n in enumerate(FOLK)}, **{f'face_{n}': (i * 400 + 50, 570, 300, 300) for i, n in enumerate(FOLK)}},
+    '31_lands_houses.png': {n: (i * 320, 0, 320, 330) for i, n in enumerate(('barn_moss', 'cottage_moss', 'hut', 'hut_ruin', 'cottage_snow', 'townhouse_snow', 'barn_snow', 'potion_06', 'potion_07', 'potion_08'))},
 }
-TEXTURES = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water')
+TEXTURES = ('15_floor_warm', '16_floor_cold', '17_grass', '18_cobbles', '19_path', '20_water', '25_forest', '26_bog', '27_snow')
 FACES = {'healer': (13, 13), 'marta': (455, 13), 'ana': (898, 13), 'luca': (1341, 13), 'toma': (13, 455), 'til': (455, 455), 'agata': (898, 455), 'cat': (1341, 455)}
 FACE = 421
 # The frame of 3 px is drawn inside the 384 px cell, so the texture itself is 378 px.
@@ -82,11 +88,8 @@ def seam(t):
     return round(float(side), 2), round(float(top), 2)
 
 
-def main(pack, cut):
-    out = os.path.join(HERE, '..', '..', 'art', 'healer', 'processed')
-    for d in ('contact', 'sprites', 'tiles'):
-        os.makedirs(os.path.join(out, d), exist_ok=True)
-    info = {'sources': {}, 'sprites': {}, 'tiles': {}}
+def sheets(pack, cut, out, info):
+    """The sheets of the asset pack."""
     for f in sorted(os.listdir(os.path.join(pack, 'assets'))):
         info['sources'][f] = hashlib.sha256(open(os.path.join(pack, 'assets', f), 'rb').read()).hexdigest()
     for f, boxes in SHEETS.items():
@@ -132,6 +135,15 @@ def main(pack, cut):
         info['tiles'][name] = {'box': list(b), 'size': list(t.size), 'seam': seam(np.array(t))}
         if cut:
             t.save(os.path.join(out, 'tiles', name + '.png'), optimize=True)
+
+
+def main(pack, cut, old=True):
+    out = os.path.join(HERE, '..', '..', 'art', 'healer', 'processed')
+    for d in ('contact', 'sprites', 'tiles'):
+        os.makedirs(os.path.join(out, d), exist_ok=True)
+    info = {'sources': {}, 'sprites': {}, 'tiles': {}} if old else json.load(open(os.path.join(out, 'coordinates.json')))
+    if old:
+        sheets(pack, cut, out, info)
     here = os.path.join(HERE, '..', '..', 'art', 'healer', 'drawn')
     for f, cells in DRAWN.items():
         if not os.path.exists(os.path.join(here, f)):
@@ -158,4 +170,4 @@ def main(pack, cut):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2] == 'cut')
+    main(sys.argv[1], sys.argv[2] != 'check', sys.argv[2] != 'drawn')
