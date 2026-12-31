@@ -18,7 +18,7 @@ func TestServer(t *testing.T) {
 	srv := httptest.NewServer(newMux(memBoards(t), saves.New("")))
 	defer srv.Close()
 
-	for _, path := range []string{"/", "/echo/", "/oasis/", "/oasis/core.js", "/valley/", "/valley/core.js", "/stars/", "/stars/core.js", "/math/", "/math/core.js", "/i18n.js", "/nav.js", "/fx.js", "/math/lang.js", "/ants/", "/ants/core.js", "/ants/sim.js", "/neon/", "/neon/core.js", "/neon/lang.js", "/wonders/", "/wonders/core.js", "/wonders/game.js", "/wonders/lang.js", "/bastion/", "/bastion/core.js", "/bastion/game.js", "/bastion/lang.js", "/village/", "/village/core.js", "/village/view.js", "/village/game.js", "/village/lang.js", "/village/audio.js", "/village/art.js", "/village/houses.js", "/village/sprites/sprites.json", "/village/sprites/grass.png", "/rush/", "/rush/core.js", "/rush/view.js", "/rush/game.js", "/rush/lang.js", "/rush/audio.js", "/sort/", "/sort/core.js", "/sort/levels.js", "/sort/view.js", "/sort/game.js", "/sort/lang.js", "/sort/audio.js", "/deep-godot/", "/deep-godot/index.pck", "/pins-godot/", "/pins-godot/index.pck", "/castle-godot/", "/castle-godot/index.pck", "/rust-godot/", "/rust-godot/index.pck", "/winter-godot/", "/winter-godot/index.pck", "/mathmagic/", "/mathmagic/index.pck", "/godot/engine.js", "/godot/engine.audio.worklet.js"} {
+	for _, path := range []string{"/", "/stars/", "/stars/core.js", "/math/", "/math/core.js", "/i18n.js", "/nav.js", "/fx.js", "/math/lang.js", "/ants/", "/ants/core.js", "/ants/sim.js", "/neon/", "/neon/core.js", "/neon/lang.js", "/wonders/", "/wonders/core.js", "/wonders/game.js", "/wonders/lang.js", "/bastion/", "/bastion/core.js", "/bastion/game.js", "/bastion/lang.js", "/village/", "/village/core.js", "/village/view.js", "/village/game.js", "/village/lang.js", "/village/audio.js", "/village/art.js", "/village/houses.js", "/village/sprites/sprites.json", "/village/sprites/grass.png", "/rush/", "/rush/core.js", "/rush/view.js", "/rush/game.js", "/rush/lang.js", "/rush/audio.js", "/sort/", "/sort/core.js", "/sort/levels.js", "/sort/view.js", "/sort/game.js", "/sort/lang.js", "/sort/audio.js", "/deep-godot/", "/deep-godot/index.pck", "/pins-godot/", "/pins-godot/index.pck", "/castle-godot/", "/castle-godot/index.pck", "/rust-godot/", "/rust-godot/index.pck", "/winter-godot/", "/winter-godot/index.pck", "/mathmagic/", "/mathmagic/index.pck", "/godot/engine.js", "/godot/engine.audio.worklet.js"} {
 		res, err := http.Get(srv.URL + path)
 		if err != nil || res.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s: %v %v", path, res.StatusCode, err)
@@ -28,7 +28,7 @@ func TestServer(t *testing.T) {
 		res.Body.Close()
 	}
 
-	res, _ := http.Post(srv.URL+"/api/boards/echo/scores", "application/json", strings.NewReader(`{"name":"Ив","score":1200,"level":3}`))
+	res, _ := http.Post(srv.URL+"/api/boards/bastion/scores", "application/json", strings.NewReader(`{"name":"Ив","score":1200,"level":3}`))
 	var out struct {
 		Rank int                 `json:"rank"`
 		Top  []leaderboard.Entry `json:"top"`
@@ -38,7 +38,7 @@ func TestServer(t *testing.T) {
 		t.Fatalf("submit: status=%d out=%+v", res.StatusCode, out)
 	}
 
-	res, _ = http.Post(srv.URL+"/api/boards/echo/scores", "application/json", strings.NewReader(`{"name":"x","score":-5,"level":1}`))
+	res, _ = http.Post(srv.URL+"/api/boards/bastion/scores", "application/json", strings.NewReader(`{"name":"x","score":-5,"level":1}`))
 	if res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("invalid score accepted: %d", res.StatusCode)
 	}
@@ -48,7 +48,7 @@ func TestStaticRevalidates(t *testing.T) {
 	srv := httptest.NewServer(newMux(memBoards(t), saves.New("")))
 	defer srv.Close()
 
-	for _, path := range []string{"/", "/echo/", "/village/game.js"} {
+	for _, path := range []string{"/", "/neon/", "/village/game.js"} {
 		res, err := http.Get(srv.URL + path)
 		if err != nil {
 			t.Fatal(err)
@@ -152,14 +152,14 @@ func TestBoardsAreSeparate(t *testing.T) {
 	srv := httptest.NewServer(newMux(memBoards(t), saves.New("")))
 	defer srv.Close()
 
-	http.Post(srv.URL+"/api/boards/valley/scores", "application/json", strings.NewReader(`{"name":"К","score":77,"level":5}`))
-	var echo, valley []leaderboard.Entry
-	res, _ := http.Get(srv.URL + "/api/boards/echo/scores")
-	json.NewDecoder(res.Body).Decode(&echo)
-	res, _ = http.Get(srv.URL + "/api/boards/valley/scores")
-	json.NewDecoder(res.Body).Decode(&valley)
-	if len(echo) != 0 || len(valley) != 1 || valley[0].Score != 77 {
-		t.Fatalf("echo=%+v valley=%+v", echo, valley)
+	http.Post(srv.URL+"/api/boards/wonders/scores", "application/json", strings.NewReader(`{"name":"К","score":77,"level":5}`))
+	var bastion, wonders []leaderboard.Entry
+	res, _ := http.Get(srv.URL + "/api/boards/bastion/scores")
+	json.NewDecoder(res.Body).Decode(&bastion)
+	res, _ = http.Get(srv.URL + "/api/boards/wonders/scores")
+	json.NewDecoder(res.Body).Decode(&wonders)
+	if len(bastion) != 0 || len(wonders) != 1 || wonders[0].Score != 77 {
+		t.Fatalf("bastion=%+v wonders=%+v", bastion, wonders)
 	}
 	if res, _ := http.Get(srv.URL + "/api/boards/nope/scores"); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("unknown board: %d", res.StatusCode)

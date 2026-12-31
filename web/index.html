@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Awesome Game</title>
 <style>
-  :root { --bg: #120f1c; --fg: #efe6dc; --dim: #9d92ad; --line: #352b47; --echo: #5ee1ff; --rust: #e2733d; --oasis: #9be4f5; --valley: #f2c66d; --stars: #f5c96a; --deep: #ffd98a; --math: #ff9b6a; --mathmagic: #8f7bff; --ants: #e0a85a; --neon: #ff2bd6; --wonders: #ffc94a; --bastion: #e0533d; --village: #e9b44c; --pins: #ffb547; --rush: #4fd17a; --sort: #c38bff; --castle: #d9a35b; --winter: #a9c7ff; color-scheme: dark; }
+  :root { --bg: #120f1c; --fg: #efe6dc; --dim: #9d92ad; --line: #352b47; --rust: #e2733d; --stars: #f5c96a; --deep: #ffd98a; --math: #ff9b6a; --mathmagic: #8f7bff; --ants: #e0a85a; --neon: #ff2bd6; --wonders: #ffc94a; --bastion: #e0533d; --village: #e9b44c; --pins: #ffb547; --rush: #4fd17a; --sort: #c38bff; --castle: #d9a35b; --winter: #a9c7ff; color-scheme: dark; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding-inline: 16px; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
   main { max-width: 720px; width: 100%; padding-block: 32px; }
   h1 { font-weight: 300; letter-spacing: .1em; margin: 0 0 20px; }
@@ -51,11 +51,8 @@
     <a href="ants/" style="--c: var(--ants)"><b>Муравейник</b><span>Спокойная игра про муравьёв: из запаха сами собой складываются тропы, колония растёт до брачного полёта.</span></a>
     <a href="math/" style="--c: var(--math)"><b>Искорка</b><span>Математический поход для детей: сложение и умножение, награды и дракончик, который растёт.</span></a>
     <a href="mathmagic/" style="--c: var(--mathmagic)"><b>MathMagic</b><span>Приключение на Godot для детей 6–10 лет: считай камни, чини мосты, открывай ворота и успокой Каменного Стража.</span></a>
-    <a href="echo/" style="--c: var(--echo)"><b>ЭХО</b><span>Стелс-хоррор на эхолокации: каждый звук показывает путь и выдаёт тебя.</span></a>
     <a href="deep-godot/" style="--c: var(--deep)"><b>Глубина</b><span>Спокойная игра про океан: начни клеткой, ешь тех, кто меньше, и вырасти от кита до морской легенды.</span></a>
     <a href="stars/" style="--c: var(--stars)"><b>Звездочёт</b><span>Кликер о ночном небе: собирай звёздный свет, строй телескопы и находи настоящие созвездия.</span></a>
-    <a href="valley/" style="--c: var(--valley)"><b>Долина</b><span>Спокойная раскладка шестиугольных плиток: собирай долину из лесов, полей, рек и деревень.</span></a>
-    <a href="oasis/" style="--c: var(--oasis)"><b>Оазис</b><span>Тихая головоломка: поворачивай каналы, чтобы вода дошла до каждого сада.</span></a>
     <a href="rust-godot/" style="--c: var(--rust)"><b>Ржавый рассвет</b><span>Спокойная игра о свалке: роботы сами копают, сортируют и чинят, а ты восстанавливаешь гигантский ковчег за семь этапов.</span></a>
   </div>
   <section class="boards" id="boards" hidden>
@@ -88,24 +85,18 @@ I18n.add({ ro: {
   'Искорка': 'Scânteia',
   'Математический поход для детей: сложение и умножение, награды и дракончик, который растёт.': 'O drumeție matematică pentru copii: adunare și înmulțire, recompense și un dragonaș care crește.',
   'Приключение на Godot для детей 6–10 лет: считай камни, чини мосты, открывай ворота и успокой Каменного Стража.': 'O aventură pe Godot pentru copii de 6–10 ani: numără pietre, repară poduri, deschide porți și liniștește Paznicul de Piatră.',
-  'ЭХО': 'ECOU',
-  'Стелс-хоррор на эхолокации: каждый звук показывает путь и выдаёт тебя.': 'Horror stealth cu ecolocație: fiecare sunet îți arată drumul și te dă de gol.',
   'Глубина': 'Adâncul',
   'Оборона со стены: кампания из 20 уровней в пяти землях, десять видов врагов, пять боссов, колья, баррикады и башни.': 'Apărare de pe zid: o campanie de 20 de niveluri în cinci ținuturi, zece feluri de dușmani, cinci boși, țepușe, baricade și turnuri.',
   'Головоломка со штифтами: 42 уровня на настоящей физике, вода, лава, газ и золото текут, плещутся и пересыпаются.': 'Puzzle cu știfturi: 42 de niveluri pe fizică adevărată; apa, lava, gazul și aurul curg, se varsă și se rostogolesc.',
   'Спокойная игра про океан: начни клеткой, ешь тех, кто меньше, и вырасти от кита до морской легенды.': 'Un joc liniștit despre ocean: începi ca o celulă, mănânci pe cei mai mici și crești de la balenă până la o legendă a mării.',
   'Звездочёт': 'Cititorul de stele',
   'Кликер о ночном небе: собирай звёздный свет, строй телескопы и находи настоящие созвездия.': 'Un clicker despre cerul nopții: aduni lumina stelelor, construiești telescoape și descoperi constelații adevărate.',
-  'Долина': 'Valea',
-  'Спокойная раскладка шестиугольных плиток: собирай долину из лесов, полей, рек и деревень.': 'Așezare liniștită de plăci hexagonale: construiește o vale din păduri, câmpuri, râuri și sate.',
-  'Оазис': 'Oaza',
-  'Тихая головоломка: поворачивай каналы, чтобы вода дошла до каждого сада.': 'Un puzzle liniștit: rotește canalele ca apa să ajungă în fiecare grădină.',
   'Ржавый рассвет': 'Zori ruginite',
   'Спокойная игра о свалке: роботы сами копают, сортируют и чинят, а ты восстанавливаешь гигантский ковчег за семь этапов.': 'Un joc liniștit la groapa de fier vechi: roboții sapă, sortează și repară singuri, iar tu refaci o arcă uriașă în șapte etape.',
 } });
 I18n.add({ ro: {
   'Рекорды': 'Recorduri', 'Играть': 'Joacă', 'Пока пусто — будь первым.': 'Încă nimic — fii primul.',
-  'Аноним': 'Anonim', 'ур. {n}': 'niv. {n}', 'плитка|плитки|плиток': 'placă|plăci|de plăci',
+  'Аноним': 'Anonim',
   'слово|слова|слов': 'cuvânt|cuvinte|de cuvinte',
   'волна {n}': 'valul {n}',
 } });
@@ -114,8 +105,6 @@ document.querySelector('.head').appendChild(I18n.toggle());
 // Top scores of the games that have a leaderboard. Shown only when the Go server is behind the page.
 (async () => {
   const games = [
-    { id: 'echo', href: 'echo/', name: 'ЭХО', color: 'var(--echo)', detail: (e) => I18n.t('ур. {n}', { n: e.level }) },
-    { id: 'valley', href: 'valley/', name: 'Долина', color: 'var(--valley)', detail: (e) => `${e.level} ${I18n.p(e.level, 'плитка|плитки|плиток')}` },
     { id: 'bastion', href: 'bastion/', name: 'Бастион', color: 'var(--bastion)', detail: (e) => I18n.t('волна {n}', { n: e.level }) },
     { id: 'wonders', href: 'wonders/', name: 'Поле чудес', color: 'var(--wonders)', detail: (e) => `${e.level} ${I18n.p(e.level, 'слово|слова|слов')}` },
   ];
