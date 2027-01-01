@@ -275,7 +275,7 @@
     const y = across ? 850 : to.y; if (Math.abs(y - s.y) < 60 && !across) return to; return Math.abs(s.x - 500) > 22 ? { x: 500, y: s.y } : { x: 500, y };
   }
 
-  function toward(who, to, step) { const d = Math.hypot(to.x - who.x, to.y - who.y); who.walk = d > 3; if (d <= step) { who.x = to.x; who.y = to.y; return true; } if (Math.abs(to.x - who.x) > 2) who.dir = Math.sign(to.x - who.x); who.x += (to.x - who.x) / d * step; who.y += (to.y - who.y) / d * step; return false; }
+  function toward(who, to, step) { const d = Math.hypot(to.x - who.x, to.y - who.y); who.walk = d > 3; if (d <= step || !d) { who.x = to.x; who.y = to.y; return true; } if (Math.abs(to.x - who.x) > 2) who.dir = Math.sign(to.x - who.x); who.x += (to.x - who.x) / d * step; who.y += (to.y - who.y) / d * step; return false; }
 
   const SOLID = (s) => [...BEDS.filter((_, i) => bedOpen(s, i)).map((b) => ({ x: b.x, y: b.y, r: 25 })), ...POTS.filter((p) => kindOpen(s, p.t)).map((p) => ({ x: p.x, y: p.y, r: 25 })), { x: 500, y: 735, r: 30 }, { x: 600, y: 1520, r: 32 }];
   function bounds(s) { if (has(s, 'crafts') && s.x > EAST && s.y <= H) { s.x = Math.min(W - 40, s.x); s.y = Math.max(1168, Math.min(1850, s.y)); return; } const edge = s.y > CITY ? 40 : 85; s.x = Math.max(edge, Math.min(has(s, 'crafts') && s.y > CITY && s.y < 1888 ? EAST : EAST - edge, s.x)); s.y = Math.max(100, Math.min(lowest(s), s.y)); }
@@ -305,7 +305,7 @@
 
   // ---- one step of the world; dir: where the player is pushed, length up to 1. Returns what happened, for sound and picture. ----
   function step(s, dir, dt) {
-    const out = [];
+    const out = []; if (!(dt > 0)) return out; // time never runs backwards
     const l = Math.hypot(dir.x, dir.y), was = s.y, wasX = s.x; s.walk = l > 0.05;
     if (s.walk) { const k = speed(s) * dt / Math.max(1, l); s.x += dir.x * k; s.y += dir.y * k; if (Math.abs(dir.x) > 0.1) s.dir = Math.sign(dir.x); }
     for (const c of SOLID(s)) { const d = Math.hypot(s.x - c.x, s.y - c.y), r = c.r + 11; if (d < r) { const nx = d ? (s.x - c.x) / d : 0, ny = d ? (s.y - c.y) / d : 1; s.x = c.x + nx * r; s.y = c.y + ny * r; } }

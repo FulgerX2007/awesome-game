@@ -68,6 +68,11 @@ test('every plot can be reached and stands apart from the others offered with it
   while (left.size) { const list = C.offered(s).filter((id) => left.has(id)); assert.ok(list.length); for (const a of list) for (const b of list) if (a !== b) assert.ok(Math.hypot(C.PLOTS[a].x - C.PLOTS[b].x, C.PLOTS[a].y - C.PLOTS[b].y) > 80, `${a} ${b}`); s.built[list[0]] = 1; left.delete(list[0]); }
 });
 
+test('a frame without time, or with time running back, changes nothing', () => {
+  const s = C.newState(); Object.assign(s.built, { bed2: 1, bed3: 1, herbalist: 1, ward2: 1, maid: 1, gate: 1 }); for (let i = 0; i < 1200; i++) C.step(s, STILL, 0.05);
+  const was = JSON.stringify(s); for (const dt of [0, -0.004, NaN]) C.step(s, STILL, dt); assert.equal(JSON.stringify(s), was); C.step(s, STILL, 0.05); for (const q of [...s.sick, ...Object.values(s.helpers)]) assert.ok(Number.isFinite(q.x + q.y));
+});
+
 test('a broken save gives a working hospital', () => {
   for (const bad of [null, 4, {}, { built: 'x', coins: -4, x: NaN }, { built: { bell: 1, toString: 5, bag: 99 }, bond: { herbalist: 9 }, quest: { maid: 4 }, stats: { kinds: 'x' }, piles: [1e99, 'a'], paid: { bed2: 1e9 } }]) {
     const s = C.normalize(bad); assert.ok(!s.built.bell && !s.built.bag); play(s, 20); assert.ok(Number.isFinite(s.coins) && Number.isFinite(s.x));

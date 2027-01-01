@@ -230,12 +230,13 @@
     put($('hint'), !moved ? t('Тяни пальцем или мышью, чтобы идти. Остальное лекарь делает сам.') : h ? t(WHY[h.why]) : t('Всё сделано. Подожди следующего больного.')); if (clock > toastAt) $('toast').hidden = true;
   }
   function tick(now) {
-    requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return; clock += dt; ring = Math.max(0, ring - dt); if (scene) { draw(0); return; } steer(dt); if (dir.x || dir.y) moved = true;
+    requestAnimationFrame(tick); const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // a frame may be stamped earlier than the click that closed a conversation
+    if (document.hidden) return; clock += dt; ring = Math.max(0, ring - dt); if (scene) { draw(0); return; } steer(dt); if (dir.x || dir.y) moved = true;
     react(C.step(s, dir, dt)); const h = draw(dt); if (now - slow > 120) { slow = now; words(h); wishes(); } if (now - kept > 3000) { kept = now; store(); }
   }
   addEventListener('pagehide', store); addEventListener('resize', resize); const mute = () => $('btn-sound').setAttribute('aria-pressed', String(sound)); $('btn-sound').onclick = () => { sound = !sound; try { localStorage.setItem('healer.audio', sound ? '1' : '0'); } catch { /* private mode */ } unlock(); mute(); note(660); };
   if (s.healed) moved = true; I18n.translateDOM(); $('tools').append(I18n.toggle('tool'), GameNav.home('tool')); mute(); resize();
   // For the smoke test: where things are on the screen and what the arrow points at.
-  self.HealerGame = { hint: () => { const q = C.hint(s), h = q && { ...C.route(s, q), why: q.why }; return h && { x: (h.x - cx) * z + vw / 2, y: (h.y - cy) * z + vh / 2, why: h.why }; }, me: () => ({ x: (s.x - cx) * z + vw / 2, y: (s.y - cy) * z + vh / 2 }), stick: () => stick || { x: 0, y: 0 } };
+  self.HealerGame = { lost: () => [s, ...s.sick, ...s.buyers, ...Object.values(s.helpers), ...Object.values(s.crew)].filter((q) => !Number.isFinite(q.x + q.y)).length, line: () => s.sick.filter((q) => q.at === 'line' && !q.walk).length, hint: () => { const q = C.hint(s), h = q && { ...C.route(s, q), why: q.why }; return h && { x: (h.x - cx) * z + vw / 2, y: (h.y - cy) * z + vh / 2, why: h.why }; }, me: () => ({ x: (s.x - cx) * z + vw / 2, y: (s.y - cy) * z + vh / 2 }), stick: () => stick || { x: 0, y: 0 } };
   A.load().then(() => { paint(); last = performance.now(); requestAnimationFrame(tick); }, () => { $('hint').textContent = t('Рисунки не загрузились. Обнови страницу.'); });
 })();
